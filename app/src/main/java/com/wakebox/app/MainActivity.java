@@ -556,14 +556,14 @@ public class MainActivity extends Activity {
                 render();
             }
         });
-        Button sc = Ui.button(this, t(R.string.btn_shortcut), 1);
-        sc.setOnClickListener(new View.OnClickListener() {
+        Button btnShortcut = Ui.button(this, t(R.string.btn_shortcut), 1);
+        btnShortcut.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 boolean ok = ShortcutHelper.pin(MainActivity.this);
                 toast(ok ? t(R.string.sc_ok) : t(R.string.sc_unsupported));
             }
         });
-        Ui.add(root, row2(tst, sc), 12);
+        Ui.add(root, row2(tst, btnShortcut), 12);
         TextView hint = Ui.tv(this, t(R.string.sc_hint), 12, Ui.text2, false);
         hint.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), 0);
         Ui.add(root, hint, 8);
