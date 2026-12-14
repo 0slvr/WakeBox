@@ -111,4 +111,77 @@
     <string name="btn_no">لا</string>
     <string name="t_yes_result">إذن عنوان MAC وإعدادات الحاسبة سليمة والتشغيل المحلي يعمل. إذا كانت المشكلة فقط عند التشغيل من بعيد فهي في وصول الأمر عبر الإنترنت أو صندوق البيت: افتح «السجل» وأرسله لي.</string>
     <string name="t_checklist">إذا لم تشتغل الحاسبة، افحص بالترتيب:\n\n1) عنوان MAC: على الحاسبة افتح cmd واكتب ipconfig /all وقارن Physical Address لكرت Ethernet (الكيبل) مع المكتوب في التطبيق.\n\n2) في BIOS: فعّل Wake on LAN أو Power On By PCI-E، وعطّل ErP / EuP إن وُجد.\n\n3) في Device Manager ← كرت الشبكة ← Advanced: اجعل Wake on Magic Packet = Enabled، وفي Power Management فعّل «Allow this device to wake the computer».\n\n4) عطّل Fast Startup: Power Options ← Choose what the power buttons do.\n\n5) الحاسبة لازم تكون موصولة بكيبل وليس Wi-Fi.\n\n6) أطفئها بالكامل وانتظر 20 ثانية ثم أعد الفحص.</string>
+
+    <!-- Home box status -->
+    <string name="box_unknown">صندوق البيت: لم يُفحص بعد</string>
+    <string name="box_checking">صندوق البيت: جاري الفحص…</string>
+    <string name="box_online">صندوق البيت: متصل</string>
+    <string name="box_offline">صندوق البيت: غير متصل</string>
+    <string name="box_no_net">لا يوجد إنترنت على هذا الجوال</string>
+    <string name="box_offline_hint">صندوق البيت لم يرد. تأكد أنه شغّال ومتصل بالإنترنت وأن WakeBox مفتوح عليه بنفس الحساب.</string>
+    <string name="box_no_net_hint">تعذّر الوصول للسيرفر، لذلك حالة صندوق البيت غير معروفة. تأكد من اتصال جوالك بالإنترنت.</string>
+    <string name="box_checked_at">آخر فحص: %1$s</string>
+    <string name="btn_check">فحص</string>
+
+    <!-- Hide / always-on -->
+    <string name="btn_hide_icon">إخفاء أيقونة التطبيق</string>
+    <string name="btn_show_icon">إظهار أيقونة التطبيق</string>
+    <string name="icon_hidden">تم إخفاء الأيقونة. التطبيق يبقى شغّالاً.</string>
+    <string name="icon_shown">تم إظهار الأيقونة.</string>
+    <string name="hide_hint">مع إخفاء الأيقونة تقدر تفتح التطبيق من إشعاره الصغير (اسحب شريط الإشعارات). تسجيل الخروج يرجّع الأيقونة. التطبيق يشتغل لحاله بعد كل إعادة تشغيل أو انقطاع كهرباء، بشرط ما يكون على البوكس قفل شاشة.</string>
+
+    <!-- Detailed status -->
+    <string name="title_ok">تم إرسال إشارة التشغيل</string>
+    <string name="title_no_mac">عنوان MAC غير موجود</string>
+    <string name="title_phone_net">لا يوجد إنترنت على هذا الجوال</string>
+    <string name="title_server">السيرفر رفض الأمر</string>
+    <string name="title_box_off">صندوق البيت غير متصل</string>
+    <string name="title_bad_mac">عنوان MAC غير صحيح</string>
+    <string name="title_send_fail">صندوق البيت لم يستطع إرسال الإشارة</string>
+    <string name="res_phone_net">لم يستطع هذا الجوال الوصول للسيرفر (%1$s). تأكد من الواي فاي أو بيانات الجوال وحاول مرة ثانية.</string>
+    <string name="res_server">رد السيرفر بخطأ (%1$s). انتظر دقيقة وحاول مرة ثانية.</string>
+    <string name="res_bad_mac">استلم صندوق البيت الأمر لكنه يقول إن عنوان MAC غير صحيح. أعد كتابة عنوان MAC للحاسبة واحفظه من جديد.</string>
+    <string name="step_net">الجوال ← الإنترنت</string>
+    <string name="step_box">صندوق البيت رد</string>
+    <string name="step_send">إرسال إشارة التشغيل</string>
+    <string name="step_box_ok">رد خلال %1$s ثانية</string>
+    <string name="step_box_none">لا رد بعد 15 ثانية</string>
+    <string name="step_send_ok">أُرسلت %1$d حزمة على شبكة البيت</string>
+    <string name="step_send_fail">تعذّر الإرسال على شبكة البيت</string>
+    <string name="step_send_badmac">عنوان MAC غير صحيح</string>
+    <string name="err_dns">تعذّر إيجاد السيرفر</string>
+    <string name="err_timeout">انتهت مهلة الاتصال</string>
+    <string name="err_ssl">فشل الاتصال الآمن — تأكد من تاريخ ووقت الجوال</string>
+    <string name="err_connect">تعذّر الاتصال</string>
+    <string name="hero_hint_offline">صندوق البيت يبدو غير متصل — اضغط للمحاولة على أي حال</string>
+    <string name="hero_hint_nonet">لا يوجد إنترنت على هذا الجوال</string>
+    <string name="box_latency">رد خلال %1$s ثانية</string>
+
+    <!-- PC check, alerts -->
+    <string name="step_pc">اشتغال الحاسبة</string>
+    <string name="step_pc_wait">بانتظار اشتغال الحاسبة (حتى 90 ثانية)…</string>
+    <string name="step_pc_up">اشتغلت بعد %1$s ثانية</string>
+    <string name="step_pc_already">كانت شغّالة من قبل</string>
+    <string name="step_pc_down">لم تُكتشف بعد 90 ثانية</string>
+    <string name="step_pc_noip">اكتب عنوان IP للحاسبة بالأسفل لتأكيد الاشتغال</string>
+    <string name="title_pc_up">الحاسبة شغّالة</string>
+    <string name="title_pc_already">الحاسبة كانت شغّالة</string>
+    <string name="title_pc_down">أُرسلت الإشارة لكن الحاسبة لم تشتغل</string>
+    <string name="res_pc_up">أكّد صندوق البيت أن الحاسبة اشتغلت. كل شي يعمل.</string>
+    <string name="res_pc_already">كانت الحاسبة ترد على شبكة البيت قبل إرسال الإشارة، أي أنها غالباً شغّالة أو بوضع السكون. لتجربة التشغيل أطفئها تماماً وحاول مرة ثانية.</string>
+    <string name="res_pc_down">أرسل صندوق البيت الإشارة لكن الحاسبة لم ترد على الشبكة خلال 90 ثانية. الأسباب المحتملة: الحاسبة لم تستيقظ (إعدادات BIOS أو كرت الشبكة — جرّب «فحص التشغيل»)، أو تغيّر عنوان IP الخاص بها، أو الجدار الناري عندها يمنع الفحص.</string>
+    <string name="hero_waiting_pc">بانتظار اشتغال الحاسبة…</string>
+    <string name="hint_pc_ip_main">عنوان IP للحاسبة (اختياري — يخلّي صندوق البيت يتأكد أنها اشتغلت)</string>
+    <string name="err_ip_invalid">عنوان IP غير صحيح</string>
+    <string name="alert_title">التنبيهات</string>
+    <string name="alert_desc">يفحص صندوق البيت بالخلفية كل 15 دقيقة تقريباً وينبهك إذا انقطع أو رجع.</string>
+    <string name="alert_on">تشغيل</string>
+    <string name="alert_off">إيقاف</string>
+    <string name="alert_enabled">تم تشغيل التنبيهات</string>
+    <string name="alert_disabled">تم إيقاف التنبيهات</string>
+    <string name="notif_channel">تنبيهات صندوق البيت</string>
+    <string name="notif_box_off_title">صندوق البيت انقطع</string>
+    <string name="notif_box_off_text">لا يستطيع WakeBox الوصول إليه. تأكد أن عنده كهرباء وإنترنت.</string>
+    <string name="notif_box_on_title">صندوق البيت رجع للاتصال</string>
+    <string name="notif_box_on_text">تقدر تشغّل حاسبتك من جديد.</string>
 </resources>
