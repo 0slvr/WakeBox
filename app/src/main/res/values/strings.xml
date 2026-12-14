@@ -1,3 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">WakeBox</string>
+    <string name="tagline">Wake your PC from anywhere</string>
+
+    <!-- Login -->
+    <string name="login_intro">Choose a username and password. Enter the same ones on your phone and on the always-on device at home (the “home box”) and they link automatically. Use a long password.</string>
+    <string name="hint_username">Username</string>
+    <string name="hint_password">Password</string>
+    <string name="role_label">This device is</string>
+    <string name="role_phone">My phone</string>
+    <string name="role_box">Home box</string>
+    <string name="role_phone_desc">Controls your PC from anywhere.</string>
+    <string name="role_box_desc">Stays on at home (for example an Android TV box) and wakes your PC.</string>
+    <string name="hint_mac">PC MAC address (leave empty if you saved it before)</string>
+    <string name="btn_continue">Continue</string>
+    <string name="err_credentials">Enter a username and a password (at least 6 characters)</string>
+    <string name="err_mac_invalid">Invalid MAC address</string>
+    <string name="saving">Saving…</string>
+    <string name="err_generic">Something went wrong, please try again</string>
+
+    <!-- Home -->
+    <string name="mode_phone">Controller</string>
+    <string name="mode_box">Home box</string>
+    <string name="account_line">Account: %1$s</string>
+    <string name="hero_hint">Tap to wake your PC</string>
+    <string name="hero_sending">Sending… waiting for the home box</string>
+    <string name="chain_phone">Phone</string>
+    <string name="chain_box">Home box</string>
+    <string name="chain_pc">PC</string>
+    <string name="chain_net">Internet</string>
+    <string name="chain_lan">Home network</string>
+    <string name="res_no_mac">Enter the PC MAC address first</string>
+    <string name="res_publish_fail">Couldn’t send the command: %1$s</string>
+    <string name="res_no_reply">The command reached the internet, but the home box didn’t answer. Make sure it is on, online, and that WakeBox is open on it with the same account.</string>
+    <string name="res_ok">The home box got the command and sent the wake signal. If the PC doesn’t start, the problem is the PC itself (MAC address, BIOS or network card settings). Try “Test at home”.</string>
+    <string name="res_send_fail">The home box got the command but couldn’t send the signal on its network. Check that it is connected to the router and that the MAC address is right.</string>
+    <string name="reason_server">server replied %1$d</string>
+    <string name="reason_rate">too many requests, wait a minute</string>
+    <string name="reason_offline">no internet connection (%1$s)</string>
+
+    <string name="mac_title">PC MAC address</string>
+    <string name="mac_fetching">Fetching the MAC address from your account…</string>
+    <string name="mac_none">No MAC saved yet. Enter it once below; it will be linked to your account so other devices don’t need it.</string>
+    <string name="mac_fetched">MAC address loaded from your account</string>
+    <string name="mac_fetch_fail">No MAC found in your account (make sure the home box is on). Enter it once.</string>
+    <string name="mac_linking">Linking the MAC address to your account…</string>
+    <string name="mac_linked">Saved and linked to your account. You won’t need to type it on other devices.</string>
+    <string name="mac_local_only">Saved on this phone only. The home box didn’t answer — turn it on and save again to link it to your account.</string>
+    <string name="btn_save">Save</string>
+    <string name="btn_test">Test at home</string>
+    <string name="btn_shortcut">Add shortcut</string>
+    <string name="sc_hint">One tap without opening the app: add a home-screen shortcut, or the WakeBox widget.</string>
+    <string name="sc_ok">Follow the system prompt to add the shortcut. If nothing appears, use the widget.</string>
+    <string name="sc_unsupported">Your launcher doesn’t support this, use the widget instead</string>
+    <string name="sc_label">Wake PC</string>
+    <string name="widget_label">Wake PC</string>
+    <string name="toast_open_app">Open the app and log in on your phone first</string>
+    <string name="toast_sending">Sending wake command…</string>
+
+    <!-- Home box -->
+    <string name="host_title">Listening for wake commands</string>
+    <string name="host_desc">Keep this device on, online and on the same network as the PC (a cable is best).</string>
+    <string name="host_mac">Saved MAC for this account: %1$s</string>
+    <string name="host_mac_none">No MAC saved yet. It is saved automatically when you enter it on your phone.</string>
+    <string name="btn_battery">Allow background running (important)</string>
+    <string name="btn_restart">Restart listening</string>
+    <string name="done">Done</string>
+    <string name="notif_ready">Ready to receive wake commands</string>
+    <string name="notif_last">Last wake command: %1$s</string>
+    <string name="notif_last_fail">Last wake command: %1$s (send failed)</string>
+
+    <!-- Log -->
+    <string name="btn_log">Log</string>
+    <string name="log_title">Log</string>
+    <string name="log_empty">The log is empty.</string>
+    <string name="btn_copy">Copy log</string>
+    <string name="btn_clear">Clear log</string>
+    <string name="copied">Copied</string>
+    <string name="copy_fail">Couldn’t copy. Long-press the text to copy it.</string>
+    <string name="btn_back">Back</string>
+
+    <!-- Settings -->
+    <string name="settings">Settings</string>
+    <string name="lang_title">Language</string>
+    <string name="theme_title">Theme</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_system">System</string>
+    <string name="about_title">How it works</string>
+    <string name="about_text">Your phone sends a private message over the internet to a small device that stays on at home — the home box. The home box then wakes your PC with Wake-on-LAN inside your home network.\n\nThat is why you don’t need a public or private IP address, port forwarding or a VPN. You only need the home box running 24/7.</string>
+    <string name="account_title">Account</string>
+    <string name="btn_logout">Log out</string>
+    <string name="version_line">Version %1$s</string>
+
+    <!-- Home test -->
+    <string name="test_title">Test at home</string>
+    <string name="test_intro">This test sends the wake signal straight from your phone inside your home network — no internet and no home box — to find out whether the problem is the PC itself.\n\n1) Connect to the same Wi-Fi as the PC.\n2) Shut the PC down completely and wait 20 seconds.\n3) Tap Start.</string>
+    <string name="hint_pc_ip">PC IP address (optional — lets the app detect the startup)</string>
+    <string name="btn_start">Start test</string>
+    <string name="t_no_mac">Enter the PC MAC address first.</string>
+    <string name="t_no_lan">Your phone isn’t on a local network (Wi-Fi). This test only works when you are on the same network as the PC.</string>
+    <string name="t_on_lan">Phone is on the local network: %1$s</string>
+    <string name="t_arp_ip">Found the PC address from the network table: %1$s</string>
+    <string name="t_using_ip">PC address used for detection: %1$s</string>
+    <string name="t_pc_on">The PC is on right now, so startup can’t be tested. Shut it down completely, wait 20 seconds and run the test again.</string>
+    <string name="t_no_ip">I don’t know the PC’s IP address, so I can’t detect the startup automatically. I’ll ask you after sending.</string>
+    <string name="t_sending">Sending the wake signal straight from the phone…</string>
+    <string name="t_sent">Sent %1$d packets to %2$d broadcast addresses (%3$s)</string>
+    <string name="t_send_fail">The phone couldn’t send the signal (the network blocks broadcasts).</string>
+    <string name="t_waiting">Waiting for the PC to start (up to 90 seconds)…</string>
+    <string name="t_success">The PC started after %1$d seconds. The MAC address and wake settings are correct.</string>
+    <string name="t_not_detected">Couldn’t detect the startup automatically (the PC’s firewall may be blocking the check).</string>
+    <string name="t_wait_minute">Wait about a minute and watch the PC.</string>
+    <string name="t_ask">Did the PC start?</string>
+    <string name="btn_yes">Yes, it started</string>
+    <string name="btn_no">No</string>
+    <string name="t_yes_result">So the MAC address and the PC settings are fine and local wake works. If it only fails from far away, the problem is the command not reaching the PC over the internet or the home box — open the Log and send it to me.</string>
+    <string name="t_checklist">If the PC didn’t start, check in this order:\n\n1) MAC address: on the PC open cmd, type ipconfig /all and compare the Physical Address of the Ethernet (cable) adapter with the one in the app.\n\n2) BIOS: enable Wake on LAN or Power On By PCI-E, and disable ErP / EuP if present.\n\n3) Device Manager → network adapter → Advanced: set Wake on Magic Packet = Enabled; in Power Management enable “Allow this device to wake the computer”.\n\n4) Turn off Fast Startup: Power Options → Choose what the power buttons do.\n\n5) The PC must be connected by cable, not Wi-Fi.\n\n6) Shut it down completely, wait 20 seconds and test again.</string>
 </resources>

@@ -42,10 +42,19 @@ public class Net {
         public int code;
         public String err = "";
 
-        public String reason() {
+        /** Short English reason, for the log. */
+        public String reasonEn() {
             if (ok) return "ok";
-            if (code > 0) return "رد السيرفر: " + code + (code == 429 ? " (طلبات كثيرة، انتظر دقيقة)" : "");
-            return "لا يوجد اتصال بالإنترنت (" + err + ")";
+            if (code > 0) return "server replied " + code;
+            return "no internet (" + err + ")";
+        }
+
+        /** Reason in the user's language, for the screen. */
+        public String reason(Context c) {
+            if (ok) return "ok";
+            if (code == 429) return Lang.str(c, R.string.reason_rate);
+            if (code > 0) return Lang.str(c, R.string.reason_server, code);
+            return Lang.str(c, R.string.reason_offline, err);
         }
     }
 

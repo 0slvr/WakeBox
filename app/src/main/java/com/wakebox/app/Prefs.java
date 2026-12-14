@@ -20,6 +20,8 @@ public class Prefs {
     public String mac() { return sp.getString("mac", ""); }
     public String pcIp() { return sp.getString("pcip", ""); }
     public String server() { return sp.getString("server", "https://ntfy.sh"); }
+    /** "dark" (default), "light" or "system". */
+    public String theme() { return sp.getString("theme", "dark"); }
 
     public void saveLogin(String user, String topic, String mode, String mac) {
         sp.edit().putString("user", user).putString("topic", topic)
@@ -27,8 +29,11 @@ public class Prefs {
     }
 
     public void setMac(String mac) { sp.edit().putString("mac", mac).commit(); }
-
     public void setPcIp(String ip) { sp.edit().putString("pcip", ip).commit(); }
+    public void setTheme(String t) { sp.edit().putString("theme", t).commit(); }
 
-    public void logout() { sp.edit().clear().commit(); }
+    /** Forget the account but keep language and theme. */
+    public void logout() {
+        sp.edit().remove("user").remove("topic").remove("mode").remove("mac").remove("pcip").commit();
+    }
 }

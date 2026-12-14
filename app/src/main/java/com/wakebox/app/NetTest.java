@@ -1,5 +1,7 @@
 package com.wakebox.app;
 
+import android.content.Context;
+
 import java.io.BufferedReader;
 import java.io.FileReader;
 import java.io.IOException;
@@ -11,7 +13,7 @@ import java.net.Socket;
 import java.util.Enumeration;
 import java.util.Locale;
 
-/** Local test: sends the wake packet straight from the phone (no internet, no cbox) to find out if the PC itself is set up right. */
+/** Local test: sends the wake packet straight from the phone (no internet, no home box) to find out if the PC itself is set up right. */
 public class NetTest {
 
     public interface Out {
@@ -19,18 +21,18 @@ public class NetTest {
         void ask();
     }
 
-    public static void run(android.content.Context c, Prefs p, String ipInput, Out out) {
+    public static void run(Context c, Prefs p, String ipInput, Out out) {
         String mac = p.mac();
         if (mac.length() == 0) {
-            out.line("✗ اكتب عنوان MAC أولاً.");
+            out.line("✗ " + Lang.str(c, R.string.t_no_mac));
             return;
         }
         String myIp = localIp();
         if (myIp == null) {
-            out.line("✗ الجوال غير متصل بشبكة محلية (Wi-Fi). هذا الفحص يعمل فقط إذا كنت على نفس شبكة الحاسبة.");
+            out.line("✗ " + Lang.str(c, R.string.t_no_lan));
             return;
         }
-        out.line("✓ الجوال على الشبكة المحلية: " + myIp);
+        out.line("✓ " + Lang.str(c, R.string.t_on_lan, myIp));
 
         String ip = ipInput == null ? "" : ipInput.trim();
         if (ip.length() == 0) ip = p.pcIp();
@@ -38,32 +40,32 @@ public class NetTest {
             String fromArp = ipFromArp(mac);
             if (fromArp != null) {
                 ip = fromArp;
-                out.line("وجدت عنوان الحاسبة من جدول الشبكة: " + ip);
+                out.line(Lang.str(c, R.string.t_arp_ip, ip));
             }
         }
         if (!isIp(ip)) ip = "";
 
         if (ip.length() > 0) {
             p.setPcIp(ip);
-            out.line("عنوان الحاسبة المستخدم للفحص: " + ip);
+            out.line(Lang.str(c, R.string.t_using_ip, ip));
             if (alive(ip)) {
-                out.line("⚠ الحاسبة شغّالة الآن، فلا يمكن اختبار التشغيل. أطفئها تماماً (Shut down) وانتظر 20 ثانية ثم أعد الفحص.");
+                out.line("⚠ " + Lang.str(c, R.string.t_pc_on));
                 return;
             }
         } else {
-            out.line("ℹ لا أعرف عنوان IP الحاسبة، لذلك لن أكتشف تشغيلها تلقائياً وسأسألك بعد الإرسال.");
+            out.line("ℹ " + Lang.str(c, R.string.t_no_ip));
         }
 
-        out.line("جاري إرسال إشارة التشغيل من الجوال مباشرة...");
+        out.line(Lang.str(c, R.string.t_sending));
         Wol.Result r = Wol.send(mac);
-        out.line("أُرسلت " + r.sent + " حزمة عبر " + r.targets + " عنوان بث (" + r.list + ")");
+        out.line(Lang.str(c, R.string.t_sent, r.sent, r.targets, r.list));
         if (r.sent == 0) {
-            out.line("✗ فشل إرسال الإشارة من الجوال نفسه (الشبكة تمنع البث).");
+            out.line("✗ " + Lang.str(c, R.string.t_send_fail));
             return;
         }
 
         if (ip.length() > 0) {
-            out.line("بانتظار اشتغال الحاسبة (حتى 90 ثانية)...");
+            out.line(Lang.str(c, R.string.t_waiting));
             long t0 = System.currentTimeMillis();
             while (System.currentTimeMillis() - t0 < 90000) {
                 try {
@@ -72,14 +74,14 @@ public class NetTest {
                     return;
                 }
                 if (alive(ip)) {
-                    long s = (System.currentTimeMillis() - t0) / 1000;
-                    out.line("✓ اشتغلت الحاسبة بعد " + s + " ثانية. عنوان MAC وإعدادات التشغيل سليمة.");
+                    int s = (int) ((System.currentTimeMillis() - t0) / 1000);
+                    out.line("✓ " + Lang.str(c, R.string.t_success, s));
                     return;
                 }
             }
-            out.line("لم أكتشف اشتغالها تلقائياً (قد يكون جدار حماية الحاسبة يمنع الفحص).");
+            out.line(Lang.str(c, R.string.t_not_detected));
         } else {
-            out.line("انتظر نحو دقيقة وراقب الحاسبة.");
+            out.line(Lang.str(c, R.string.t_wait_minute));
         }
         out.ask();
     }

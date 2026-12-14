@@ -5,6 +5,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -12,57 +13,75 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
-import android.text.InputType;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.RadioButton;
-import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 public class MainActivity extends Activity {
-    private static final int ID_CONTROLLER = 101;
-    private static final int ID_HOST = 102;
     private static final int SCREEN_HOME = 0;
     private static final int SCREEN_LOG = 1;
     private static final int SCREEN_TEST = 2;
-
-    private static final String CHECKLIST =
-            "إذا لم تشتغل الحاسبة، افحص بالترتيب:\n\n"
-            + "1) عنوان MAC: على الحاسبة افتح cmd واكتب ipconfig /all وقارن Physical Address لكرت Ethernet (الكيبل) مع المكتوب في التطبيق.\n\n"
-            + "2) في BIOS: فعّل Wake on LAN أو Power On By PCI-E، وعطّل ErP / EuP إن وُجد.\n\n"
-            + "3) في Device Manager ← كرت الشبكة ← Advanced: اجعل Wake on Magic Packet = Enabled، وفي Power Management فعّل Allow this device to wake the computer.\n\n"
-            + "4) عطّل Fast Startup: Power Options ← Choose what the power buttons do.\n\n"
-            + "5) الحاسبة لازم تكون موصولة بكيبل وليس Wi-Fi.\n\n"
-            + "6) أطفئها بالكامل وانتظر 20 ثانية ثم أعد الفحص.";
+    private static final int SCREEN_SETTINGS = 3;
 
     private Prefs prefs;
     private LinearLayout root;
     private Handler ui;
     private int screen = SCREEN_HOME;
+
+    // home screen state
     private boolean fetching = false;
+    private boolean sending = false;
     private String lastResult = "";
+    private int linkBox = 0;
+    private int linkPc = 0;
+    private PowerButton power;
+    private ChainView chain;
+    private TextView hintView;
     private TextView resultView;
+
+    // test screen state
     private TextView testOut;
     private LinearLayout testBtns;
     private Button testStart;
 
     @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(Lang.wrap(base));
+    }
+
+    @Override
     protected void onCreate(Bundle s) {
-        super.onCreate(s);
         prefs = new Prefs(this);
+        Ui.init(this);
+        setTheme(Ui.dark ? R.style.AppDark : R.style.AppLight);
+        super.onCreate(s);
         ui = new Handler(Looper.getMainLooper());
+        if (s != null) screen = s.getInt("screen", SCREEN_HOME);
+
         ScrollView sv = new ScrollView(this);
+        sv.setFillViewport(true);
+        sv.setBackgroundColor(Ui.bg);
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        int p = dp(20);
+        int p = Ui.dp(this, 16);
         root.setPadding(p, p, p, p);
-        sv.addView(root);
+        sv.addView(root, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         setContentView(sv);
+        applyBars();
         render();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putInt("screen", screen);
     }
 
     @Override
@@ -83,96 +102,195 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void applyBars() {
+        if (Build.VERSION.SDK_INT >= 21) {
+            getWindow().setStatusBarColor(Ui.bg);
+            getWindow().setNavigationBarColor(Ui.bg);
+        }
+        if (Build.VERSION.SDK_INT >= 23 && !Ui.dark) {
+            View d = getWindow().getDecorView();
+            d.setSystemUiVisibility(d.getSystemUiVisibility() | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        }
+    }
+
     private void render() {
         root.removeAllViews();
+        power = null;
+        chain = null;
+        hintView = null;
         resultView = null;
         if (!prefs.loggedIn()) showLogin();
         else if (screen == SCREEN_LOG) showLog();
         else if (screen == SCREEN_TEST) showTest();
+        else if (screen == SCREEN_SETTINGS) showSettings();
         else showHome();
     }
 
-    // ---------------- screens ----------------
+    // ---------------- shared pieces ----------------
+
+    private String t(int id, Object... a) {
+        return a.length == 0 ? getString(id) : getString(id, a);
+    }
+
+    private TextView body(String s) {
+        TextView v = Ui.tv(this, s, 14, Ui.text2, false);
+        v.setLineSpacing(0, 1.15f);
+        return v;
+    }
+
+    private void header(String title, String subtitle, boolean back, boolean withSettings) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+
+        if (!back) {
+            ImageView logo = new ImageView(this);
+            logo.setImageResource(R.drawable.logo);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 42));
+            lp.rightMargin = Ui.dp(this, 12);
+            if (Build.VERSION.SDK_INT >= 17) lp.setMarginEnd(Ui.dp(this, 12));
+            row.addView(logo, lp);
+        }
+
+        LinearLayout titles = new LinearLayout(this);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        titles.addView(Ui.tv(this, title, 22, Ui.text, true));
+        if (subtitle != null) titles.addView(Ui.tv(this, subtitle, 13, Ui.text2, false));
+        row.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        if (back) {
+            TextView b = Ui.tv(this, t(R.string.btn_back), 15, Ui.accent, true);
+            b.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+            b.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    screen = SCREEN_HOME;
+                    render();
+                }
+            });
+            row.addView(b);
+        } else if (withSettings) {
+            TextView b = Ui.tv(this, t(R.string.settings), 15, Ui.accent, true);
+            b.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+            b.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    screen = SCREEN_SETTINGS;
+                    render();
+                }
+            });
+            row.addView(b);
+        }
+        Ui.add(root, row, 0);
+    }
+
+    private LinearLayout row2(View a, View b) {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        int m = Ui.dp(this, 4);
+        LinearLayout.LayoutParams la = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        la.setMargins(m, 0, m, 0);
+        LinearLayout.LayoutParams lb = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        lb.setMargins(m, 0, m, 0);
+        r.addView(a, la);
+        r.addView(b, lb);
+        return r;
+    }
+
+    private void toast(String s) {
+        Toast.makeText(this, s, Toast.LENGTH_LONG).show();
+    }
+
+    // ---------------- login ----------------
 
     private void showLogin() {
-        root.addView(title("WakeBox"));
-        root.addView(text("شغّل حاسبتك من أي مكان.\nاكتب اسماً ورمزاً من اختيارك. نفس الاسم والرمز تكتبه على الجوال وعلى جهاز الـcbox، فيرتبطان ببعض تلقائياً. اجعل الرمز طويلاً (10 أحرف أو أكثر)."));
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.VERTICAL);
+        top.setGravity(Gravity.CENTER_HORIZONTAL);
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.logo);
+        top.addView(logo, new LinearLayout.LayoutParams(Ui.dp(this, 84), Ui.dp(this, 84)));
+        TextView name = Ui.tv(this, t(R.string.app_name), 30, Ui.text, true);
+        name.setGravity(Gravity.CENTER);
+        Ui.add(top, name, 10);
+        TextView tag = Ui.tv(this, t(R.string.tagline), 15, Ui.text2, false);
+        tag.setGravity(Gravity.CENTER);
+        Ui.add(top, tag, 2);
+        Ui.add(root, top, 8);
 
-        final EditText user = edit("اسم المستخدم", false);
-        final EditText pass = edit("الرمز", true);
-        root.addView(user);
-        root.addView(pass);
+        LinearLayout card = Ui.card(this);
+        card.addView(body(t(R.string.login_intro)));
 
-        root.addView(text("هذا الجهاز هو:"));
-        final RadioGroup g = new RadioGroup(this);
-        g.setOrientation(RadioGroup.VERTICAL);
-        RadioButton rc = new RadioButton(this);
-        rc.setText("جوالي (للتحكم)");
-        rc.setId(ID_CONTROLLER);
-        RadioButton rh = new RadioButton(this);
-        rh.setText("الـcbox (الجهاز الشغّال دائماً في البيت)");
-        rh.setId(ID_HOST);
-        g.addView(rc);
-        g.addView(rh);
-        g.check(ID_CONTROLLER);
-        root.addView(g);
+        final EditText user = Ui.input(this, t(R.string.hint_username), false);
+        final EditText pass = Ui.input(this, t(R.string.hint_password), true);
+        Ui.add(card, user, 14);
+        Ui.add(card, pass, 10);
 
-        final EditText mac = edit("عنوان MAC للحاسبة (اتركه فارغاً إذا سجلته سابقاً بنفس الحساب)", false);
-        root.addView(mac);
-        g.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
-            public void onCheckedChanged(RadioGroup r, int id) {
-                mac.setVisibility(id == ID_CONTROLLER ? View.VISIBLE : View.GONE);
-            }
-        });
+        Ui.add(card, Ui.tv(this, t(R.string.role_label), 13, Ui.text2, true), 16);
+        final int[] role = new int[]{0};
+        final TextView roleDesc = body(t(R.string.role_phone_desc));
+        final EditText mac = Ui.input(this, t(R.string.hint_mac), false);
+        LinearLayout seg = Ui.segmented(this,
+                new String[]{t(R.string.role_phone), t(R.string.role_box)}, 0, new Ui.Pick() {
+                    public void on(int i) {
+                        role[0] = i;
+                        roleDesc.setText(i == 0 ? t(R.string.role_phone_desc) : t(R.string.role_box_desc));
+                        mac.setVisibility(i == 0 ? View.VISIBLE : View.GONE);
+                    }
+                });
+        Ui.add(card, seg, 6);
+        Ui.add(card, roleDesc, 8);
+        Ui.add(card, mac, 8);
 
-        final Button go = button("دخول وحفظ");
+        final Button go = Ui.button(this, t(R.string.btn_continue), 0);
+        Ui.add(card, go, 18);
+        Ui.add(root, card, 18);
+
         go.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 final String u = user.getText().toString().trim();
                 final String pw = pass.getText().toString();
-                final boolean host = g.getCheckedRadioButtonId() == ID_HOST;
+                final boolean host = role[0] == 1;
                 final String macIn = mac.getText().toString().trim();
                 final String m = (host || macIn.length() == 0) ? "" : Wol.normalize(macIn);
                 if (u.length() == 0 || pw.length() < 6) {
-                    toast("اكتب اسماً ورمزاً (6 أحرف على الأقل)");
+                    toast(t(R.string.err_credentials));
                     return;
                 }
                 if (!host && macIn.length() > 0 && m == null) {
-                    toast("عنوان MAC غير صحيح");
+                    toast(t(R.string.err_mac_invalid));
                     return;
                 }
                 go.setEnabled(false);
-                toast("جاري الحفظ...");
+                toast(t(R.string.saving));
                 new Thread(new Runnable() {
                     public void run() {
-                        String t = null;
+                        String tp = null;
                         try {
-                            t = Crypto.topicFor(u, pw);
+                            tp = Crypto.topicFor(u, pw);
                         } catch (Exception e) {
                             // handled below
                         }
-                        final String topic = t;
+                        final String topic = tp;
                         ui.post(new Runnable() {
                             public void run() {
                                 if (topic == null) {
-                                    toast("حدث خطأ، حاول مرة ثانية");
+                                    toast(t(R.string.err_generic));
                                     go.setEnabled(true);
                                     return;
                                 }
                                 prefs.saveLogin(u, topic, host ? Prefs.MODE_HOST : Prefs.MODE_CONTROLLER, host ? "" : m);
                                 screen = SCREEN_HOME;
                                 if (host) {
-                                    AppLog.add(MainActivity.this, "تسجيل دخول كجهاز استقبال (cbox)");
+                                    AppLog.add(MainActivity.this, "logged in as the home box");
                                     askNotificationPermission();
                                     HostService.start(MainActivity.this);
                                     askBattery();
                                     render();
                                 } else if (m.length() > 0) {
-                                    AppLog.add(MainActivity.this, "تسجيل دخول كجهاز تحكم");
+                                    AppLog.add(MainActivity.this, "logged in as a controller");
                                     render();
                                     linkMacBackground(m);
                                 } else {
-                                    AppLog.add(MainActivity.this, "تسجيل دخول كجهاز تحكم بدون MAC، سأجلبه من الحساب");
+                                    AppLog.add(MainActivity.this, "logged in as a controller without a MAC, fetching it from the account");
                                     fetchMacFromHost();
                                 }
                             }
@@ -181,184 +299,305 @@ public class MainActivity extends Activity {
                 }).start();
             }
         });
-        root.addView(go);
+
+        Ui.add(root, Ui.segmented(this, Lang.NAMES, Lang.index(this), new Ui.Pick() {
+            public void on(int i) {
+                Lang.set(MainActivity.this, Lang.CODES[i]);
+                recreate();
+            }
+        }), 18);
+    }
+
+    // ---------------- home ----------------
+
+    private int heroColor() {
+        if (sending) return Ui.warn;
+        if (lastResult.length() == 0) return Ui.accent;
+        if (linkBox == 2 && linkPc == 2) return Ui.ok;
+        if (linkBox == 3 || linkPc == 3) return Ui.danger;
+        return Ui.accent;
+    }
+
+    private void refreshHero() {
+        if (power != null) {
+            power.setStyle(heroColor(), Ui.accentText);
+            power.setBusy(sending);
+        }
+        if (chain != null) chain.setStates(linkBox, linkPc);
+        if (hintView != null) hintView.setText(sending ? t(R.string.hero_sending) : t(R.string.hero_hint));
+        if (resultView != null) {
+            resultView.setText(lastResult);
+            resultView.setVisibility(lastResult.length() == 0 ? View.GONE : View.VISIBLE);
+        }
     }
 
     private void showHome() {
-        root.addView(title("WakeBox"));
         final boolean host = Prefs.MODE_HOST.equals(prefs.mode());
-        root.addView(text("الحساب: " + prefs.user() + "\nالوضع: " + (host ? "جهاز الاستقبال (cbox)" : "جهاز التحكم (الجوال)")));
+        header(t(R.string.app_name),
+                t(R.string.account_line, prefs.user()) + "  ·  " + (host ? t(R.string.mode_box) : t(R.string.mode_phone)),
+                false, true);
+        if (host) showHostHome(); else showControllerHome();
+    }
 
-        if (host) {
-            root.addView(text("✅ الاستقبال شغّال في الخلفية.\nاترك هذا الجهاز مشغّلاً ومتصلاً بالإنترنت وبنفس شبكة الحاسبة (الأفضل بكيبل)."));
-            String m = prefs.mac();
-            root.addView(text(m.length() > 0
-                    ? "MAC المحفوظ لهذا الحساب: " + m
-                    : "لم يُحفظ MAC بعد. يُحفظ تلقائياً عندما تدخله من الجوال."));
-            Button b1 = button("السماح بالعمل في الخلفية (مهم)");
-            b1.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) { askBattery(); }
-            });
-            root.addView(b1);
-            Button b2 = button("إعادة تشغيل الاستقبال");
-            b2.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    HostService.start(MainActivity.this);
-                    toast("تم");
-                }
-            });
-            root.addView(b2);
-        } else {
-            Button big = button("شغّل الحاسبة");
-            big.setTextSize(26);
-            big.setMinimumHeight(dp(130));
-            big.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) { sendWake(); }
-            });
-            root.addView(big);
+    private void showControllerHome() {
+        LinearLayout hero = Ui.card(this);
+        hero.setGravity(Gravity.CENTER_HORIZONTAL);
 
-            resultView = text(lastResult);
-            root.addView(resultView);
-
-            if (prefs.mac().length() == 0) {
-                root.addView(text(fetching
-                        ? "⏳ جاري جلب MAC من حسابك..."
-                        : "لا يوجد MAC محفوظ. اكتبه مرة واحدة بالأسفل، وسيرتبط بحسابك فلا تحتاج كتابته على أجهزة أخرى."));
+        power = new PowerButton(this);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        plp.gravity = Gravity.CENTER_HORIZONTAL;
+        hero.addView(power, plp);
+        power.setContentDescription(t(R.string.hero_hint));
+        power.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                sendWake();
             }
+        });
 
-            Button tst = button("فحص التشغيل (وأنت على شبكة البيت)");
-            tst.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    screen = SCREEN_TEST;
-                    render();
-                }
-            });
-            root.addView(tst);
+        hintView = Ui.tv(this, t(R.string.hero_hint), 15, Ui.text2, false);
+        hintView.setGravity(Gravity.CENTER);
+        Ui.add(hero, hintView, 4);
 
-            root.addView(text("لتشغيلها بضغطة واحدة بدون فتح التطبيق: أضف اختصاراً للشاشة الرئيسية، أو أضف ويدجت WakeBox من قائمة الويدجت."));
-            Button sc = button("إضافة اختصار للشاشة الرئيسية");
-            sc.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    boolean ok = ShortcutHelper.pin(MainActivity.this);
-                    toast(ok ? "اتبع رسالة النظام لإضافة الاختصار، وإذا لم يظهر استخدم الويدجت" : "جهازك لا يدعم هذا، استخدم الويدجت");
-                }
-            });
-            root.addView(sc);
+        chain = new ChainView(this);
+        chain.setLabels(t(R.string.chain_phone), t(R.string.chain_box), t(R.string.chain_pc),
+                t(R.string.chain_net), t(R.string.chain_lan));
+        Ui.add(hero, chain, 12);
 
-            root.addView(text("عنوان MAC للحاسبة:"));
-            final EditText mac = edit("AA:BB:CC:DD:EE:FF", false);
-            mac.setText(prefs.mac());
-            root.addView(mac);
-            Button sm = button("حفظ MAC");
-            sm.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    String m = Wol.normalize(mac.getText().toString());
-                    if (m == null) {
-                        toast("عنوان MAC غير صحيح");
-                    } else {
-                        prefs.setMac(m);
-                        linkMacBackground(m);
-                    }
-                }
-            });
-            root.addView(sm);
+        resultView = Ui.tv(this, "", 13, Ui.text2, false);
+        resultView.setLineSpacing(0, 1.15f);
+        Ui.add(hero, resultView, 8);
+        Ui.add(root, hero, 16);
+        refreshHero();
+
+        // PC address
+        LinearLayout mc = Ui.card(this);
+        mc.addView(Ui.tv(this, t(R.string.mac_title), 13, Ui.text2, true));
+        final EditText mac = Ui.input(this, "AA:BB:CC:DD:EE:FF", false);
+        mac.setText(prefs.mac());
+        Ui.add(mc, mac, 8);
+        if (prefs.mac().length() == 0) {
+            Ui.add(mc, body(fetching ? t(R.string.mac_fetching) : t(R.string.mac_none)), 8);
         }
+        Button save = Ui.button(this, t(R.string.btn_save), 0);
+        save.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String m = Wol.normalize(mac.getText().toString());
+                if (m == null) {
+                    toast(t(R.string.err_mac_invalid));
+                } else {
+                    prefs.setMac(m);
+                    linkMacBackground(m);
+                }
+            }
+        });
+        Ui.add(mc, save, 10);
+        Ui.add(root, mc, 12);
 
-        Button lg = button("السجل (لمعرفة المشكلة)");
+        // quick actions
+        Button tst = Ui.button(this, t(R.string.btn_test), 1);
+        tst.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                screen = SCREEN_TEST;
+                render();
+            }
+        });
+        Button sc = Ui.button(this, t(R.string.btn_shortcut), 1);
+        sc.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                boolean ok = ShortcutHelper.pin(MainActivity.this);
+                toast(ok ? t(R.string.sc_ok) : t(R.string.sc_unsupported));
+            }
+        });
+        Ui.add(root, row2(tst, sc), 12);
+        TextView hint = Ui.tv(this, t(R.string.sc_hint), 12, Ui.text2, false);
+        hint.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), 0);
+        Ui.add(root, hint, 8);
+    }
+
+    private void showHostHome() {
+        LinearLayout card = Ui.card(this);
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView dot = Ui.tv(this, "●", 18, Ui.ok, false);
+        head.addView(dot);
+        TextView ttl = Ui.tv(this, t(R.string.host_title), 17, Ui.text, true);
+        ttl.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), 0);
+        head.addView(ttl);
+        card.addView(head);
+        Ui.add(card, body(t(R.string.host_desc)), 10);
+        String m = prefs.mac();
+        Ui.add(card, body(m.length() > 0 ? t(R.string.host_mac, m) : t(R.string.host_mac_none)), 10);
+        Ui.add(root, card, 16);
+
+        Button b1 = Ui.button(this, t(R.string.btn_battery), 1);
+        b1.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                askBattery();
+            }
+        });
+        Ui.add(root, b1, 12);
+        Button b2 = Ui.button(this, t(R.string.btn_restart), 1);
+        b2.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                HostService.start(MainActivity.this);
+                toast(t(R.string.done));
+            }
+        });
+        Ui.add(root, b2, 8);
+    }
+
+    // ---------------- settings ----------------
+
+    private void showSettings() {
+        header(t(R.string.settings), null, true, false);
+
+        LinearLayout lang = Ui.card(this);
+        lang.addView(Ui.tv(this, t(R.string.lang_title), 13, Ui.text2, true));
+        Ui.add(lang, Ui.segmented(this, Lang.NAMES, Lang.index(this), new Ui.Pick() {
+            public void on(int i) {
+                Lang.set(MainActivity.this, Lang.CODES[i]);
+                recreate();
+            }
+        }), 8);
+        Ui.add(root, lang, 16);
+
+        LinearLayout th = Ui.card(this);
+        th.addView(Ui.tv(this, t(R.string.theme_title), 13, Ui.text2, true));
+        final String[] keys = new String[]{"dark", "light", "system"};
+        int cur = 0;
+        for (int i = 0; i < keys.length; i++) if (keys[i].equals(prefs.theme())) cur = i;
+        Ui.add(th, Ui.segmented(this,
+                new String[]{t(R.string.theme_dark), t(R.string.theme_light), t(R.string.theme_system)}, cur, new Ui.Pick() {
+                    public void on(int i) {
+                        prefs.setTheme(keys[i]);
+                        recreate();
+                    }
+                }), 8);
+        Ui.add(root, th, 12);
+
+        LinearLayout about = Ui.card(this);
+        about.addView(Ui.tv(this, t(R.string.about_title), 16, Ui.text, true));
+        Ui.add(about, body(t(R.string.about_text)), 8);
+        Ui.add(root, about, 12);
+
+        LinearLayout acc = Ui.card(this);
+        acc.addView(Ui.tv(this, t(R.string.account_title), 13, Ui.text2, true));
+        Ui.add(acc, Ui.tv(this, t(R.string.account_line, prefs.user()) + "  ·  "
+                + (Prefs.MODE_HOST.equals(prefs.mode()) ? t(R.string.mode_box) : t(R.string.mode_phone)), 15, Ui.text, false), 6);
+        Button lg = Ui.button(this, t(R.string.btn_log), 1);
         lg.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 screen = SCREEN_LOG;
                 render();
             }
         });
-        root.addView(lg);
-
-        Button out = button("تسجيل الخروج");
+        Ui.add(acc, lg, 12);
+        Button out = Ui.button(this, t(R.string.btn_logout), 2);
         out.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 stopService(new Intent(MainActivity.this, HostService.class));
                 prefs.logout();
                 lastResult = "";
+                linkBox = 0;
+                linkPc = 0;
                 screen = SCREEN_HOME;
                 render();
             }
         });
-        root.addView(out);
+        Ui.add(acc, out, 8);
+        Ui.add(root, acc, 12);
+
+        String ver = "";
+        try {
+            ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            // ignore
+        }
+        TextView vt = Ui.tv(this, t(R.string.version_line, ver), 12, Ui.text2, false);
+        vt.setGravity(Gravity.CENTER);
+        Ui.add(root, vt, 16);
     }
 
-    private void showLog() {
-        root.addView(title("السجل"));
-        String log = AppLog.readNewestFirst(this);
-        TextView t = text(log.length() == 0 ? "السجل فارغ." : log);
-        t.setTextSize(13);
-        t.setTextIsSelectable(true);
-        root.addView(t);
+    // ---------------- log ----------------
 
-        final String logText = log;
-        Button cp = button("نسخ السجل");
+    private void showLog() {
+        header(t(R.string.log_title), null, true, false);
+        final String log = AppLog.readNewestFirst(this);
+        LinearLayout card = Ui.card(this);
+        TextView lt = Ui.tv(this, log.length() == 0 ? t(R.string.log_empty) : log, 12, Ui.text, false);
+        lt.setTypeface(Typeface.MONOSPACE);
+        lt.setTextIsSelectable(true);
+        card.addView(lt);
+        Ui.add(root, card, 16);
+
+        Button cp = Ui.button(this, t(R.string.btn_copy), 0);
         cp.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 try {
                     ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                    cm.setPrimaryClip(ClipData.newPlainText("WakeBox log", logText));
-                    toast("تم النسخ");
+                    cm.setPrimaryClip(ClipData.newPlainText("WakeBox log", log));
+                    toast(t(R.string.copied));
                 } catch (Exception e) {
-                    toast("تعذّر النسخ، اضغط مطولاً على النص لنسخه");
+                    toast(t(R.string.copy_fail));
                 }
             }
         });
-        root.addView(cp);
-
-        Button cl = button("مسح السجل");
+        Button cl = Ui.button(this, t(R.string.btn_clear), 1);
         cl.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 AppLog.clear(MainActivity.this);
                 render();
             }
         });
-        root.addView(cl);
-
-        root.addView(backButton());
+        Ui.add(root, row2(cp, cl), 12);
     }
+
+    // ---------------- test at home ----------------
 
     private void showTest() {
         final Context app = getApplicationContext();
-        root.addView(title("فحص التشغيل"));
-        root.addView(text("هذا الفحص يرسل إشارة التشغيل من جوالك مباشرة داخل الشبكة، بدون الإنترنت وبدون الـcbox، ليتبيّن هل المشكلة في الحاسبة نفسها.\n\n1) كن متصلاً بنفس شبكة الحاسبة (نفس الـWi-Fi).\n2) أطفئ الحاسبة تماماً (Shut down) وانتظر 20 ثانية.\n3) اضغط ابدأ الفحص."));
+        header(t(R.string.test_title), null, true, false);
 
-        final EditText ip = edit("عنوان IP الحاسبة (اختياري) مثل 192.168.31.50", false);
+        LinearLayout card = Ui.card(this);
+        card.addView(body(t(R.string.test_intro)));
+        final EditText ip = Ui.input(this, t(R.string.hint_pc_ip), false);
         ip.setText(prefs.pcIp());
-        root.addView(ip);
+        Ui.add(card, ip, 14);
+        testStart = Ui.button(this, t(R.string.btn_start), 0);
+        Ui.add(card, testStart, 12);
+        Ui.add(root, card, 16);
 
-        testStart = button("ابدأ الفحص");
-        root.addView(testStart);
-
-        testOut = text("");
+        LinearLayout outCard = Ui.card(this);
+        testOut = Ui.tv(this, "", 14, Ui.text, false);
+        testOut.setLineSpacing(0, 1.15f);
         testOut.setTextIsSelectable(true);
-        root.addView(testOut);
+        outCard.addView(testOut);
 
         testBtns = new LinearLayout(this);
         testBtns.setOrientation(LinearLayout.VERTICAL);
         testBtns.setVisibility(View.GONE);
-        Button yes = button("✅ اشتغلت الحاسبة");
+        Button yes = Ui.button(this, t(R.string.btn_yes), 0);
         yes.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 testBtns.setVisibility(View.GONE);
-                testOut.append("\n✓ إذن عنوان MAC وإعدادات الحاسبة سليمة، والتشغيل المحلي يعمل. إذا كانت المشكلة فقط عند التشغيل من بعيد فهي في وصول الأمر عبر الإنترنت أو الـcbox: افتح «السجل» وانسخه.\n");
-                AppLog.add(app, "فحص: المستخدم أكد أن الحاسبة اشتغلت محلياً");
+                testOut.append("\n✓ " + t(R.string.t_yes_result) + "\n");
+                AppLog.add(app, "test: the user confirmed the PC started locally");
             }
         });
-        Button no = button("❌ ما اشتغلت");
+        Button no = Ui.button(this, t(R.string.btn_no), 1);
         no.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 testBtns.setVisibility(View.GONE);
-                testOut.append("\n" + CHECKLIST + "\n");
-                AppLog.add(app, "فحص: المستخدم أكد أن الحاسبة لم تشتغل محلياً");
+                testOut.append("\n" + t(R.string.t_checklist) + "\n");
+                AppLog.add(app, "test: the user confirmed the PC did NOT start locally");
             }
         });
-        testBtns.addView(yes);
-        testBtns.addView(no);
-        root.addView(testBtns);
+        Ui.add(testBtns, yes, 0);
+        Ui.add(testBtns, no, 8);
+        Ui.add(outCard, testBtns, 12);
+        Ui.add(root, outCard, 12);
 
         testStart.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -370,7 +609,7 @@ public class MainActivity extends Activity {
                     public void run() {
                         NetTest.run(app, prefs, ipIn, new NetTest.Out() {
                             public void line(final String s) {
-                                AppLog.add(app, "فحص: " + s);
+                                AppLog.add(app, "test: " + s);
                                 ui.post(new Runnable() {
                                     public void run() {
                                         testOut.append(s + "\n");
@@ -381,7 +620,7 @@ public class MainActivity extends Activity {
                             public void ask() {
                                 ui.post(new Runnable() {
                                     public void run() {
-                                        testOut.append("\nهل اشتغلت الحاسبة؟\n");
+                                        testOut.append("\n" + t(R.string.t_ask) + "\n");
                                         testBtns.setVisibility(View.VISIBLE);
                                     }
                                 });
@@ -396,41 +635,32 @@ public class MainActivity extends Activity {
                 }).start();
             }
         });
-
-        root.addView(backButton());
     }
 
     // ---------------- actions ----------------
 
-    private Button backButton() {
-        Button b = button("رجوع");
-        b.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                screen = SCREEN_HOME;
-                render();
-            }
-        });
-        return b;
-    }
-
-    private void setResult(String s) {
-        lastResult = s;
-        if (resultView != null) resultView.setText(s);
-    }
-
     private void sendWake() {
         if (prefs.mac().length() == 0) {
-            toast("اكتب عنوان MAC أولاً");
+            toast(t(R.string.res_no_mac));
             return;
         }
+        if (sending) return;
         final Context app = getApplicationContext();
-        setResult("⏳ جاري الإرسال وانتظار رد الـcbox...");
+        sending = true;
+        linkBox = 1;
+        linkPc = 0;
+        lastResult = "";
+        refreshHero();
         new Thread(new Runnable() {
             public void run() {
                 final Waker.Outcome o = Waker.wake(app, prefs);
                 ui.post(new Runnable() {
                     public void run() {
-                        setResult(o.msg);
+                        sending = false;
+                        linkBox = o.linkBox;
+                        linkPc = o.linkPc;
+                        lastResult = o.msg;
+                        refreshHero();
                     }
                 });
             }
@@ -449,9 +679,9 @@ public class MainActivity extends Activity {
                         fetching = false;
                         if (m != null) {
                             prefs.setMac(m);
-                            toast("تم جلب MAC من حسابك ✓");
+                            toast(t(R.string.mac_fetched));
                         } else {
-                            toast("لم أجد MAC محفوظاً في حسابك (تأكد أن الـcbox شغّال). اكتبه مرة واحدة.");
+                            toast(t(R.string.mac_fetch_fail));
                         }
                         if (screen == SCREEN_HOME) render();
                     }
@@ -462,15 +692,13 @@ public class MainActivity extends Activity {
 
     private void linkMacBackground(final String m) {
         final Context app = getApplicationContext();
-        toast("جاري ربط MAC بحسابك...");
+        toast(t(R.string.mac_linking));
         new Thread(new Runnable() {
             public void run() {
                 final Waker.Outcome o = Waker.linkMac(app, prefs, m);
                 ui.post(new Runnable() {
                     public void run() {
-                        toast(o.ok
-                                ? "تم الحفظ وربطه بحسابك ✓ لن تحتاج كتابته على أجهزة أخرى."
-                                : "حُفظ على هذا الجوال فقط. الـcbox لم يرد، شغّله وأعد الحفظ حتى يُربط بالحساب.");
+                        toast(o.ok ? t(R.string.mac_linked) : t(R.string.mac_local_only));
                     }
                 });
             }
@@ -500,47 +728,5 @@ public class MainActivity extends Activity {
                 // some boxes do not have this screen
             }
         }
-    }
-
-    // ---------------- small UI helpers ----------------
-
-    private int dp(int v) {
-        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
-    }
-
-    private void toast(String s) {
-        Toast.makeText(this, s, Toast.LENGTH_LONG).show();
-    }
-
-    private TextView title(String s) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextSize(30);
-        t.setPadding(0, 0, 0, dp(12));
-        return t;
-    }
-
-    private TextView text(String s) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextSize(16);
-        t.setPadding(0, dp(10), 0, dp(10));
-        return t;
-    }
-
-    private EditText edit(String hint, boolean password) {
-        EditText e = new EditText(this);
-        e.setHint(hint);
-        e.setSingleLine(true);
-        if (password) {
-            e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        }
-        return e;
-    }
-
-    private Button button(String s) {
-        Button b = new Button(this);
-        b.setText(s);
-        return b;
     }
 }

@@ -68,7 +68,7 @@ public class HostService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        startForeground(1, buildNotif("جاهز لاستقبال أمر التشغيل"));
+        startForeground(1, buildNotif(Lang.str(this, R.string.notif_ready)));
         Prefs p = new Prefs(this);
         if (!p.loggedIn() || !Prefs.MODE_HOST.equals(p.mode())) {
             stopSelf();
@@ -76,7 +76,7 @@ public class HostService extends Service {
         }
         if (!running) {
             running = true;
-            AppLog.add(this, "بدأ الاستقبال على الـcbox");
+            AppLog.add(this, "home box: listening started");
             new Thread(new Runnable() {
                 public void run() {
                     loop();
@@ -104,9 +104,9 @@ public class HostService extends Service {
                 }
             } catch (Exception e) {
                 if (connected) {
-                    AppLog.add(this, "انقطع الاتصال بالسيرفر (" + e.getClass().getSimpleName() + ")، إعادة المحاولة...");
+                    AppLog.add(this, "connection to the server lost (" + e.getClass().getSimpleName() + "), retrying...");
                 } else if (!failLogged) {
-                    AppLog.add(this, "تعذّر الاتصال بالسيرفر (" + e.getClass().getSimpleName() + ")، سأعيد المحاولة");
+                    AppLog.add(this, "cannot reach the server (" + e.getClass().getSimpleName() + "), will retry");
                     failLogged = true;
                 }
                 connected = false;
@@ -134,7 +134,7 @@ public class HostService extends Service {
                 if (!connected) {
                     connected = true;
                     failLogged = false;
-                    AppLog.add(this, "متصل بالسيرفر ✓ بانتظار الأوامر");
+                    AppLog.add(this, "connected to the server, waiting for commands");
                 }
                 return;
             }
@@ -147,12 +147,12 @@ public class HostService extends Service {
             } else if ("GETMAC".equals(a[0]) && a.length >= 2) {
                 String m = p.mac();
                 reply(p, "MAC|" + a[1] + "|" + (m.length() > 0 ? m : "-"));
-                AppLog.add(this, "جهاز تحكم طلب MAC المحفوظ للحساب");
+                AppLog.add(this, "a phone asked for the saved MAC");
             } else if ("SETMAC".equals(a[0]) && a.length >= 3) {
                 String m = Wol.normalize(a[1]);
                 if (m != null) {
                     p.setMac(m);
-                    AppLog.add(this, "تم حفظ MAC للحساب: " + m);
+                    AppLog.add(this, "MAC saved for the account: " + m);
                 }
                 reply(p, "ACK|" + a[2] + "|" + (m != null ? "set" : "bad"));
             }
@@ -164,18 +164,18 @@ public class HostService extends Service {
     private void doWake(Prefs p, String macRaw, String id) {
         String mac = Wol.normalize(macRaw);
         if (mac == null) {
-            AppLog.add(this, "أمر تشغيل (" + id + ") بعنوان MAC غير صحيح: " + macRaw);
+            AppLog.add(this, "wake command (" + id + ") with an invalid MAC: " + macRaw);
             reply(p, "ACK|" + id + "|0|badmac");
             return;
         }
         p.setMac(mac);
         Wol.Result r = Wol.send(mac);
-        AppLog.add(this, "أمر تشغيل (" + id + ") MAC=" + mac + " ← أُرسلت " + r.sent + " حزمة عبر " + r.targets + " عنوان بث [" + r.list + "]");
+        AppLog.add(this, "wake command (" + id + ") MAC=" + mac + " -> sent " + r.sent + " packets to " + r.targets + " broadcast addresses [" + r.list + "]");
         reply(p, "ACK|" + id + "|" + r.sent + "|" + r.targets);
         try {
             String t = new SimpleDateFormat("HH:mm", Locale.US).format(new Date());
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-            nm.notify(1, buildNotif("آخر أمر تشغيل: " + t + (r.sent == 0 ? " (فشل الإرسال)" : "")));
+            nm.notify(1, buildNotif(r.sent == 0 ? Lang.str(this, R.string.notif_last_fail, t) : Lang.str(this, R.string.notif_last, t)));
         } catch (Exception e) {
             // ignore
         }
@@ -183,7 +183,7 @@ public class HostService extends Service {
 
     private void reply(Prefs p, String msg) {
         Net.Res x = Net.publish(this, p.server(), p.topic(), msg);
-        if (!x.ok) AppLog.add(this, "فشل إرسال الرد للجوال: " + x.reason());
+        if (!x.ok) AppLog.add(this, "could not send the reply to the phone: " + x.reasonEn());
     }
 
     private Notification buildNotif(String text) {
@@ -208,7 +208,7 @@ public class HostService extends Service {
     @Override
     public void onDestroy() {
         running = false;
-        AppLog.add(this, "توقف الاستقبال");
+        AppLog.add(this, "home box: listening stopped");
         final HttpURLConnection c = current;
         if (c != null) {
             new Thread(new Runnable() {

@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WakeBox</string>
+    <string name="tagline">شغّل حاسبتك من أي مكان</string>
+
+    <string name="login_intro">اختر اسم مستخدم ورمزاً. اكتب نفس الاسم والرمز على جوالك وعلى الجهاز الذي يبقى شغّالاً في البيت («صندوق البيت») فيرتبطان تلقائياً. اجعل الرمز طويلاً.</string>
+    <string name="hint_username">اسم المستخدم</string>
+    <string name="hint_password">الرمز</string>
+    <string name="role_label">هذا الجهاز هو</string>
+    <string name="role_phone">جوالي</string>
+    <string name="role_box">صندوق البيت</string>
+    <string name="role_phone_desc">يتحكم بحاسبتك من أي مكان.</string>
+    <string name="role_box_desc">يبقى شغّالاً في البيت (مثل جهاز Android TV Box) ويوقظ حاسبتك.</string>
+    <string name="hint_mac">عنوان MAC للحاسبة (اتركه فارغاً إذا حفظته سابقاً)</string>
+    <string name="btn_continue">متابعة</string>
+    <string name="err_credentials">اكتب اسماً ورمزاً (6 أحرف على الأقل)</string>
+    <string name="err_mac_invalid">عنوان MAC غير صحيح</string>
+    <string name="saving">جاري الحفظ…</string>
+    <string name="err_generic">حدث خطأ، حاول مرة ثانية</string>
+
+    <string name="mode_phone">جهاز تحكم</string>
+    <string name="mode_box">صندوق البيت</string>
+    <string name="account_line">الحساب: %1$s</string>
+    <string name="hero_hint">اضغط لتشغيل حاسبتك</string>
+    <string name="hero_sending">جاري الإرسال… بانتظار صندوق البيت</string>
+    <string name="chain_phone">الجوال</string>
+    <string name="chain_box">صندوق البيت</string>
+    <string name="chain_pc">الحاسبة</string>
+    <string name="chain_net">الإنترنت</string>
+    <string name="chain_lan">شبكة البيت</string>
+    <string name="res_no_mac">اكتب عنوان MAC للحاسبة أولاً</string>
+    <string name="res_publish_fail">تعذّر إرسال الأمر: %1$s</string>
+    <string name="res_no_reply">وصل الأمر للإنترنت لكن صندوق البيت لم يرد. تأكد أنه شغّال ومتصل بالإنترنت وأن WakeBox مفتوح عليه بنفس الحساب.</string>
+    <string name="res_ok">استلم صندوق البيت الأمر وأرسل إشارة التشغيل. إذا لم تشتغل الحاسبة فالمشكلة في الحاسبة نفسها (عنوان MAC أو إعدادات BIOS أو كرت الشبكة). جرّب «فحص التشغيل».</string>
+    <string name="res_send_fail">استلم صندوق البيت الأمر لكنه لم يستطع إرسال الإشارة على شبكته. تأكد أنه متصل بالراوتر وأن عنوان MAC صحيح.</string>
+    <string name="reason_server">رد السيرفر: %1$d</string>
+    <string name="reason_rate">طلبات كثيرة، انتظر دقيقة</string>
+    <string name="reason_offline">لا يوجد اتصال بالإنترنت (%1$s)</string>
+
+    <string name="mac_title">عنوان MAC للحاسبة</string>
+    <string name="mac_fetching">جاري جلب عنوان MAC من حسابك…</string>
+    <string name="mac_none">لا يوجد MAC محفوظ. اكتبه مرة واحدة بالأسفل وسيرتبط بحسابك فلا تحتاج كتابته على أجهزة أخرى.</string>
+    <string name="mac_fetched">تم جلب عنوان MAC من حسابك</string>
+    <string name="mac_fetch_fail">لم أجد MAC في حسابك (تأكد أن صندوق البيت شغّال). اكتبه مرة واحدة.</string>
+    <string name="mac_linking">جاري ربط عنوان MAC بحسابك…</string>
+    <string name="mac_linked">تم الحفظ وربطه بحسابك. لن تحتاج كتابته على أجهزة أخرى.</string>
+    <string name="mac_local_only">حُفظ على هذا الجوال فقط. صندوق البيت لم يرد، شغّله وأعد الحفظ حتى يُربط بالحساب.</string>
+    <string name="btn_save">حفظ</string>
+    <string name="btn_test">فحص التشغيل</string>
+    <string name="btn_shortcut">إضافة اختصار</string>
+    <string name="sc_hint">بضغطة واحدة بدون فتح التطبيق: أضف اختصاراً للشاشة الرئيسية أو ويدجت WakeBox.</string>
+    <string name="sc_ok">اتبع رسالة النظام لإضافة الاختصار، وإذا لم يظهر استخدم الويدجت.</string>
+    <string name="sc_unsupported">الواجهة الرئيسية في جهازك لا تدعم ذلك، استخدم الويدجت</string>
+    <string name="sc_label">تشغيل الحاسبة</string>
+    <string name="widget_label">تشغيل الحاسبة</string>
+    <string name="toast_open_app">افتح التطبيق أولاً وسجّل الدخول على الجوال</string>
+    <string name="toast_sending">جاري إرسال أمر التشغيل…</string>
+
+    <string name="host_title">بانتظار أوامر التشغيل</string>
+    <string name="host_desc">اترك هذا الجهاز مشغّلاً ومتصلاً بالإنترنت وبنفس شبكة الحاسبة (الأفضل بكيبل).</string>
+    <string name="host_mac">عنوان MAC المحفوظ لهذا الحساب: %1$s</string>
+    <string name="host_mac_none">لم يُحفظ MAC بعد. يُحفظ تلقائياً عندما تدخله من الجوال.</string>
+    <string name="btn_battery">السماح بالعمل في الخلفية (مهم)</string>
+    <string name="btn_restart">إعادة تشغيل الاستقبال</string>
+    <string name="done">تم</string>
+    <string name="notif_ready">جاهز لاستقبال أمر التشغيل</string>
+    <string name="notif_last">آخر أمر تشغيل: %1$s</string>
+    <string name="notif_last_fail">آخر أمر تشغيل: %1$s (فشل الإرسال)</string>
+
+    <string name="btn_log">السجل</string>
+    <string name="log_title">السجل</string>
+    <string name="log_empty">السجل فارغ.</string>
+    <string name="btn_copy">نسخ السجل</string>
+    <string name="btn_clear">مسح السجل</string>
+    <string name="copied">تم النسخ</string>
+    <string name="copy_fail">تعذّر النسخ، اضغط مطولاً على النص لنسخه.</string>
+    <string name="btn_back">رجوع</string>
+
+    <string name="settings">الإعدادات</string>
+    <string name="lang_title">اللغة</string>
+    <string name="theme_title">المظهر</string>
+    <string name="theme_dark">داكن</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_system">النظام</string>
+    <string name="about_title">كيف يعمل</string>
+    <string name="about_text">يرسل جوالك رسالة خاصة عبر الإنترنت إلى جهاز صغير يبقى شغّالاً في البيت، وهو صندوق البيت. ثم يوقظ صندوق البيت حاسبتك بإشارة Wake-on-LAN داخل شبكة البيت.\n\nلهذا لا تحتاج إلى عنوان IP عام أو خاص ولا إعدادات في الراوتر ولا VPN. تحتاج فقط أن يبقى صندوق البيت شغّالاً 24 ساعة.</string>
+    <string name="account_title">الحساب</string>
+    <string name="btn_logout">تسجيل الخروج</string>
+    <string name="version_line">الإصدار %1$s</string>
+
+    <string name="test_title">فحص التشغيل</string>
+    <string name="test_intro">هذا الفحص يرسل إشارة التشغيل من جوالك مباشرة داخل شبكة البيت، بدون الإنترنت وبدون صندوق البيت، ليتبيّن هل المشكلة في الحاسبة نفسها.\n\n1) اتصل بنفس شبكة Wi-Fi الخاصة بالحاسبة.\n2) أطفئ الحاسبة تماماً (Shut down) وانتظر 20 ثانية.\n3) اضغط ابدأ.</string>
+    <string name="hint_pc_ip">عنوان IP الحاسبة (اختياري — يساعد على كشف التشغيل تلقائياً)</string>
+    <string name="btn_start">ابدأ الفحص</string>
+    <string name="t_no_mac">اكتب عنوان MAC للحاسبة أولاً.</string>
+    <string name="t_no_lan">الجوال غير متصل بشبكة محلية (Wi-Fi). هذا الفحص يعمل فقط إذا كنت على نفس شبكة الحاسبة.</string>
+    <string name="t_on_lan">الجوال على الشبكة المحلية: %1$s</string>
+    <string name="t_arp_ip">وجدت عنوان الحاسبة من جدول الشبكة: %1$s</string>
+    <string name="t_using_ip">عنوان الحاسبة المستخدم للكشف: %1$s</string>
+    <string name="t_pc_on">الحاسبة شغّالة الآن، فلا يمكن اختبار التشغيل. أطفئها تماماً وانتظر 20 ثانية ثم أعد الفحص.</string>
+    <string name="t_no_ip">لا أعرف عنوان IP الحاسبة، لذلك لن أكتشف تشغيلها تلقائياً وسأسألك بعد الإرسال.</string>
+    <string name="t_sending">جاري إرسال إشارة التشغيل من الجوال مباشرة…</string>
+    <string name="t_sent">أُرسلت %1$d حزمة إلى %2$d عنوان بث (%3$s)</string>
+    <string name="t_send_fail">فشل إرسال الإشارة من الجوال (الشبكة تمنع البث).</string>
+    <string name="t_waiting">بانتظار اشتغال الحاسبة (حتى 90 ثانية)…</string>
+    <string name="t_success">اشتغلت الحاسبة بعد %1$d ثانية. عنوان MAC وإعدادات التشغيل سليمة.</string>
+    <string name="t_not_detected">لم أكتشف اشتغالها تلقائياً (قد يكون جدار حماية الحاسبة يمنع الفحص).</string>
+    <string name="t_wait_minute">انتظر نحو دقيقة وراقب الحاسبة.</string>
+    <string name="t_ask">هل اشتغلت الحاسبة؟</string>
+    <string name="btn_yes">نعم، اشتغلت</string>
+    <string name="btn_no">لا</string>
+    <string name="t_yes_result">إذن عنوان MAC وإعدادات الحاسبة سليمة والتشغيل المحلي يعمل. إذا كانت المشكلة فقط عند التشغيل من بعيد فهي في وصول الأمر عبر الإنترنت أو صندوق البيت: افتح «السجل» وأرسله لي.</string>
+    <string name="t_checklist">إذا لم تشتغل الحاسبة، افحص بالترتيب:\n\n1) عنوان MAC: على الحاسبة افتح cmd واكتب ipconfig /all وقارن Physical Address لكرت Ethernet (الكيبل) مع المكتوب في التطبيق.\n\n2) في BIOS: فعّل Wake on LAN أو Power On By PCI-E، وعطّل ErP / EuP إن وُجد.\n\n3) في Device Manager ← كرت الشبكة ← Advanced: اجعل Wake on Magic Packet = Enabled، وفي Power Management فعّل «Allow this device to wake the computer».\n\n4) عطّل Fast Startup: Power Options ← Choose what the power buttons do.\n\n5) الحاسبة لازم تكون موصولة بكيبل وليس Wi-Fi.\n\n6) أطفئها بالكامل وانتظر 20 ثانية ثم أعد الفحص.</string>
+</resources>

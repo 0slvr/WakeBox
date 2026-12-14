@@ -20,19 +20,24 @@ public class WakeActivity extends Activity {
     }
 
     @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(Lang.wrap(base));
+    }
+
+    @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         final Context app = getApplicationContext();
         final Prefs p = new Prefs(app);
 
         if (!p.loggedIn() || !Prefs.MODE_CONTROLLER.equals(p.mode()) || p.mac().length() == 0) {
-            toast(app, "افتح التطبيق أولاً وسجّل الدخول على الجوال");
+            toast(app, Lang.str(app, R.string.toast_open_app));
             startActivity(new Intent(this, MainActivity.class));
             finish();
             return;
         }
 
-        toast(app, "جاري إرسال أمر التشغيل...");
+        toast(app, Lang.str(app, R.string.toast_sending));
         new Thread(new Runnable() {
             public void run() {
                 Waker.Outcome o = Waker.wake(app, p);

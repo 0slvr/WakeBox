@@ -13,6 +13,7 @@ public class WakeWidget extends AppWidgetProvider {
     public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
         for (int i = 0; i < ids.length; i++) {
             RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_wake);
+            v.setTextViewText(R.id.widget_label, Lang.str(c, R.string.widget_label));
             Intent in = new Intent(c, WakeActivity.class);
             in.setAction("com.wakebox.app.WAKE");
             int f = PendingIntent.FLAG_UPDATE_CURRENT;

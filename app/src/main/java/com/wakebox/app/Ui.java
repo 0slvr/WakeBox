@@ -1,0 +1,183 @@
+package com.wakebox.app;
+
+import android.content.Context;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
+import android.os.Build;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+/** Colours and small view factories for the modern look (dark by default). */
+public class Ui {
+    public static boolean dark = true;
+    public static int bg, card, card2, text, text2, accent, accentText, danger, warn, ok, stroke;
+
+    public interface Pick {
+        void on(int index);
+    }
+
+    public static void init(Context c) {
+        String t = new Prefs(c).theme();
+        if ("light".equals(t)) {
+            dark = false;
+        } else if ("system".equals(t)) {
+            int m = c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+            dark = (m == Configuration.UI_MODE_NIGHT_YES);
+        } else {
+            dark = true;
+        }
+        if (dark) {
+            bg = 0xFF0F1218; card = 0xFF181C25; card2 = 0xFF222733;
+            text = 0xFFE8EAF0; text2 = 0xFF9AA3B2;
+            accent = 0xFF2DD4BF; accentText = 0xFF06201C;
+            danger = 0xFFFF6B6B; warn = 0xFFFFB454; ok = 0xFF4ADE80; stroke = 0xFF2C3340;
+        } else {
+            bg = 0xFFF4F6FA; card = 0xFFFFFFFF; card2 = 0xFFEEF1F6;
+            text = 0xFF151A22; text2 = 0xFF5B6575;
+            accent = 0xFF0F9F8A; accentText = 0xFFFFFFFF;
+            danger = 0xFFD93F3F; warn = 0xFFC77700; ok = 0xFF1E9E52; stroke = 0xFFDDE2EA;
+        }
+    }
+
+    public static int dp(Context c, float v) {
+        return (int) (v * c.getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    public static int shade(int color, float f) {
+        if (color == 0) return 0;
+        int r = (int) (Color.red(color) * f);
+        int g = (int) (Color.green(color) * f);
+        int b = (int) (Color.blue(color) * f);
+        return Color.argb(Color.alpha(color), r, g, b);
+    }
+
+    public static GradientDrawable rounded(Context c, int color, float radiusDp, int strokeColor, int strokeDp) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(dp(c, radiusDp));
+        if (strokeDp > 0) g.setStroke(dp(c, strokeDp), strokeColor);
+        return g;
+    }
+
+    public static void setBg(View v, Drawable d) {
+        v.setBackground(d);
+    }
+
+    public static void add(LinearLayout parent, View v, int topDp) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(parent.getContext(), topDp);
+        parent.addView(v, lp);
+    }
+
+    public static LinearLayout card(Context c) {
+        LinearLayout l = new LinearLayout(c);
+        l.setOrientation(LinearLayout.VERTICAL);
+        int p = dp(c, 16);
+        l.setPadding(p, p, p, p);
+        setBg(l, rounded(c, card, 20, stroke, 1));
+        return l;
+    }
+
+    public static TextView tv(Context c, String s, float sp, int color, boolean bold) {
+        TextView t = new TextView(c);
+        t.setText(s);
+        t.setTextSize(sp);
+        t.setTextColor(color);
+        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        return t;
+    }
+
+    /** style: 0 = primary, 1 = tonal, 2 = danger outline. */
+    public static Button button(Context c, String s, int style) {
+        Button b = new Button(c);
+        b.setText(s);
+        b.setAllCaps(false);
+        b.setTextSize(15);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setMinHeight(dp(c, 50));
+        b.setMinimumHeight(dp(c, 50));
+        b.setPadding(dp(c, 14), 0, dp(c, 14), 0);
+        int fill, txt, strokeC = 0, strokeW = 0;
+        if (style == 0) {
+            fill = accent; txt = accentText;
+        } else if (style == 1) {
+            fill = card2; txt = text;
+        } else {
+            fill = 0; txt = danger; strokeC = danger; strokeW = 1;
+        }
+        StateListDrawable sld = new StateListDrawable();
+        sld.addState(new int[]{android.R.attr.state_pressed}, rounded(c, style == 2 ? shade(danger, 0.3f) : shade(fill, 0.85f), 14, strokeC, strokeW));
+        sld.addState(new int[]{}, rounded(c, fill, 14, strokeC, strokeW));
+        setBg(b, sld);
+        b.setTextColor(txt);
+        if (Build.VERSION.SDK_INT >= 21) b.setStateListAnimator(null);
+        return b;
+    }
+
+    public static EditText input(Context c, String hint, boolean password) {
+        EditText e = new EditText(c);
+        e.setHint(hint);
+        e.setSingleLine(true);
+        e.setTextSize(16);
+        e.setTextColor(text);
+        e.setHintTextColor(text2);
+        int p = dp(c, 14);
+        e.setPadding(p, p, p, p);
+        setBg(e, rounded(c, card2, 14, stroke, 1));
+        if (password) {
+            e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        }
+        return e;
+    }
+
+    public static LinearLayout segmented(final Context c, String[] labels, int selected, final Pick cb) {
+        final LinearLayout row = new LinearLayout(c);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        int pad = dp(c, 4);
+        row.setPadding(pad, pad, pad, pad);
+        setBg(row, rounded(c, card2, 14, 0, 0));
+        for (int i = 0; i < labels.length; i++) {
+            final int idx = i;
+            TextView t = new TextView(c);
+            t.setText(labels[i]);
+            t.setGravity(Gravity.CENTER);
+            t.setTextSize(14);
+            t.setPadding(dp(c, 6), dp(c, 11), dp(c, 6), dp(c, 11));
+            row.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            t.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    styleSeg(c, row, idx);
+                    if (cb != null) cb.on(idx);
+                }
+            });
+        }
+        styleSeg(c, row, selected);
+        return row;
+    }
+
+    private static void styleSeg(Context c, LinearLayout row, int sel) {
+        for (int i = 0; i < row.getChildCount(); i++) {
+            TextView t = (TextView) row.getChildAt(i);
+            if (i == sel) {
+                setBg(t, rounded(c, accent, 10, 0, 0));
+                t.setTextColor(accentText);
+                t.setTypeface(Typeface.DEFAULT_BOLD);
+            } else {
+                t.setBackgroundColor(0);
+                t.setTextColor(text2);
+                t.setTypeface(Typeface.DEFAULT);
+            }
+        }
+    }
+}
