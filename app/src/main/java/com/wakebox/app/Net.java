@@ -54,7 +54,16 @@ public class Net {
             if (ok) return "ok";
             if (code == 429) return Lang.str(c, R.string.reason_rate);
             if (code > 0) return Lang.str(c, R.string.reason_server, code);
-            return Lang.str(c, R.string.reason_offline, err);
+            return Lang.str(c, R.string.reason_offline, why(c));
+        }
+
+        /** What the low-level error means, in plain words. */
+        public String why(Context c) {
+            if (err.contains("UnknownHost")) return Lang.str(c, R.string.err_dns);
+            if (err.contains("Timeout")) return Lang.str(c, R.string.err_timeout);
+            if (err.contains("SSL")) return Lang.str(c, R.string.err_ssl);
+            if (err.contains("Connect") || err.contains("NoRoute")) return Lang.str(c, R.string.err_connect);
+            return err;
         }
     }
 
@@ -132,6 +141,11 @@ public class Net {
      * published after the message with id sinceId. Returns the reply text, or null.
      */
     public static String waitFor(Context c, Prefs p, String sinceId, String prefix, int seconds) {
+        return waitFor(c, p, sinceId, prefix, seconds, 2000);
+    }
+
+    /** Same, but pauses pollMs between checks (use a longer pause for long waits, to save requests). */
+    public static String waitFor(Context c, Prefs p, String sinceId, String prefix, int seconds, int pollMs) {
         long end = System.currentTimeMillis() + seconds * 1000L;
         String since = (sinceId != null && sinceId.length() > 0) ? sinceId : "1m";
         while (System.currentTimeMillis() < end) {
@@ -159,7 +173,7 @@ public class Net {
                 if (con != null) con.disconnect();
             }
             try {
-                Thread.sleep(2000);
+                Thread.sleep(pollMs);
             } catch (InterruptedException e) {
                 break;
             }

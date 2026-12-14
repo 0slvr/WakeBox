@@ -24,6 +24,10 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
 public class MainActivity extends Activity {
     private static final int SCREEN_HOME = 0;
     private static final int SCREEN_LOG = 1;
@@ -45,6 +49,31 @@ public class MainActivity extends Activity {
     private ChainView chain;
     private TextView hintView;
     private TextView resultView;
+    private TextView titleView;
+    private String lastTitle = "";
+    // checklist of the last wake attempt: 0 idle, 1 working, 2 ok, 3 failed
+    private final int[] stepState = new int[4];
+    private final String[] stepNote = new String[]{"", "", "", ""};
+    private LinearLayout stepsBox;
+    private final TextView[] stepIcon = new TextView[4];
+    private final TextView[] stepNoteView = new TextView[4];
+    private long boxMs = 0;
+
+    // home box status (controller only)
+    private static final int BOX_UNKNOWN = 0;
+    private static final int BOX_CHECKING = 1;
+    private static final long AUTO_MS = 5 * 60 * 1000L;   // few messages: the free ntfy.sh server allows ~250 per day
+    private int boxState = BOX_UNKNOWN;       // or Waker.PING_ONLINE / PING_OFFLINE / PING_NO_NET
+    private long boxCheckedAt = 0;
+    private TextView boxDot;
+    private TextView boxText;
+    private TextView boxSub;
+    private final Runnable autoCheck = new Runnable() {
+        public void run() {
+            if (isControllerHome()) checkBox(false);
+            ui.postDelayed(this, AUTO_MS);
+        }
+    };
 
     // test screen state
     private TextView testOut;
@@ -90,6 +119,28 @@ public class MainActivity extends Activity {
         if (prefs.loggedIn() && Prefs.MODE_HOST.equals(prefs.mode())) {
             HostService.start(this);
         }
+        if (prefs.loggedIn() && Prefs.MODE_CONTROLLER.equals(prefs.mode()) && prefs.monitor()) {
+            if (Build.VERSION.SDK_INT >= 33 && !prefs.notifAsked()) {
+                prefs.setNotifAsked();
+                askNotificationPermission();
+            }
+            if (Build.VERSION.SDK_INT >= 21) MonitorJob.schedule(this);
+        }
+        if (isControllerHome()) {
+            checkBox(false);
+            ui.removeCallbacks(autoCheck);
+            ui.postDelayed(autoCheck, AUTO_MS);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        ui.removeCallbacks(autoCheck);
+    }
+
+    private boolean isControllerHome() {
+        return prefs.loggedIn() && Prefs.MODE_CONTROLLER.equals(prefs.mode()) && screen == SCREEN_HOME;
     }
 
     @Override
@@ -119,6 +170,11 @@ public class MainActivity extends Activity {
         chain = null;
         hintView = null;
         resultView = null;
+        titleView = null;
+        stepsBox = null;
+        boxDot = null;
+        boxText = null;
+        boxSub = null;
         if (!prefs.loggedIn()) showLogin();
         else if (screen == SCREEN_LOG) showLog();
         else if (screen == SCREEN_TEST) showTest();
@@ -324,11 +380,66 @@ public class MainActivity extends Activity {
             power.setBusy(sending);
         }
         if (chain != null) chain.setStates(linkBox, linkPc);
-        if (hintView != null) hintView.setText(sending ? t(R.string.hero_sending) : t(R.string.hero_hint));
+        if (hintView != null) {
+            String h;
+            if (sending) h = stepState[3] == 1 ? t(R.string.hero_waiting_pc) : t(R.string.hero_sending);
+            else if (boxState == Waker.PING_OFFLINE) h = t(R.string.hero_hint_offline);
+            else if (boxState == Waker.PING_NO_NET) h = t(R.string.hero_hint_nonet);
+            else h = t(R.string.hero_hint);
+            hintView.setText(h);
+        }
+        if (titleView != null) {
+            titleView.setText(lastTitle);
+            titleView.setTextColor(heroColor());
+            titleView.setVisibility(lastTitle.length() == 0 ? View.GONE : View.VISIBLE);
+        }
         if (resultView != null) {
             resultView.setText(lastResult);
             resultView.setVisibility(lastResult.length() == 0 ? View.GONE : View.VISIBLE);
         }
+        if (stepsBox != null) {
+            boolean any = false;
+            for (int i = 0; i < 4; i++) {
+                if (stepState[i] != 0) any = true;
+                int st = stepState[i];
+                String icon = st == 2 ? "✓" : (st == 3 ? "✗" : (st == 1 ? "…" : "○"));
+                int col = st == 2 ? Ui.ok : (st == 3 ? Ui.danger : (st == 1 ? Ui.warn : Ui.text2));
+                stepIcon[i].setText(icon);
+                stepIcon[i].setTextColor(col);
+                stepNoteView[i].setText(stepNote[i]);
+                stepNoteView[i].setVisibility(stepNote[i].length() == 0 ? View.GONE : View.VISIBLE);
+            }
+            stepsBox.setVisibility(any ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private LinearLayout stepRow(int i, int labelRes) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        stepIcon[i] = Ui.tv(this, "○", 16, Ui.text2, true);
+        stepIcon[i].setGravity(Gravity.CENTER);
+        row.addView(stepIcon[i], new LinearLayout.LayoutParams(Ui.dp(this, 26), ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.addView(Ui.tv(this, t(labelRes), 14, Ui.text, false));
+        stepNoteView[i] = Ui.tv(this, "", 12, Ui.text2, false);
+        col.addView(stepNoteView[i]);
+        row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        return row;
+    }
+
+    /** Copies the live state of a wake attempt onto the screen. */
+    private void applyOutcome(Waker.Outcome o) {
+        linkBox = o.linkBox;
+        linkPc = o.linkPc;
+        stepState[0] = o.stepNet;
+        stepState[1] = o.stepBox;
+        stepState[2] = o.stepSend;
+        stepState[3] = o.stepPc;
+        stepNote[0] = o.noteNet;
+        stepNote[1] = o.noteBox;
+        stepNote[2] = o.noteSend;
+        stepNote[3] = o.notePc;
     }
 
     private void showHome() {
@@ -340,6 +451,30 @@ public class MainActivity extends Activity {
     }
 
     private void showControllerHome() {
+        // home box status: online / offline
+        LinearLayout sc = Ui.card(this);
+        LinearLayout srow = new LinearLayout(this);
+        srow.setOrientation(LinearLayout.HORIZONTAL);
+        srow.setGravity(Gravity.CENTER_VERTICAL);
+        boxDot = Ui.tv(this, "●", 18, Ui.text2, false);
+        srow.addView(boxDot);
+        boxText = Ui.tv(this, "", 16, Ui.text, true);
+        boxText.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), 0);
+        srow.addView(boxText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView chk = Ui.tv(this, t(R.string.btn_check), 14, Ui.accent, true);
+        chk.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
+        chk.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                checkBox(true);
+            }
+        });
+        srow.addView(chk);
+        sc.addView(srow);
+        boxSub = Ui.tv(this, "", 12, Ui.text2, false);
+        boxSub.setLineSpacing(0, 1.15f);
+        Ui.add(sc, boxSub, 6);
+        Ui.add(root, sc, 16);
+
         LinearLayout hero = Ui.card(this);
         hero.setGravity(Gravity.CENTER_HORIZONTAL);
 
@@ -364,9 +499,21 @@ public class MainActivity extends Activity {
                 t(R.string.chain_net), t(R.string.chain_lan));
         Ui.add(hero, chain, 12);
 
+        titleView = Ui.tv(this, "", 16, Ui.accent, true);
+        titleView.setGravity(Gravity.CENTER);
+        Ui.add(hero, titleView, 12);
+
+        stepsBox = new LinearLayout(this);
+        stepsBox.setOrientation(LinearLayout.VERTICAL);
+        Ui.add(stepsBox, stepRow(0, R.string.step_net), 0);
+        Ui.add(stepsBox, stepRow(1, R.string.step_box), 6);
+        Ui.add(stepsBox, stepRow(2, R.string.step_send), 6);
+        Ui.add(stepsBox, stepRow(3, R.string.step_pc), 6);
+        Ui.add(hero, stepsBox, 10);
+
         resultView = Ui.tv(this, "", 13, Ui.text2, false);
         resultView.setLineSpacing(0, 1.15f);
-        Ui.add(hero, resultView, 8);
+        Ui.add(hero, resultView, 10);
         Ui.add(root, hero, 16);
         refreshHero();
 
@@ -376,6 +523,9 @@ public class MainActivity extends Activity {
         final EditText mac = Ui.input(this, "AA:BB:CC:DD:EE:FF", false);
         mac.setText(prefs.mac());
         Ui.add(mc, mac, 8);
+        final EditText pcIp = Ui.input(this, t(R.string.hint_pc_ip_main), false);
+        pcIp.setText(prefs.pcIp());
+        Ui.add(mc, pcIp, 8);
         if (prefs.mac().length() == 0) {
             Ui.add(mc, body(fetching ? t(R.string.mac_fetching) : t(R.string.mac_none)), 8);
         }
@@ -383,10 +533,14 @@ public class MainActivity extends Activity {
         save.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 String m = Wol.normalize(mac.getText().toString());
+                String ipIn = pcIp.getText().toString().trim();
                 if (m == null) {
                     toast(t(R.string.err_mac_invalid));
+                } else if (ipIn.length() > 0 && !NetTest.isIp(ipIn)) {
+                    toast(t(R.string.err_ip_invalid));
                 } else {
                     prefs.setMac(m);
+                    prefs.setPcIp(ipIn);
                     linkMacBackground(m);
                 }
             }
@@ -413,6 +567,11 @@ public class MainActivity extends Activity {
         TextView hint = Ui.tv(this, t(R.string.sc_hint), 12, Ui.text2, false);
         hint.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), 0);
         Ui.add(root, hint, 8);
+
+        refreshBox();
+        checkBox(false);
+        ui.removeCallbacks(autoCheck);
+        ui.postDelayed(autoCheck, AUTO_MS);
     }
 
     private void showHostHome() {
@@ -446,6 +605,18 @@ public class MainActivity extends Activity {
             }
         });
         Ui.add(root, b2, 8);
+
+        final boolean hiddenNow = Stealth.isHidden(this);
+        Button b3 = Ui.button(this, t(hiddenNow ? R.string.btn_show_icon : R.string.btn_hide_icon), 1);
+        b3.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                Stealth.setHidden(MainActivity.this, !hiddenNow);
+                toast(t(hiddenNow ? R.string.icon_shown : R.string.icon_hidden));
+                render();
+            }
+        });
+        Ui.add(root, b3, 8);
+        Ui.add(root, body(t(R.string.hide_hint)), 8);
     }
 
     // ---------------- settings ----------------
@@ -477,6 +648,26 @@ public class MainActivity extends Activity {
                 }), 8);
         Ui.add(root, th, 12);
 
+        if (Prefs.MODE_CONTROLLER.equals(prefs.mode())) {
+            LinearLayout al = Ui.card(this);
+            al.addView(Ui.tv(this, t(R.string.alert_title), 13, Ui.text2, true));
+            Ui.add(al, body(t(R.string.alert_desc)), 6);
+            Ui.add(al, Ui.segmented(this, new String[]{t(R.string.alert_on), t(R.string.alert_off)},
+                    prefs.monitor() ? 0 : 1, new Ui.Pick() {
+                        public void on(int i) {
+                            prefs.setMonitor(i == 0);
+                            if (i == 0) {
+                                if (Build.VERSION.SDK_INT >= 33) askNotificationPermission();
+                                if (Build.VERSION.SDK_INT >= 21) MonitorJob.schedule(MainActivity.this);
+                            } else if (Build.VERSION.SDK_INT >= 21) {
+                                MonitorJob.cancel(MainActivity.this);
+                            }
+                            toast(t(i == 0 ? R.string.alert_enabled : R.string.alert_disabled));
+                        }
+                    }), 8);
+            Ui.add(root, al, 12);
+        }
+
         LinearLayout about = Ui.card(this);
         about.addView(Ui.tv(this, t(R.string.about_title), 16, Ui.text, true));
         Ui.add(about, body(t(R.string.about_text)), 8);
@@ -497,11 +688,18 @@ public class MainActivity extends Activity {
         Button out = Ui.button(this, t(R.string.btn_logout), 2);
         out.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                Watchdog.cancel(MainActivity.this);
+                if (Build.VERSION.SDK_INT >= 21) MonitorJob.cancel(MainActivity.this);
                 stopService(new Intent(MainActivity.this, HostService.class));
+                Stealth.setHidden(MainActivity.this, false);
                 prefs.logout();
                 lastResult = "";
+                lastTitle = "";
                 linkBox = 0;
                 linkPc = 0;
+                for (int i = 0; i < 4; i++) { stepState[i] = 0; stepNote[i] = ""; }
+                boxState = BOX_UNKNOWN;
+                boxCheckedAt = 0;
                 screen = SCREEN_HOME;
                 render();
             }
@@ -637,6 +835,88 @@ public class MainActivity extends Activity {
         });
     }
 
+    // ---------------- home box status ----------------
+
+    /** Asks the home box if it is alive. Skips if a check is running, or (unless forced) one finished a few seconds ago. */
+    private void checkBox(boolean force) {
+        if (!prefs.loggedIn() || !Prefs.MODE_CONTROLLER.equals(prefs.mode())) return;
+        if (boxState == BOX_CHECKING) return;
+        if (!force && boxCheckedAt > 0 && System.currentTimeMillis() - boxCheckedAt < 15000) return;
+        final Context app = getApplicationContext();
+        final int before = boxState;
+        boxState = BOX_CHECKING;
+        if (!sending && lastResult.length() == 0) {
+            linkBox = 1;
+            linkPc = 0;
+        }
+        refreshBox();
+        new Thread(new Runnable() {
+            public void run() {
+                final int r = Waker.ping(app, prefs);
+                ui.post(new Runnable() {
+                    public void run() {
+                        boxState = r;
+                        boxCheckedAt = System.currentTimeMillis();
+                        if (r == Waker.PING_ONLINE) boxMs = Waker.lastPingMs;
+                        rememberBox(r);
+                        if (r != before) {
+                            AppLog.add(app, "home box status: " + (r == Waker.PING_ONLINE ? "online"
+                                    : (r == Waker.PING_OFFLINE ? "offline (no answer)" : "unknown (this phone has no internet)")));
+                        }
+                        if (!sending && lastResult.length() == 0) {
+                            linkBox = (r == Waker.PING_ONLINE) ? 2 : 3;
+                            linkPc = 0;
+                        }
+                        refreshBox();
+                    }
+                });
+            }
+        }).start();
+    }
+
+    /** Lets the background monitor know what the screen just learned, so it doesn't repeat an alert. */
+    private void rememberBox(int state) {
+        if (state == Waker.PING_ONLINE) prefs.setBoxSeen("up");
+        else if (state == Waker.PING_OFFLINE) prefs.setBoxSeen("down");
+    }
+
+    private void refreshBox() {
+        if (boxText != null && boxDot != null && boxSub != null) {
+            int color;
+            String text;
+            String sub = "";
+            if (boxState == BOX_CHECKING) {
+                color = Ui.warn;
+                text = t(R.string.box_checking);
+            } else if (boxState == Waker.PING_ONLINE) {
+                color = Ui.ok;
+                text = t(R.string.box_online);
+                if (boxMs > 0) sub = t(R.string.box_latency, Waker.secs(boxMs));
+            } else if (boxState == Waker.PING_OFFLINE) {
+                color = Ui.danger;
+                text = t(R.string.box_offline);
+                sub = t(R.string.box_offline_hint);
+            } else if (boxState == Waker.PING_NO_NET) {
+                color = Ui.warn;
+                text = t(R.string.box_no_net);
+                sub = t(R.string.box_no_net_hint);
+            } else {
+                color = Ui.text2;
+                text = t(R.string.box_unknown);
+            }
+            if (boxCheckedAt > 0 && boxState != BOX_CHECKING && boxState != BOX_UNKNOWN) {
+                String when = new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date(boxCheckedAt));
+                String line = t(R.string.box_checked_at, when);
+                sub = sub.length() > 0 ? sub + "\n" + line : line;
+            }
+            boxDot.setTextColor(color);
+            boxText.setText(text);
+            boxSub.setText(sub);
+            boxSub.setVisibility(sub.length() == 0 ? View.GONE : View.VISIBLE);
+        }
+        refreshHero();
+    }
+
     // ---------------- actions ----------------
 
     private void sendWake() {
@@ -650,17 +930,48 @@ public class MainActivity extends Activity {
         linkBox = 1;
         linkPc = 0;
         lastResult = "";
+        lastTitle = "";
+        for (int i = 0; i < 4; i++) { stepState[i] = 0; stepNote[i] = ""; }
         refreshHero();
         new Thread(new Runnable() {
             public void run() {
-                final Waker.Outcome o = Waker.wake(app, prefs);
+                final Waker.Outcome o = Waker.wake(app, prefs, new Waker.Progress() {
+                    public void update(final Waker.Outcome live) {
+                        // copy now: the worker thread keeps changing the object
+                        final int a = live.linkBox, b = live.linkPc, s0 = live.stepNet, s1 = live.stepBox, s2 = live.stepSend, s3 = live.stepPc;
+                        final String n0 = live.noteNet, n1 = live.noteBox, n2 = live.noteSend, n3 = live.notePc;
+                        ui.post(new Runnable() {
+                            public void run() {
+                                if (!sending) return;
+                                linkBox = a;
+                                linkPc = b;
+                                stepState[0] = s0; stepState[1] = s1; stepState[2] = s2; stepState[3] = s3;
+                                stepNote[0] = n0; stepNote[1] = n1; stepNote[2] = n2; stepNote[3] = n3;
+                                refreshHero();
+                            }
+                        });
+                    }
+                });
                 ui.post(new Runnable() {
                     public void run() {
                         sending = false;
-                        linkBox = o.linkBox;
-                        linkPc = o.linkPc;
+                        applyOutcome(o);
+                        lastTitle = o.title;
                         lastResult = o.msg;
-                        refreshHero();
+                        // what we just learned about the home box
+                        rememberBox(o.stepBox == 2 ? Waker.PING_ONLINE : (o.reason == Waker.R_BOX_NO_REPLY ? Waker.PING_OFFLINE : 0));
+                        if (o.stepBox == 2) {
+                            boxState = Waker.PING_ONLINE;
+                            boxMs = o.ms;
+                            boxCheckedAt = System.currentTimeMillis();
+                        } else if (o.reason == Waker.R_BOX_NO_REPLY) {
+                            boxState = Waker.PING_OFFLINE;
+                            boxCheckedAt = System.currentTimeMillis();
+                        } else if (o.reason == Waker.R_PHONE_NET) {
+                            boxState = Waker.PING_NO_NET;
+                            boxCheckedAt = System.currentTimeMillis();
+                        }
+                        refreshBox();
                     }
                 });
             }

@@ -28,12 +28,21 @@ public class Prefs {
                 .putString("mode", mode).putString("mac", mac).commit();
     }
 
+    /** Background alerts when the home box goes offline (controller only). On by default. */
+    public boolean monitor() { return sp.getBoolean("monitor", true); }
+    public void setMonitor(boolean on) { sp.edit().putBoolean("monitor", on).commit(); }
+    /** Last state of the home box that we know about: "up", "down" or "". */
+    public String boxSeen() { return sp.getString("boxseen", ""); }
+    public void setBoxSeen(String v) { sp.edit().putString("boxseen", v).commit(); }
+    public boolean notifAsked() { return sp.getBoolean("notifasked", false); }
+    public void setNotifAsked() { sp.edit().putBoolean("notifasked", true).commit(); }
+
     public void setMac(String mac) { sp.edit().putString("mac", mac).commit(); }
     public void setPcIp(String ip) { sp.edit().putString("pcip", ip).commit(); }
     public void setTheme(String t) { sp.edit().putString("theme", t).commit(); }
 
     /** Forget the account but keep language and theme. */
     public void logout() {
-        sp.edit().remove("user").remove("topic").remove("mode").remove("mac").remove("pcip").commit();
+        sp.edit().remove("user").remove("topic").remove("mode").remove("mac").remove("pcip").remove("boxseen").commit();
     }
 }

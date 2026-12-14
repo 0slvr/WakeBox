@@ -86,7 +86,7 @@ public class NetTest {
         out.ask();
     }
 
-    private static boolean isIp(String s) {
+    static boolean isIp(String s) {
         return s != null && s.matches("^\\d{1,3}(\\.\\d{1,3}){3}$");
     }
 
@@ -115,7 +115,7 @@ public class NetTest {
     }
 
     /** Works on older Android versions only; newer ones hide this table. */
-    private static String ipFromArp(String mac) {
+    static String ipFromArp(String mac) {
         BufferedReader r = null;
         try {
             r = new BufferedReader(new FileReader("/proc/net/arp"));
@@ -134,7 +134,7 @@ public class NetTest {
     }
 
     /** Best effort: a connection that succeeds or is actively refused means a machine answered. */
-    private static boolean alive(String ip) {
+    static boolean alive(String ip) {
         int[] ports = new int[]{445, 135, 3389, 139, 5357, 80, 22};
         for (int i = 0; i < ports.length; i++) {
             Socket s = new Socket();

@@ -74,6 +74,7 @@ public class HostService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
+        Watchdog.schedule(this);
         if (!running) {
             running = true;
             AppLog.add(this, "home box: listening started");
@@ -143,7 +144,10 @@ public class HostService extends Service {
             String[] a = o.optString("message").split("\\|");
             Prefs p = new Prefs(this);
             if ("WAKE".equals(a[0]) && a.length >= 3) {
-                doWake(p, a[1], a[2]);
+                doWake(p, a[1], a[2], a.length >= 4 ? a[3] : "");
+            } else if ("PING".equals(a[0]) && a.length >= 2) {
+                // a phone asks "are you there?" - answer right away (not logged: phones ask every minute)
+                reply(p, "PONG|" + a[1] + "|ok");
             } else if ("GETMAC".equals(a[0]) && a.length >= 2) {
                 String m = p.mac();
                 reply(p, "MAC|" + a[1] + "|" + (m.length() > 0 ? m : "-"));
@@ -161,7 +165,7 @@ public class HostService extends Service {
         }
     }
 
-    private void doWake(Prefs p, String macRaw, String id) {
+    private void doWake(Prefs p, String macRaw, String id, String ipArg) {
         String mac = Wol.normalize(macRaw);
         if (mac == null) {
             AppLog.add(this, "wake command (" + id + ") with an invalid MAC: " + macRaw);
@@ -169,9 +173,25 @@ public class HostService extends Service {
             return;
         }
         p.setMac(mac);
+
+        // PC address, to confirm afterwards that it really started: from the phone, else saved, else the network table
+        String ip = NetTest.isIp(ipArg) ? ipArg : p.pcIp();
+        if (NetTest.isIp(ipArg) && !ipArg.equals(p.pcIp())) p.setPcIp(ipArg);
+        if (!NetTest.isIp(ip)) {
+            String found = NetTest.ipFromArp(mac);
+            if (found != null) {
+                ip = found;
+                p.setPcIp(found);
+            }
+        }
+        boolean haveIp = NetTest.isIp(ip);
+        boolean already = haveIp && NetTest.alive(ip);   // already answering before we send anything
+
         Wol.Result r = Wol.send(mac);
         AppLog.add(this, "wake command (" + id + ") MAC=" + mac + " -> sent " + r.sent + " packets to " + r.targets + " broadcast addresses [" + r.list + "]");
-        reply(p, "ACK|" + id + "|" + r.sent + "|" + r.targets);
+        boolean check = haveIp && r.sent > 0;
+        reply(p, "ACK|" + id + "|" + r.sent + "|" + r.targets + (check ? "|chk" : ""));
+        if (check) checkPcAsync(p, id, ip, already);
         try {
             String t = new SimpleDateFormat("HH:mm", Locale.US).format(new Date());
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
@@ -179,6 +199,35 @@ public class HostService extends Service {
         } catch (Exception e) {
             // ignore
         }
+    }
+
+    /** After the wake signal: watch the PC on the home network (up to 90 s) and tell the phone what happened. */
+    private void checkPcAsync(final Prefs p, final String id, final String ip, final boolean already) {
+        new Thread(new Runnable() {
+            public void run() {
+                if (already) {
+                    AppLog.add(HostService.this, "wake " + id + ": the PC (" + ip + ") was already answering before the signal");
+                    reply(p, "PC|" + id + "|already");
+                    return;
+                }
+                long t0 = System.currentTimeMillis();
+                while (running && System.currentTimeMillis() - t0 < 90000) {
+                    try {
+                        Thread.sleep(3000);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                    if (NetTest.alive(ip)) {
+                        int s = (int) ((System.currentTimeMillis() - t0) / 1000);
+                        AppLog.add(HostService.this, "wake " + id + ": the PC (" + ip + ") started after " + s + " s");
+                        reply(p, "PC|" + id + "|up|" + s);
+                        return;
+                    }
+                }
+                AppLog.add(HostService.this, "wake " + id + ": the PC (" + ip + ") did not answer for 90 s");
+                reply(p, "PC|" + id + "|down");
+            }
+        }).start();
     }
 
     private void reply(Prefs p, String msg) {
@@ -190,8 +239,10 @@ public class HostService extends Service {
         Notification.Builder b;
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-            nm.createNotificationChannel(new NotificationChannel("host", "WakeBox", NotificationManager.IMPORTANCE_LOW));
-            b = new Notification.Builder(this, "host");
+            // minimum importance: no sound, no status-bar icon, collapsed at the bottom of the shade
+            try { nm.deleteNotificationChannel("host"); } catch (Exception e) { }
+            nm.createNotificationChannel(new NotificationChannel("host_quiet", "WakeBox", NotificationManager.IMPORTANCE_MIN));
+            b = new Notification.Builder(this, "host_quiet");
         } else {
             b = new Notification.Builder(this);
         }
@@ -201,6 +252,7 @@ public class HostService extends Service {
                 .setContentText(text)
                 .setSmallIcon(android.R.drawable.ic_lock_power_off)
                 .setOngoing(true)
+                .setPriority(Notification.PRIORITY_MIN)
                 .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), f));
         return b.build();
     }

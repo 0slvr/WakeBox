@@ -41,7 +41,7 @@ public class WakeActivity extends Activity {
         new Thread(new Runnable() {
             public void run() {
                 Waker.Outcome o = Waker.wake(app, p);
-                toast(app, o.msg);
+                toast(app, o.title.length() > 0 ? o.title + "\n" + o.msg : o.msg);
             }
         }).start();
         finish();
