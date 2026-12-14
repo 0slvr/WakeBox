@@ -117,4 +117,77 @@
     <string name="btn_no">No</string>
     <string name="t_yes_result">So the MAC address and the PC settings are fine and local wake works. If it only fails from far away, the problem is the command not reaching the PC over the internet or the home box — open the Log and send it to me.</string>
     <string name="t_checklist">If the PC didn’t start, check in this order:\n\n1) MAC address: on the PC open cmd, type ipconfig /all and compare the Physical Address of the Ethernet (cable) adapter with the one in the app.\n\n2) BIOS: enable Wake on LAN or Power On By PCI-E, and disable ErP / EuP if present.\n\n3) Device Manager → network adapter → Advanced: set Wake on Magic Packet = Enabled; in Power Management enable “Allow this device to wake the computer”.\n\n4) Turn off Fast Startup: Power Options → Choose what the power buttons do.\n\n5) The PC must be connected by cable, not Wi-Fi.\n\n6) Shut it down completely, wait 20 seconds and test again.</string>
+
+    <!-- Home box status -->
+    <string name="box_unknown">Home box: not checked yet</string>
+    <string name="box_checking">Home box: checking…</string>
+    <string name="box_online">Home box: online</string>
+    <string name="box_offline">Home box: offline</string>
+    <string name="box_no_net">No internet on this phone</string>
+    <string name="box_offline_hint">The home box didn’t answer. Make sure it is on, connected to the internet, and that WakeBox is open on it with the same account.</string>
+    <string name="box_no_net_hint">Couldn’t reach the server, so the home box status is unknown. Check your phone’s internet connection.</string>
+    <string name="box_checked_at">Last checked: %1$s</string>
+    <string name="btn_check">Check</string>
+
+    <!-- Hide / always-on -->
+    <string name="btn_hide_icon">Hide app icon</string>
+    <string name="btn_show_icon">Show app icon</string>
+    <string name="icon_hidden">Icon hidden. The app keeps running.</string>
+    <string name="icon_shown">Icon shown again.</string>
+    <string name="hide_hint">With the icon hidden you can still open the app by tapping its small notification (pull down the notification shade). Logging out shows the icon again. The app starts by itself after every restart or power cut, as long as the box has no screen lock.</string>
+
+    <!-- Detailed status -->
+    <string name="title_ok">Wake signal sent</string>
+    <string name="title_no_mac">MAC address missing</string>
+    <string name="title_phone_net">No internet on this phone</string>
+    <string name="title_server">The server refused the command</string>
+    <string name="title_box_off">Home box is offline</string>
+    <string name="title_bad_mac">Invalid MAC address</string>
+    <string name="title_send_fail">Home box couldn’t send the signal</string>
+    <string name="res_phone_net">This phone couldn’t reach the server (%1$s). Check Wi-Fi or mobile data and try again.</string>
+    <string name="res_server">The server answered with an error (%1$s). Wait a minute and try again.</string>
+    <string name="res_bad_mac">The home box received the command but says the MAC address is invalid. Re-enter the PC MAC address and save it again.</string>
+    <string name="step_net">Phone → internet</string>
+    <string name="step_box">Home box answered</string>
+    <string name="step_send">Wake signal sent</string>
+    <string name="step_box_ok">Answered in %1$s s</string>
+    <string name="step_box_none">No answer after 15 s</string>
+    <string name="step_send_ok">%1$d packets sent on the home network</string>
+    <string name="step_send_fail">Couldn’t send on the home network</string>
+    <string name="step_send_badmac">Invalid MAC address</string>
+    <string name="err_dns">can’t find the server</string>
+    <string name="err_timeout">connection timed out</string>
+    <string name="err_ssl">secure connection failed — check the phone’s date and time</string>
+    <string name="err_connect">can’t connect</string>
+    <string name="hero_hint_offline">Home box looks offline — tap to try anyway</string>
+    <string name="hero_hint_nonet">No internet on this phone</string>
+    <string name="box_latency">Answered in %1$s s</string>
+
+    <!-- PC check, alerts -->
+    <string name="step_pc">PC started</string>
+    <string name="step_pc_wait">Waiting for the PC to start (up to 90 s)…</string>
+    <string name="step_pc_up">Started after %1$s s</string>
+    <string name="step_pc_already">Was already on</string>
+    <string name="step_pc_down">Not detected after 90 s</string>
+    <string name="step_pc_noip">Enter the PC IP address below to confirm startup</string>
+    <string name="title_pc_up">The PC is on</string>
+    <string name="title_pc_already">The PC was already on</string>
+    <string name="title_pc_down">Signal sent, but the PC didn’t start</string>
+    <string name="res_pc_up">The home box confirmed that the PC started. Everything works.</string>
+    <string name="res_pc_already">The PC was already answering on the home network before the signal was sent, so it was probably on or awake. To test the wake, shut it down completely and try again.</string>
+    <string name="res_pc_down">The home box sent the signal, but the PC didn’t answer on the network for 90 seconds. Possible reasons: the PC didn’t wake up (BIOS or network card settings — try “Test at home”), its IP address changed, or its firewall blocks the check.</string>
+    <string name="hero_waiting_pc">Waiting for the PC to start…</string>
+    <string name="hint_pc_ip_main">PC IP address (optional — lets the home box confirm the PC started)</string>
+    <string name="err_ip_invalid">Invalid IP address</string>
+    <string name="alert_title">Alerts</string>
+    <string name="alert_desc">Checks the home box in the background about every 15 minutes and notifies you when it goes offline or comes back.</string>
+    <string name="alert_on">On</string>
+    <string name="alert_off">Off</string>
+    <string name="alert_enabled">Alerts turned on</string>
+    <string name="alert_disabled">Alerts turned off</string>
+    <string name="notif_channel">Home box alerts</string>
+    <string name="notif_box_off_title">Home box went offline</string>
+    <string name="notif_box_off_text">WakeBox can’t reach it. Check that it has power and internet.</string>
+    <string name="notif_box_on_title">Home box is back online</string>
+    <string name="notif_box_on_text">You can wake your PC again.</string>
 </resources>
