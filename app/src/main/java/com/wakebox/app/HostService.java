@@ -21,9 +21,11 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
-/** Runs on the always-on box: listens for the wake command and sends the Wake-on-LAN packet. */
+/** Runs on the always-on box: listens for commands, sends the Wake-on-LAN packet, and replies to the phone. */
 public class HostService extends Service {
     private volatile boolean running = false;
+    private volatile boolean connected = false;
+    private volatile boolean failLogged = false;
     private volatile HttpURLConnection current;
     private PowerManager.WakeLock wakeLock;
     private WifiManager.WifiLock wifiLock;
@@ -74,6 +76,7 @@ public class HostService extends Service {
         }
         if (!running) {
             running = true;
+            AppLog.add(this, "بدأ الاستقبال على الـcbox");
             new Thread(new Runnable() {
                 public void run() {
                     loop();
@@ -100,7 +103,13 @@ public class HostService extends Service {
                     handle(line);
                 }
             } catch (Exception e) {
-                // connection dropped; retry below
+                if (connected) {
+                    AppLog.add(this, "انقطع الاتصال بالسيرفر (" + e.getClass().getSimpleName() + ")، إعادة المحاولة...");
+                } else if (!failLogged) {
+                    AppLog.add(this, "تعذّر الاتصال بالسيرفر (" + e.getClass().getSimpleName() + ")، سأعيد المحاولة");
+                    failLogged = true;
+                }
+                connected = false;
             } finally {
                 current = null;
                 if (con != null) {
@@ -120,18 +129,61 @@ public class HostService extends Service {
     private void handle(String line) {
         try {
             JSONObject o = new JSONObject(line);
-            if (!"message".equals(o.optString("event"))) return;
+            String ev = o.optString("event");
+            if ("open".equals(ev)) {
+                if (!connected) {
+                    connected = true;
+                    failLogged = false;
+                    AppLog.add(this, "متصل بالسيرفر ✓ بانتظار الأوامر");
+                }
+                return;
+            }
+            if (!"message".equals(ev)) return;
+
             String[] a = o.optString("message").split("\\|");
-            if (a.length < 2 || !"WAKE".equals(a[0])) return;
-            String mac = Wol.normalize(a[1]);
-            if (mac == null) return;
-            int n = Wol.send(mac);
+            Prefs p = new Prefs(this);
+            if ("WAKE".equals(a[0]) && a.length >= 3) {
+                doWake(p, a[1], a[2]);
+            } else if ("GETMAC".equals(a[0]) && a.length >= 2) {
+                String m = p.mac();
+                reply(p, "MAC|" + a[1] + "|" + (m.length() > 0 ? m : "-"));
+                AppLog.add(this, "جهاز تحكم طلب MAC المحفوظ للحساب");
+            } else if ("SETMAC".equals(a[0]) && a.length >= 3) {
+                String m = Wol.normalize(a[1]);
+                if (m != null) {
+                    p.setMac(m);
+                    AppLog.add(this, "تم حفظ MAC للحساب: " + m);
+                }
+                reply(p, "ACK|" + a[2] + "|" + (m != null ? "set" : "bad"));
+            }
+        } catch (Exception e) {
+            // ignore messages we do not understand
+        }
+    }
+
+    private void doWake(Prefs p, String macRaw, String id) {
+        String mac = Wol.normalize(macRaw);
+        if (mac == null) {
+            AppLog.add(this, "أمر تشغيل (" + id + ") بعنوان MAC غير صحيح: " + macRaw);
+            reply(p, "ACK|" + id + "|0|badmac");
+            return;
+        }
+        p.setMac(mac);
+        Wol.Result r = Wol.send(mac);
+        AppLog.add(this, "أمر تشغيل (" + id + ") MAC=" + mac + " ← أُرسلت " + r.sent + " حزمة عبر " + r.targets + " عنوان بث [" + r.list + "]");
+        reply(p, "ACK|" + id + "|" + r.sent + "|" + r.targets);
+        try {
             String t = new SimpleDateFormat("HH:mm", Locale.US).format(new Date());
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-            nm.notify(1, buildNotif("آخر أمر تشغيل: " + t + (n == 0 ? " (فشل الإرسال)" : "")));
+            nm.notify(1, buildNotif("آخر أمر تشغيل: " + t + (r.sent == 0 ? " (فشل الإرسال)" : "")));
         } catch (Exception e) {
-            // ignore bad messages
+            // ignore
         }
+    }
+
+    private void reply(Prefs p, String msg) {
+        Net.Res x = Net.publish(this, p.server(), p.topic(), msg);
+        if (!x.ok) AppLog.add(this, "فشل إرسال الرد للجوال: " + x.reason());
     }
 
     private Notification buildNotif(String text) {
@@ -156,6 +208,7 @@ public class HostService extends Service {
     @Override
     public void onDestroy() {
         running = false;
+        AppLog.add(this, "توقف الاستقبال");
         final HttpURLConnection c = current;
         if (c != null) {
             new Thread(new Runnable() {

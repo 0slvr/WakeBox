@@ -35,8 +35,8 @@ public class WakeActivity extends Activity {
         toast(app, "جاري إرسال أمر التشغيل...");
         new Thread(new Runnable() {
             public void run() {
-                boolean ok = Net.sendWake(app, p);
-                toast(app, ok ? "تم إرسال أمر التشغيل ✓" : "فشل الإرسال، تأكد من الإنترنت");
+                Waker.Outcome o = Waker.wake(app, p);
+                toast(app, o.msg);
             }
         }).start();
         finish();

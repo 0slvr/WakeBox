@@ -11,6 +11,12 @@ import java.util.Set;
 
 public class Wol {
 
+    public static class Result {
+        public int sent;
+        public int targets;
+        public String list = "";
+    }
+
     /** Returns MAC as AA:BB:CC:DD:EE:FF, or null if invalid. */
     public static String normalize(String s) {
         if (s == null) return null;
@@ -35,7 +41,7 @@ public class Wol {
     }
 
     /** Sends the magic packet on every network this device is connected to. Must run off the main thread. */
-    public static int send(String mac) {
+    public static Result send(String mac) {
         byte[] m = new byte[6];
         String[] parts = mac.split(":");
         for (int i = 0; i < 6; i++) m[i] = (byte) Integer.parseInt(parts[i], 16);
@@ -64,7 +70,15 @@ public class Wol {
             // ignore, we still try 255.255.255.255
         }
 
-        int sent = 0;
+        Result res = new Result();
+        StringBuilder list = new StringBuilder();
+        for (String t : targets) {
+            if (list.length() > 0) list.append(", ");
+            list.append(t);
+        }
+        res.targets = targets.size();
+        res.list = list.toString();
+
         int[] ports = new int[]{9, 7};
         for (int rep = 0; rep < 3; rep++) {
             for (String t : targets) {
@@ -74,7 +88,7 @@ public class Wol {
                         s = new DatagramSocket();
                         s.setBroadcast(true);
                         s.send(new DatagramPacket(pkt, pkt.length, InetAddress.getByName(t), port));
-                        sent++;
+                        res.sent++;
                     } catch (Exception e) {
                         // try the next one
                     } finally {
@@ -88,6 +102,6 @@ public class Wol {
                 break;
             }
         }
-        return sent;
+        return res;
     }
 }

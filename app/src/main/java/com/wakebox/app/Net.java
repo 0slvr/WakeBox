@@ -3,8 +3,13 @@ package com.wakebox.app;
 import android.content.Context;
 import android.os.Build;
 
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.InetAddress;
@@ -28,6 +33,20 @@ import javax.net.ssl.X509TrustManager;
 public class Net {
     static {
         System.setProperty("http.keepAlive", "false");
+    }
+
+    /** Result of publishing a message. */
+    public static class Res {
+        public boolean ok;
+        public String id = "";
+        public int code;
+        public String err = "";
+
+        public String reason() {
+            if (ok) return "ok";
+            if (code > 0) return "رد السيرفر: " + code + (code == 429 ? " (طلبات كثيرة، انتظر دقيقة)" : "");
+            return "لا يوجد اتصال بالإنترنت (" + err + ")";
+        }
     }
 
     private static SSLSocketFactory sFactory;
@@ -54,11 +73,21 @@ public class Net {
             SSLSocketFactory f = factory(c);
             if (f != null) ((HttpsURLConnection) con).setSSLSocketFactory(f);
         }
-        con.setRequestProperty("User-Agent", "WakeBox/1.0");
+        con.setRequestProperty("User-Agent", "WakeBox/1.1");
         return con;
     }
 
-    public static boolean publish(Context c, String server, String topic, String body) {
+    private static String readAll(InputStream in) throws IOException {
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        byte[] buf = new byte[2048];
+        int n;
+        while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+        in.close();
+        return bo.toString("UTF-8");
+    }
+
+    public static Res publish(Context c, String server, String topic, String body) {
+        Res r = new Res();
         HttpURLConnection con = null;
         try {
             con = open(c, server + "/" + topic);
@@ -71,17 +100,62 @@ public class Net {
             OutputStream o = con.getOutputStream();
             o.write(d);
             o.close();
-            return con.getResponseCode() == 200;
+            r.code = con.getResponseCode();
+            if (r.code == 200) {
+                r.ok = true;
+                try {
+                    JSONObject j = new JSONObject(readAll(con.getInputStream()));
+                    r.id = j.optString("id");
+                } catch (Exception e) {
+                    // id is only needed for waiting for replies
+                }
+            }
         } catch (Exception e) {
-            return false;
+            r.err = e.getClass().getSimpleName();
         } finally {
             if (con != null) con.disconnect();
         }
+        return r;
     }
 
-    /** Sends the "wake my PC" command for the logged-in account. Blocking. */
-    public static boolean sendWake(Context c, Prefs p) {
-        return publish(c, p.server(), p.topic(), "WAKE|" + p.mac() + "|" + System.currentTimeMillis());
+    /**
+     * Waits (up to the given seconds) for a reply message that starts with the given prefix,
+     * published after the message with id sinceId. Returns the reply text, or null.
+     */
+    public static String waitFor(Context c, Prefs p, String sinceId, String prefix, int seconds) {
+        long end = System.currentTimeMillis() + seconds * 1000L;
+        String since = (sinceId != null && sinceId.length() > 0) ? sinceId : "1m";
+        while (System.currentTimeMillis() < end) {
+            HttpURLConnection con = null;
+            try {
+                con = open(c, p.server() + "/" + p.topic() + "/json?poll=1&since=" + since);
+                con.setConnectTimeout(8000);
+                con.setReadTimeout(8000);
+                BufferedReader r = new BufferedReader(new InputStreamReader(con.getInputStream(), "UTF-8"));
+                String line;
+                while ((line = r.readLine()) != null) {
+                    try {
+                        JSONObject o = new JSONObject(line);
+                        if ("message".equals(o.optString("event"))) {
+                            String m = o.optString("message");
+                            if (m.startsWith(prefix)) return m;
+                        }
+                    } catch (Exception e) {
+                        // skip a line that is not JSON
+                    }
+                }
+            } catch (Exception e) {
+                // try again until the time is over
+            } finally {
+                if (con != null) con.disconnect();
+            }
+            try {
+                Thread.sleep(2000);
+            } catch (InterruptedException e) {
+                break;
+            }
+        }
+        return null;
     }
 
     // ---- support for old Android versions (4.1 - 7.0) ----
