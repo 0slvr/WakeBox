@@ -1,0 +1,282 @@
+package com.wakebox.app;
+
+import android.content.Context;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+
+/**
+ * The online account (Firebase Authentication + Cloud Firestore) through its plain REST interface, so it needs no
+ * library and no Google Play Services. The account holds: the home box's pairing code, the computer list and a
+ * timestamp. Every call here blocks, so call it from a background thread.
+ */
+public class Fb {
+    public static final String API_KEY = "AIzaSyBZC8e-djhgCD9QUQmihz-pwG9v4DgE2E0";
+    public static final String PROJECT = "wakebox-b55dd";
+    private static final String AUTH = "https://identitytoolkit.googleapis.com/v1/";
+    private static final String TOKEN = "https://securetoken.googleapis.com/v1/token?key=" + API_KEY;
+    private static final String DOCS = "https://firestore.googleapis.com/v1/projects/" + PROJECT
+            + "/databases/(default)/documents/";
+
+    /** While true, saving the computer list does not send it to the account (used when we just loaded it from there). */
+    public static volatile boolean quiet = false;
+
+    public static class Res {
+        public boolean ok;
+        public int code;
+        public String error = "";
+        public JSONObject json;
+    }
+
+    /** What the account holds. exists = false when nothing was saved there yet. */
+    public static class Acct {
+        public boolean ok;
+        public boolean exists;
+        public String code = "";
+        public String pcs = "";
+        public long ts;
+        public String error = "";
+    }
+
+    // ---------------- http ----------------
+
+    private static String read(InputStream in) throws Exception {
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        byte[] buf = new byte[2048];
+        int n;
+        while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+        in.close();
+        return bo.toString("UTF-8");
+    }
+
+    private static String errorOf(JSONObject j) {
+        if (j == null) return "ERROR";
+        JSONObject e = j.optJSONObject("error");
+        if (e == null) return "ERROR";
+        String m = e.optString("message", "");
+        if (m.matches("[A-Z0-9_]+( .*)?")) return m.split(" ")[0];
+        String st = e.optString("status", "");
+        return st.length() > 0 ? st : "ERROR";
+    }
+
+    /** method: GET, POST or PATCH (PATCH is sent as POST + override header: old Android cannot send PATCH). */
+    private static Res call(Context c, String method, String url, String bearer, String body, String type) {
+        Res r = new Res();
+        HttpURLConnection con = null;
+        try {
+            con = Net.open(c, url);
+            con.setConnectTimeout(12000);
+            con.setReadTimeout(15000);
+            con.setRequestMethod("GET".equals(method) ? "GET" : "POST");
+            if ("PATCH".equals(method)) con.setRequestProperty("X-HTTP-Method-Override", "PATCH");
+            if (bearer != null) con.setRequestProperty("Authorization", "Bearer " + bearer);
+            if (body != null) {
+                byte[] b = body.getBytes("UTF-8");
+                con.setDoOutput(true);
+                con.setRequestProperty("Content-Type", type);
+                con.setFixedLengthStreamingMode(b.length);
+                OutputStream o = con.getOutputStream();
+                o.write(b);
+                o.close();
+            }
+            int code = con.getResponseCode();
+            InputStream in = code >= 400 ? con.getErrorStream() : con.getInputStream();
+            String text = in == null ? "" : read(in);
+            r.code = code;
+            r.ok = code >= 200 && code < 300;
+            if (text.length() > 0) {
+                try {
+                    r.json = new JSONObject(text);
+                } catch (Exception e) {
+                    r.json = null;
+                }
+            }
+            if (!r.ok) r.error = errorOf(r.json);
+        } catch (Exception e) {
+            r.ok = false;
+            r.code = 0;
+            r.error = "NETWORK";
+        } finally {
+            if (con != null) con.disconnect();
+        }
+        return r;
+    }
+
+    private static Res callJson(Context c, String method, String url, String bearer, JSONObject body) {
+        return call(c, method, url, bearer, body == null ? null : body.toString(), "application/json; charset=UTF-8");
+    }
+
+    // ---------------- sign in ----------------
+
+    public static Res signUp(Context c, Prefs p, String email, String pw) {
+        return auth(c, p, "accounts:signUp", email, pw);
+    }
+
+    public static Res signIn(Context c, Prefs p, String email, String pw) {
+        return auth(c, p, "accounts:signInWithPassword", email, pw);
+    }
+
+    private static Res auth(Context c, Prefs p, String path, String email, String pw) {
+        try {
+            JSONObject b = new JSONObject();
+            b.put("email", email);
+            b.put("password", pw);
+            b.put("returnSecureToken", true);
+            Res r = callJson(c, "POST", AUTH + path + "?key=" + API_KEY, null, b);
+            if (r.ok && r.json != null) {
+                String uid = r.json.optString("localId", "");
+                String id = r.json.optString("idToken", "");
+                String rf = r.json.optString("refreshToken", "");
+                long secs = 3600;
+                try {
+                    secs = Long.parseLong(r.json.optString("expiresIn", "3600"));
+                } catch (NumberFormatException e) {
+                    // keep one hour
+                }
+                if (uid.length() == 0 || rf.length() == 0) {
+                    r.ok = false;
+                    r.error = "ERROR";
+                } else {
+                    p.fbSave(email, uid, rf, id, System.currentTimeMillis() + secs * 1000L);
+                }
+            }
+            return r;
+        } catch (Exception e) {
+            Res r = new Res();
+            r.error = "ERROR";
+            return r;
+        }
+    }
+
+    public static Res resetPassword(Context c, String email) {
+        try {
+            JSONObject b = new JSONObject();
+            b.put("requestType", "PASSWORD_RESET");
+            b.put("email", email);
+            return callJson(c, "POST", AUTH + "accounts:sendOobCode?key=" + API_KEY, null, b);
+        } catch (Exception e) {
+            Res r = new Res();
+            r.error = "ERROR";
+            return r;
+        }
+    }
+
+    /** A valid ID token, refreshed when it is about to expire. null = not signed in or no network. */
+    public static String token(Context c, Prefs p) {
+        if (!p.fbSignedIn()) return null;
+        if (p.fbIdToken().length() > 0 && System.currentTimeMillis() < p.fbExpiry() - 60000L) return p.fbIdToken();
+        try {
+            String form = "grant_type=refresh_token&refresh_token=" + java.net.URLEncoder.encode(p.fbRefresh(), "UTF-8");
+            Res r = call(c, "POST", TOKEN, null, form, "application/x-www-form-urlencoded");
+            if (!r.ok || r.json == null) {
+                // the account was removed or the password was changed elsewhere: sign out here too
+                if ("TOKEN_EXPIRED".equals(r.error) || "USER_NOT_FOUND".equals(r.error)
+                        || "USER_DISABLED".equals(r.error) || "INVALID_REFRESH_TOKEN".equals(r.error)) {
+                    p.fbSignOut();
+                }
+                return null;
+            }
+            String id = r.json.optString("id_token", "");
+            String rf = r.json.optString("refresh_token", p.fbRefresh());
+            long secs = 3600;
+            try {
+                secs = Long.parseLong(r.json.optString("expires_in", "3600"));
+            } catch (NumberFormatException e) {
+                // keep one hour
+            }
+            if (id.length() == 0) return null;
+            p.fbSetToken(rf, id, System.currentTimeMillis() + secs * 1000L);
+            return id;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    // ---------------- the account's data (users/<uid>) ----------------
+
+    private static String docUrl(Prefs p) {
+        return DOCS + "users/" + p.fbUid();
+    }
+
+    private static String strField(JSONObject fields, String name) {
+        if (fields == null) return "";
+        JSONObject f = fields.optJSONObject(name);
+        return f == null ? "" : f.optString("stringValue", "");
+    }
+
+    /** Reads what the account holds. ok = false means the read itself failed (see error). */
+    public static Acct pull(Context c, Prefs p) {
+        Acct a = new Acct();
+        String tok = token(c, p);
+        if (tok == null) {
+            a.error = "NETWORK";
+            return a;
+        }
+        Res r = call(c, "GET", docUrl(p), tok, null, null);
+        if (r.code == 404) {
+            a.ok = true;
+            a.exists = false;
+            return a;
+        }
+        if (!r.ok || r.json == null) {
+            a.error = r.error;
+            return a;
+        }
+        JSONObject fields = r.json.optJSONObject("fields");
+        a.ok = true;
+        a.exists = fields != null;
+        a.code = strField(fields, "boxCode");
+        a.pcs = strField(fields, "pcs");
+        if (fields != null) {
+            JSONObject t = fields.optJSONObject("updatedAt");
+            if (t != null) {
+                try {
+                    a.ts = Long.parseLong(t.optString("integerValue", "0"));
+                } catch (NumberFormatException e) {
+                    a.ts = 0;
+                }
+            }
+        }
+        return a;
+    }
+
+    /** Saves this phone's box code and computer list to the account. */
+    public static Res push(Context c, Prefs p) {
+        Res bad = new Res();
+        bad.error = "NETWORK";
+        String tok = token(c, p);
+        if (tok == null) return bad;
+        try {
+            long now = System.currentTimeMillis();
+            JSONObject fields = new JSONObject();
+            fields.put("boxCode", new JSONObject().put("stringValue", p.boxCode()));
+            fields.put("pcs", new JSONObject().put("stringValue", Pc.encode(p.pcs())));
+            fields.put("updatedAt", new JSONObject().put("integerValue", String.valueOf(now)));
+            JSONObject body = new JSONObject().put("fields", fields);
+            String url = docUrl(p) + "?updateMask.fieldPaths=boxCode&updateMask.fieldPaths=pcs&updateMask.fieldPaths=updatedAt";
+            Res r = callJson(c, "PATCH", url, tok, body);
+            if (r.ok) p.fbSetSynced(now);
+            return r;
+        } catch (Exception e) {
+            return bad;
+        }
+    }
+
+    private static final Object PUSH_LOCK = new Object();
+
+    /** Fire-and-forget push. Does nothing when not signed in, or while `quiet` is on. */
+    public static void pushAsync(final Context c, final Prefs p) {
+        if (quiet || !p.fbSignedIn()) return;
+        new Thread(new Runnable() {
+            public void run() {
+                synchronized (PUSH_LOCK) {
+                    push(c, p);
+                }
+            }
+        }).start();
+    }
+}

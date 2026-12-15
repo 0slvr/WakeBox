@@ -36,6 +36,7 @@ import java.util.List;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
+    private static final int SCREEN_ACCOUNT = 9;   // online account: log in / create (from Settings)
     private static final int SCREEN_HOME = 0;
     private static final int SCREEN_LOG = 1;
     private TextView bakOut;   // result line of the backup-server test
@@ -97,6 +98,8 @@ public class MainActivity extends Activity {
     private LinearLayout testBtns;
     private Button testStart;
     private static final int REQ_SCAN = 4711;
+    private boolean acctCreate = false;      // account screen: false = log in, true = create
+    private String pendingPcs = null;        // computer list from the account, applied once the phone is linked
     private String scannedCode = null;   // code read from the home box's QR code, waiting to be put in the field
     private int pairStep = 0;        // login screen: 0 = choose, 1 = home box, 2 = phone, 3 = own name + password
     private int advRole = 0;         // role preselected on the own-name screen: 0 = phone, 1 = home box
@@ -127,6 +130,7 @@ public class MainActivity extends Activity {
         setContentView(sv);
         applyBars();
         render();
+        syncFromAccount();
     }
 
     @Override
@@ -232,6 +236,7 @@ public class MainActivity extends Activity {
         else if (screen == SCREEN_LOG) showLog();
         else if (screen == SCREEN_TEST) showTest();
         else if (screen == SCREEN_SETTINGS) showSettings();
+        else if (screen == SCREEN_ACCOUNT) showAccount();
         else showHome();
     }
 
@@ -335,6 +340,7 @@ public class MainActivity extends Activity {
         if (pairStep == 1) pairBoxCard();
         else if (pairStep == 2) pairPhoneCard();
         else if (pairStep == 3) loginAdvancedCard();
+        else if (pairStep == 4) accountCard(false);
         else pairChooseCard();
 
         Ui.add(root, Ui.segmented(this, Lang.NAMES, Lang.index(this), new Ui.Pick() {
@@ -430,6 +436,7 @@ public class MainActivity extends Activity {
                         }
                         prefs.saveLogin(u, topic, host ? Prefs.MODE_HOST : Prefs.MODE_CONTROLLER, host ? "" : m);
                         prefs.setKey(keyF);
+                        if (!host && Pairing.USER.equals(u)) prefs.setBoxCode(pw);
                         if (host) {
                             if (Pairing.USER.equals(u)) prefs.setPairCode(pw);
                             finishLogin(true, m);
@@ -464,6 +471,15 @@ public class MainActivity extends Activity {
     }
 
     private void finishLogin(boolean host, String m) {
+        boolean fromAccount = false;
+        if (!host && pendingPcs != null) {
+            fromAccount = !Pc.decode(pendingPcs).isEmpty();
+            if (fromAccount) {
+                applyAccountPcs(pendingPcs);
+                prefs.setPcSel(0);
+            }
+        }
+        pendingPcs = null;
         pairStep = 0;
         pairCode = "";
         screen = SCREEN_HOME;
@@ -473,6 +489,9 @@ public class MainActivity extends Activity {
             HostService.start(this);
             askBattery();
             render();
+        } else if (fromAccount) {
+            AppLog.add(this, "logged in with the online account");
+            render();
         } else if (m.length() > 0) {
             AppLog.add(this, "logged in as a controller");
             render();
@@ -481,6 +500,7 @@ public class MainActivity extends Activity {
             AppLog.add(this, "logged in as a controller without a MAC, fetching it from the account");
             fetchPcsFromHost();
         }
+        if (!host && prefs.fbSignedIn()) Fb.pushAsync(getApplicationContext(), prefs);
     }
 
     /** The home box gave no answer: wrong code, or the box is off. Let the user retry, or link anyway on purpose. */
@@ -494,6 +514,7 @@ public class MainActivity extends Activity {
                         try {
                             prefs.saveLogin(u, Crypto.topicFor(u, pw), Prefs.MODE_CONTROLLER, m);
                             prefs.setKey(Crypto.keyFor(u, pw));
+                            if (Pairing.USER.equals(u)) prefs.setBoxCode(pw);
                         } catch (Exception e) {
                             toast(t(R.string.err_generic));
                             return;
@@ -557,6 +578,17 @@ public class MainActivity extends Activity {
         });
         Ui.add(card, phone, 18);
         Ui.add(card, body(t(R.string.role_phone_desc)), 6);
+
+        Button acct = Ui.button(this, t(R.string.acct_btn_choose), 1);
+        acct.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                acctCreate = false;
+                pendingPcs = null;
+                pairStep = 4;
+                render();
+            }
+        });
+        Ui.add(card, acct, 22);
 
         Ui.add(root, card, 18);
     }
@@ -1300,6 +1332,31 @@ public class MainActivity extends Activity {
             }
         });
         Ui.add(acc, lg, 12);
+        if (!Prefs.MODE_HOST.equals(prefs.mode())) {
+            Ui.add(acc, Ui.tv(this, t(R.string.acct_sec), 13, Ui.text2, true), 18);
+            if (prefs.fbSignedIn()) {
+                Ui.add(acc, body(t(R.string.acct_signed, prefs.fbEmail())), 6);
+                Button so = Ui.button(this, t(R.string.acct_btn_out), 1);
+                so.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        prefs.fbSignOut();
+                        render();
+                    }
+                });
+                Ui.add(acc, so, 10);
+            } else {
+                Ui.add(acc, body(t(R.string.acct_none)), 6);
+                Button op = Ui.button(this, t(R.string.acct_btn_open), 0);
+                op.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        acctCreate = false;
+                        screen = SCREEN_ACCOUNT;
+                        render();
+                    }
+                });
+                Ui.add(acc, op, 10);
+            }
+        }
         Ui.add(root, acc, 8);
 
         Ui.add(root, sectionTitle(t(R.string.sec_updates)), 22);
@@ -1447,6 +1504,7 @@ public class MainActivity extends Activity {
                 stopService(new Intent(MainActivity.this, HostService.class));
                 Stealth.setHidden(MainActivity.this, false);
                 prefs.logout();
+                prefs.fbSignOut();
                 History.clear(MainActivity.this);
                 pcEdit = -1;
                 lastResult = "";
@@ -1881,6 +1939,236 @@ public class MainActivity extends Activity {
     }
 
     /** After login with a MAC: join the list that is already saved on the home box instead of replacing it. */
+    // ---------------- online account ----------------
+
+    private void showAccount() {
+        header(t(R.string.acct_sec), null, true, false);
+        accountCard(true);
+    }
+
+    private boolean validEmail(String e) {
+        int at = e.indexOf('@');
+        return e.length() > 4 && at > 0 && e.indexOf('.', at) > at + 1 && e.indexOf(' ') < 0;
+    }
+
+    private String acctError(String e) {
+        if ("EMAIL_EXISTS".equals(e)) return t(R.string.acct_err_exists);
+        if ("INVALID_LOGIN_CREDENTIALS".equals(e) || "EMAIL_NOT_FOUND".equals(e) || "INVALID_PASSWORD".equals(e))
+            return t(R.string.acct_err_wrong);
+        if ("WEAK_PASSWORD".equals(e)) return t(R.string.acct_err_pass);
+        if ("INVALID_EMAIL".equals(e)) return t(R.string.acct_err_email);
+        if ("TOO_MANY_ATTEMPTS_TRY_LATER".equals(e)) return t(R.string.acct_err_many);
+        if ("NETWORK".equals(e)) return t(R.string.acct_err_net);
+        return t(R.string.acct_err_other, e);
+    }
+
+    /** Log in / create account. inApp = this phone is already linked (opened from Settings). */
+    private void accountCard(final boolean inApp) {
+        final boolean create = acctCreate;
+        LinearLayout card = Ui.card(this);
+        card.addView(Ui.tv(this, t(create ? R.string.acct_create_title : R.string.acct_login_title), 18, Ui.text, true));
+        Ui.add(card, Ui.segmented(this, new String[]{t(R.string.acct_tab_login), t(R.string.acct_tab_create)},
+                create ? 1 : 0, new Ui.Pick() {
+                    public void on(int i) {
+                        boolean want = i == 1;
+                        if (want != acctCreate) {
+                            acctCreate = want;
+                            render();
+                        }
+                    }
+                }), 12);
+        Ui.add(card, body(t(create ? R.string.acct_intro_create : R.string.acct_intro_login)), 10);
+
+        final EditText email = Ui.input(this, t(R.string.hint_email), false);
+        email.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        Ui.add(card, email, 14);
+        final EditText pass = Ui.input(this, t(R.string.hint_password), true);
+        Ui.add(card, passRow(pass), 10);
+        final EditText confirm = Ui.input(this, t(R.string.pair_confirm), true);
+        if (create) Ui.add(card, confirm, 10);
+
+        final Button go = Ui.button(this, t(create ? R.string.acct_btn_create : R.string.acct_btn_login), 0);
+        Ui.add(card, go, 18);
+        if (!create) {
+            Button forgot = Ui.button(this, t(R.string.acct_forgot), 1);
+            forgot.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    final String em = email.getText().toString().trim();
+                    if (!validEmail(em)) {
+                        toast(t(R.string.acct_need_email));
+                        return;
+                    }
+                    final Context app = getApplicationContext();
+                    new Thread(new Runnable() {
+                        public void run() {
+                            final Fb.Res r = Fb.resetPassword(app, em);
+                            ui.post(new Runnable() {
+                                public void run() {
+                                    toast(r.ok ? t(R.string.acct_reset_sent, em) : acctError(r.error));
+                                }
+                            });
+                        }
+                    }).start();
+                }
+            });
+            Ui.add(card, forgot, 8);
+        }
+        Button back = Ui.button(this, t(R.string.pair_back), 1);
+        back.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (inApp) screen = SCREEN_SETTINGS;
+                else pairStep = 0;
+                render();
+            }
+        });
+        Ui.add(card, back, 8);
+        Ui.add(root, card, 18);
+
+        go.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String em = email.getText().toString().trim();
+                String pw = pass.getText().toString();
+                if (!validEmail(em)) {
+                    toast(t(R.string.acct_err_email));
+                    return;
+                }
+                if (pw.length() < 6) {
+                    toast(t(R.string.acct_err_pass));
+                    return;
+                }
+                if (create && !pw.equals(confirm.getText().toString())) {
+                    toast(t(R.string.pair_mismatch));
+                    return;
+                }
+                submitAccount(em, pw, create, inApp, go);
+            }
+        });
+    }
+
+    private void submitAccount(final String em, final String pw, final boolean create, final boolean inApp, final Button go) {
+        go.setEnabled(false);
+        toast(t(R.string.saving));
+        final Context app = getApplicationContext();
+        new Thread(new Runnable() {
+            public void run() {
+                final Fb.Res r = create ? Fb.signUp(app, prefs, em, pw) : Fb.signIn(app, prefs, em, pw);
+                if (!r.ok) {
+                    ui.post(new Runnable() {
+                        public void run() {
+                            toast(acctError(r.error));
+                            go.setEnabled(true);
+                        }
+                    });
+                    return;
+                }
+                if (create) {
+                    if (inApp) Fb.push(app, prefs);   // a phone that is already linked gives the new account its data
+                    ui.post(new Runnable() {
+                        public void run() {
+                            toast(t(R.string.acct_created));
+                            if (inApp) screen = SCREEN_SETTINGS;
+                            else pairStep = 2;   // next: scan the home box's QR code
+                            render();
+                        }
+                    });
+                    return;
+                }
+                final Fb.Acct a = Fb.pull(app, prefs);
+                ui.post(new Runnable() {
+                    public void run() {
+                        onAccountLoaded(a, inApp, go);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    /** Signed in: use what the account holds (the box link and the computers), or link a box if it holds none. */
+    private void onAccountLoaded(Fb.Acct a, boolean inApp, Button go) {
+        if (!a.ok) {
+            prefs.fbSignOut();
+            toast(acctError(a.error));
+            go.setEnabled(true);
+            return;
+        }
+        boolean hasBox = a.exists && a.code.length() == 12;
+        if (!hasBox) {
+            if (inApp) {
+                Fb.pushAsync(getApplicationContext(), prefs);
+                toast(t(R.string.acct_synced));
+                screen = SCREEN_SETTINGS;
+            } else {
+                toast(t(R.string.acct_nobox));
+                pairStep = 2;
+            }
+            render();
+            return;
+        }
+        prefs.fbSetSynced(a.ts);
+        if (inApp && a.code.equals(prefs.boxCode())) {
+            applyAccountPcs(a.pcs);
+            toast(t(R.string.acct_loaded));
+            screen = SCREEN_SETTINGS;
+            render();
+            return;
+        }
+        pendingPcs = a.pcs;
+        startLogin(Pairing.USER, a.code, false, "", go);
+    }
+
+    private void applyAccountPcs(String enc) {
+        List<Pc> l = Pc.decode(enc);
+        if (l.isEmpty()) return;
+        Fb.quiet = true;
+        try {
+            prefs.savePcs(l);
+        } finally {
+            Fb.quiet = false;
+        }
+    }
+
+    /** At start: if the account changed on another phone (new box, new computers), take it over. */
+    private void syncFromAccount() {
+        if (!prefs.fbSignedIn() || !prefs.loggedIn() || !Prefs.MODE_CONTROLLER.equals(prefs.mode())) return;
+        final Context app = getApplicationContext();
+        new Thread(new Runnable() {
+            public void run() {
+                final Fb.Acct a = Fb.pull(app, prefs);
+                if (!a.ok) return;
+                if (!a.exists || a.code.length() != 12) {
+                    if (prefs.boxCode().length() == 12) Fb.push(app, prefs);   // the account is still empty: fill it
+                    return;
+                }
+                if (a.ts <= prefs.fbSynced()) return;
+                String tp = null;
+                String kk = "";
+                final boolean newBox = !a.code.equals(prefs.boxCode());
+                if (newBox) {
+                    try {
+                        tp = Crypto.topicFor(Pairing.USER, a.code);
+                        kk = Crypto.keyFor(Pairing.USER, a.code);
+                    } catch (Exception e) {
+                        return;
+                    }
+                }
+                final String topic = tp;
+                final String key = kk;
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (newBox) {
+                            prefs.saveLogin(Pairing.USER, topic, Prefs.MODE_CONTROLLER, prefs.mac());
+                            prefs.setKey(key);
+                            prefs.setBoxCode(a.code);
+                        }
+                        applyAccountPcs(a.pcs);
+                        prefs.fbSetSynced(a.ts);
+                        if (screen == SCREEN_HOME) render();
+                    }
+                });
+            }
+        }).start();
+    }
+
     private void loginSync(final String m) {
         final Context app = getApplicationContext();
         new Thread(new Runnable() {

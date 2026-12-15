@@ -150,6 +150,7 @@ public class Prefs {
             }
             sp.edit().putString("pcs", a.toString()).commit();
             AccountSafe.snapshot(appCtx, sp);
+            Fb.pushAsync(appCtx, this);   // keeps the online account up to date (does nothing when not signed in)
         } catch (Exception e) {
             // ignore
         }
@@ -198,10 +199,40 @@ public class Prefs {
     public String ipForMac(String mac) { return sp.getString("ip_" + mac, ""); }
     public void setIpForMac(String mac, String ip) { sp.edit().putString("ip_" + mac, ip).commit(); }
 
+
+    // ---- online account (Firebase): see Fb.java ----
+
+    public String fbEmail() { return sp.getString("fb_email", ""); }
+    public String fbUid() { return sp.getString("fb_uid", ""); }
+    public String fbRefresh() { return sp.getString("fb_refresh", ""); }
+    public String fbIdToken() { return sp.getString("fb_id", ""); }
+    public long fbExpiry() { return sp.getLong("fb_exp", 0); }
+    public long fbSynced() { return sp.getLong("fb_synced", 0); }
+    public void fbSetSynced(long t) { sp.edit().putLong("fb_synced", t).commit(); }
+    public boolean fbSignedIn() { return fbRefresh().length() > 0 && fbUid().length() > 0; }
+
+    public void fbSave(String email, String uid, String refresh, String idToken, long expiryMs) {
+        sp.edit().putString("fb_email", email).putString("fb_uid", uid).putString("fb_refresh", refresh)
+                .putString("fb_id", idToken).putLong("fb_exp", expiryMs).putLong("fb_synced", 0).commit();
+    }
+
+    public void fbSetToken(String refresh, String idToken, long expiryMs) {
+        sp.edit().putString("fb_refresh", refresh).putString("fb_id", idToken).putLong("fb_exp", expiryMs).commit();
+    }
+
+    public void fbSignOut() {
+        sp.edit().remove("fb_email").remove("fb_uid").remove("fb_refresh").remove("fb_id").remove("fb_exp")
+                .remove("fb_synced").commit();
+    }
+
+    /** The home box's pairing code as this phone knows it (what the account keeps for a new phone). */
+    public String boxCode() { return sp.getString("boxcode", ""); }
+    public void setBoxCode(String c) { sp.edit().putString("boxcode", c).commit(); }
+
     /** Forget the account but keep language and theme. */
     public void logout() {
         AccountSafe.forget(appCtx);   // a real logout: the safety copy must go too
-        sp.edit().remove("user").remove("topic").remove("mode").remove("mac").remove("pcip").remove("boxseen").remove("key").remove("paircode")
+        sp.edit().remove("user").remove("topic").remove("mode").remove("mac").remove("pcip").remove("boxseen").remove("key").remove("paircode").remove("boxcode")
                 .remove("pcs").remove("pcsel").remove("boxpcs").remove("activesrv").remove("activeat").commit();
         for (String k : new ArrayList<String>(sp.getAll().keySet())) {
             if (k.startsWith("ip_")) sp.edit().remove(k).commit();
