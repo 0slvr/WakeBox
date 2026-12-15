@@ -16,6 +16,13 @@ import java.net.HttpURLConnection;
  */
 public class Fb {
     public static final String API_KEY = "AIzaSyBZC8e-djhgCD9QUQmihz-pwG9v4DgE2E0";
+    /** Accounts made without an email get this stand-in address (it can never receive mail). */
+    public static final String NO_MAIL = "@wakebox.invalid";
+
+    public static boolean isNoMail(String email) {
+        return email != null && email.endsWith(NO_MAIL);
+    }
+
     public static final String PROJECT = "wakebox-b55dd";
     private static final String AUTH = "https://identitytoolkit.googleapis.com/v1/";
     private static final String TOKEN = "https://securetoken.googleapis.com/v1/token?key=" + API_KEY;
@@ -39,6 +46,13 @@ public class Fb {
         public String code = "";
         public String pcs = "";
         public long ts;
+        public String username = "";
+        public String error = "";
+    }
+
+    /** Result of turning a username + password into the account email. */
+    public static class Resolved {
+        public String email = "";
         public String error = "";
     }
 
@@ -231,6 +245,7 @@ public class Fb {
         a.exists = fields != null;
         a.code = strField(fields, "boxCode");
         a.pcs = strField(fields, "pcs");
+        a.username = strField(fields, "username");
         if (fields != null) {
             JSONObject t = fields.optJSONObject("updatedAt");
             if (t != null) {
@@ -278,5 +293,106 @@ public class Fb {
                 }
             }
         }).start();
+    }
+
+    // ---------------- usernames (usernames/<name>: uid + the email encrypted with the password) ----------------
+
+    /** 1 = free, 0 = taken, -1 = could not tell (no network). */
+    public static int usernameFree(Context c, String name) {
+        Res r = call(c, "GET", DOCS + "usernames/" + name, null, null, null);
+        if (r.code == 404) return 1;
+        if (r.ok) return 0;
+        return -1;
+    }
+
+    /** Opens the stored email with the password. error = NETWORK, or BAD_LOGIN for an unknown name / wrong password. */
+    public static Resolved resolveUsername(Context c, String name, String pw) {
+        Resolved o = new Resolved();
+        Res r = call(c, "GET", DOCS + "usernames/" + name, null, null, null);
+        if (r.code == 0) {
+            o.error = "NETWORK";
+            return o;
+        }
+        if (!r.ok || r.json == null) {
+            o.error = "BAD_LOGIN";
+            return o;
+        }
+        String enc = strField(r.json.optJSONObject("fields"), "enc");
+        String email = Crypto.openEmail(name, pw, enc);
+        if (email == null || email.length() == 0) o.error = "BAD_LOGIN";
+        else o.email = email;
+        return o;
+    }
+
+    /** Takes the username for the signed-in account. error = USERNAME_TAKEN when someone else has it. */
+    public static Res claimUsername(Context c, Prefs p, String name, String pw, String email) {
+        Res bad = new Res();
+        bad.error = "NETWORK";
+        String tok = token(c, p);
+        if (tok == null) return bad;
+        try {
+            JSONObject fields = new JSONObject();
+            fields.put("uid", new JSONObject().put("stringValue", p.fbUid()));
+            fields.put("enc", new JSONObject().put("stringValue", Crypto.sealEmail(name, pw, email)));
+            Res r = callJson(c, "POST", DOCS + "usernames?documentId=" + name, tok, new JSONObject().put("fields", fields));
+            if (!r.ok) {
+                if (r.code == 409 || "ALREADY_EXISTS".equals(r.error)) r.error = "USERNAME_TAKEN";
+                return r;
+            }
+            JSONObject uf = new JSONObject().put("username", new JSONObject().put("stringValue", name));
+            Res r2 = callJson(c, "PATCH", docUrl(p) + "?updateMask.fieldPaths=username", tok, new JSONObject().put("fields", uf));
+            if (r2.ok) p.fbSetUser(name);
+            return r2;
+        } catch (Exception e) {
+            return bad;
+        }
+    }
+
+    /** Re-encrypts the stored email with the current password (keeps the username working after a password reset). */
+    public static void refreshUsername(Context c, Prefs p, String name, String pw, String email) {
+        String tok = token(c, p);
+        if (tok == null) return;
+        try {
+            JSONObject fields = new JSONObject();
+            fields.put("enc", new JSONObject().put("stringValue", Crypto.sealEmail(name, pw, email)));
+            callJson(c, "PATCH", DOCS + "usernames/" + name + "?updateMask.fieldPaths=enc", tok, new JSONObject().put("fields", fields));
+        } catch (Exception e) {
+            // best effort
+        }
+    }
+
+    /** Puts a real email on the signed-in account (call right after a fresh sign-in). */
+    public static Res linkEmail(Context c, Prefs p, String email) {
+        Res bad = new Res();
+        bad.error = "NETWORK";
+        String tok = token(c, p);
+        if (tok == null) return bad;
+        try {
+            JSONObject b = new JSONObject();
+            b.put("idToken", tok);
+            b.put("email", email);
+            b.put("returnSecureToken", true);
+            Res r = callJson(c, "POST", AUTH + "accounts:update?key=" + API_KEY, null, b);
+            if (r.ok && r.json != null) {
+                String id = r.json.optString("idToken", "");
+                String rf = r.json.optString("refreshToken", "");
+                long secs = 3600;
+                try {
+                    secs = Long.parseLong(r.json.optString("expiresIn", "3600"));
+                } catch (NumberFormatException e) {
+                    // keep one hour
+                }
+                if (id.length() > 0 && rf.length() > 0) {
+                    String user = p.fbUser();
+                    long synced = p.fbSynced();
+                    p.fbSave(email, p.fbUid(), rf, id, System.currentTimeMillis() + secs * 1000L);
+                    p.fbSetUser(user);
+                    p.fbSetSynced(synced);
+                }
+            }
+            return r;
+        } catch (Exception e) {
+            return bad;
+        }
     }
 }

@@ -209,11 +209,13 @@ public class Prefs {
     public long fbExpiry() { return sp.getLong("fb_exp", 0); }
     public long fbSynced() { return sp.getLong("fb_synced", 0); }
     public void fbSetSynced(long t) { sp.edit().putLong("fb_synced", t).commit(); }
+    public String fbUser() { return sp.getString("fb_user", ""); }
+    public void fbSetUser(String u) { sp.edit().putString("fb_user", u).commit(); }
     public boolean fbSignedIn() { return fbRefresh().length() > 0 && fbUid().length() > 0; }
 
     public void fbSave(String email, String uid, String refresh, String idToken, long expiryMs) {
         sp.edit().putString("fb_email", email).putString("fb_uid", uid).putString("fb_refresh", refresh)
-                .putString("fb_id", idToken).putLong("fb_exp", expiryMs).putLong("fb_synced", 0).commit();
+                .putString("fb_id", idToken).putLong("fb_exp", expiryMs).putLong("fb_synced", 0).remove("fb_user").commit();
     }
 
     public void fbSetToken(String refresh, String idToken, long expiryMs) {
@@ -222,7 +224,7 @@ public class Prefs {
 
     public void fbSignOut() {
         sp.edit().remove("fb_email").remove("fb_uid").remove("fb_refresh").remove("fb_id").remove("fb_exp")
-                .remove("fb_synced").commit();
+                .remove("fb_synced").remove("fb_user").commit();
     }
 
     /** The home box's pairing code as this phone knows it (what the account keeps for a new phone). */

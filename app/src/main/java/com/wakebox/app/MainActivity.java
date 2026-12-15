@@ -1225,7 +1225,28 @@ public class MainActivity extends Activity {
         if (!Prefs.MODE_HOST.equals(prefs.mode())) {
             Ui.add(acc, Ui.tv(this, t(R.string.acct_sec), 13, Ui.text2, true), 18);
             if (prefs.fbSignedIn()) {
-                Ui.add(acc, body(t(R.string.acct_signed, prefs.fbEmail())), 6);
+                final boolean noMail = Fb.isNoMail(prefs.fbEmail());
+                Ui.add(acc, body(noMail ? t(R.string.acct_no_email_line) : t(R.string.acct_signed, prefs.fbEmail())), 6);
+                if (noMail) {
+                    Button le = Ui.button(this, t(R.string.acct_btn_link_email), 1);
+                    le.setOnClickListener(new View.OnClickListener() {
+                        public void onClick(View v) {
+                            askLinkEmail();
+                        }
+                    });
+                    Ui.add(acc, le, 10);
+                }
+                if (prefs.fbUser().length() > 0) {
+                    Ui.add(acc, body(t(R.string.acct_user_line, prefs.fbUser())), 6);
+                } else {
+                    Button su = Ui.button(this, t(R.string.acct_btn_user), 1);
+                    su.setOnClickListener(new View.OnClickListener() {
+                        public void onClick(View v) {
+                            askSetUsername();
+                        }
+                    });
+                    Ui.add(acc, su, 10);
+                }
                 Button so = Ui.button(this, t(R.string.acct_btn_out), 1);
                 so.setOnClickListener(new View.OnClickListener() {
                     public void onClick(View v) {
@@ -1841,8 +1862,117 @@ public class MainActivity extends Activity {
         return e.length() > 4 && at > 0 && e.indexOf('.', at) > at + 1 && e.indexOf(' ') < 0;
     }
 
+    /** Puts a real email on an account made without one, so the password can be reset later. */
+    private void askLinkEmail() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(this, 20);
+        box.setPadding(pad, pad / 2, pad, 0);
+        final EditText em = Ui.input(this, t(R.string.hint_email), false);
+        em.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        final EditText pw = Ui.input(this, t(R.string.hint_password), true);
+        Ui.add(box, em, 8);
+        Ui.add(box, pw, 10);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(t(R.string.acct_btn_link_email))
+                .setView(box)
+                .setNegativeButton(t(R.string.pair_back), null)
+                .setPositiveButton(t(R.string.acct_btn_save), new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        final String mail = em.getText().toString().trim();
+                        final String pass = pw.getText().toString();
+                        if (!validEmail(mail) || Fb.isNoMail(mail)) {
+                            toast(t(R.string.acct_err_email));
+                            return;
+                        }
+                        final Context app = getApplicationContext();
+                        toast(t(R.string.saving));
+                        new Thread(new Runnable() {
+                            public void run() {
+                                String err = null;
+                                Fb.Res s = Fb.signIn(app, prefs, prefs.fbEmail(), pass);   // proves the password, gives a fresh token
+                                if (!s.ok) err = s.error;
+                                else {
+                                    String user = prefs.fbUser();
+                                    Fb.Res l = Fb.linkEmail(app, prefs, mail);
+                                    if (!l.ok) err = l.error;
+                                    else if (user.length() > 0) Fb.refreshUsername(app, prefs, user, pass, mail);
+                                }
+                                final String e0 = err;
+                                ui.post(new Runnable() {
+                                    public void run() {
+                                        toast(e0 == null ? t(R.string.acct_email_linked) : acctError(e0));
+                                        render();
+                                    }
+                                });
+                            }
+                        }).start();
+                    }
+                })
+                .show();
+    }
+
+    /** For an account made before usernames existed: pick one (the password is needed to protect the stored email). */
+    private void askSetUsername() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(this, 20);
+        box.setPadding(pad, pad / 2, pad, 0);
+        final EditText un = Ui.input(this, t(R.string.hint_user_acct), false);
+        un.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        final EditText pw = Ui.input(this, t(R.string.hint_password), true);
+        Ui.add(box, un, 8);
+        Ui.add(box, pw, 10);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(t(R.string.acct_btn_user))
+                .setView(box)
+                .setNegativeButton(t(R.string.pair_back), null)
+                .setPositiveButton(t(R.string.acct_btn_save), new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        final String name = un.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
+                        final String pass = pw.getText().toString();
+                        if (!validUser(name)) {
+                            toast(t(R.string.acct_err_user));
+                            return;
+                        }
+                        final Context app = getApplicationContext();
+                        toast(t(R.string.saving));
+                        new Thread(new Runnable() {
+                            public void run() {
+                                String err = null;
+                                Fb.Res s = Fb.signIn(app, prefs, prefs.fbEmail(), pass);   // proves the password is right
+                                if (!s.ok) err = s.error;
+                                else {
+                                    int free = Fb.usernameFree(app, name);
+                                    if (free == 0) err = "USERNAME_TAKEN";
+                                    else if (free < 0) err = "NETWORK";
+                                    else {
+                                        Fb.Res c = Fb.claimUsername(app, prefs, name, pass, prefs.fbEmail());
+                                        if (!c.ok) err = c.error;
+                                    }
+                                }
+                                final String e0 = err;
+                                ui.post(new Runnable() {
+                                    public void run() {
+                                        toast(e0 == null ? t(R.string.acct_user_set) : acctError(e0));
+                                        render();
+                                    }
+                                });
+                            }
+                        }).start();
+                    }
+                })
+                .show();
+    }
+
+    private boolean validUser(String u) {
+        return u.matches("[a-z0-9][a-z0-9_.]{2,19}");
+    }
+
     private String acctError(String e) {
         if ("EMAIL_EXISTS".equals(e)) return t(R.string.acct_err_exists);
+        if ("USERNAME_TAKEN".equals(e)) return t(R.string.acct_err_user_taken);
+        if ("BAD_LOGIN".equals(e)) return t(R.string.acct_err_wrong);
         if ("INVALID_LOGIN_CREDENTIALS".equals(e) || "EMAIL_NOT_FOUND".equals(e) || "INVALID_PASSWORD".equals(e))
             return t(R.string.acct_err_wrong);
         if ("WEAK_PASSWORD".equals(e)) return t(R.string.acct_err_pass);
@@ -1868,10 +1998,14 @@ public class MainActivity extends Activity {
                     }
                 }), 12);
         Ui.add(card, body(t(create ? R.string.acct_intro_create : R.string.acct_intro_login)), 10);
+        if (create) Ui.add(card, body(t(R.string.acct_no_email_note)), 6);
 
-        final EditText email = Ui.input(this, t(R.string.hint_email), false);
+        final EditText email = Ui.input(this, t(create ? R.string.hint_email_opt : R.string.hint_login), false);
         email.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         Ui.add(card, email, 14);
+        final EditText uname = Ui.input(this, t(R.string.hint_user_acct), false);
+        uname.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        if (create) Ui.add(card, uname, 10);
         final EditText pass = Ui.input(this, t(R.string.hint_password), true);
         Ui.add(card, passRow(pass), 10);
         final EditText confirm = Ui.input(this, t(R.string.pair_confirm), true);
@@ -1884,7 +2018,7 @@ public class MainActivity extends Activity {
             forgot.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     final String em = email.getText().toString().trim();
-                    if (!validEmail(em)) {
+                    if (!validEmail(em) || Fb.isNoMail(em)) {
                         toast(t(R.string.acct_need_email));
                         return;
                     }
@@ -1918,9 +2052,28 @@ public class MainActivity extends Activity {
             public void onClick(View v) {
                 String em = email.getText().toString().trim();
                 String pw = pass.getText().toString();
-                if (!validEmail(em)) {
-                    toast(t(R.string.acct_err_email));
-                    return;
+                String un = uname.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
+                if (create) {
+                    if (!validUser(un)) {
+                        toast(t(R.string.acct_err_user));
+                        return;
+                    }
+                    if (em.length() == 0) em = un + Fb.NO_MAIL;   // no email: a stand-in address, nothing is ever sent to it
+                    else if (!validEmail(em)) {
+                        toast(t(R.string.acct_err_email));
+                        return;
+                    }
+                } else if (em.indexOf('@') >= 0) {
+                    if (!validEmail(em)) {
+                        toast(t(R.string.acct_err_email));
+                        return;
+                    }
+                } else {
+                    em = em.toLowerCase(java.util.Locale.ROOT);
+                    if (!validUser(em)) {
+                        toast(t(R.string.acct_err_ident));
+                        return;
+                    }
                 }
                 if (pw.length() < 6) {
                     toast(t(R.string.acct_err_pass));
@@ -1930,17 +2083,39 @@ public class MainActivity extends Activity {
                     toast(t(R.string.pair_mismatch));
                     return;
                 }
-                submitAccount(em, pw, create, inApp, go);
+                submitAccount(em, un, pw, create, inApp, go);
             }
         });
     }
 
-    private void submitAccount(final String em, final String pw, final boolean create, final boolean inApp, final Button go) {
+    private void submitAccount(final String ident, final String user, final String pw, final boolean create, final boolean inApp, final Button go) {
         go.setEnabled(false);
         toast(t(R.string.saving));
         final Context app = getApplicationContext();
         new Thread(new Runnable() {
             public void run() {
+                String found = ident;
+                String err = null;
+                if (create) {
+                    int free = Fb.usernameFree(app, user);
+                    if (free == 0) err = "USERNAME_TAKEN";
+                    else if (free < 0) err = "NETWORK";
+                } else if (ident.indexOf('@') < 0) {
+                    Fb.Resolved rs = Fb.resolveUsername(app, ident, pw);
+                    if (rs.email.length() == 0) err = rs.error.length() > 0 ? rs.error : "BAD_LOGIN";
+                    else found = rs.email;
+                }
+                if (err != null) {
+                    final String e0 = err;
+                    ui.post(new Runnable() {
+                        public void run() {
+                            toast(acctError(e0));
+                            go.setEnabled(true);
+                        }
+                    });
+                    return;
+                }
+                final String em = found;
                 final Fb.Res r = create ? Fb.signUp(app, prefs, em, pw) : Fb.signIn(app, prefs, em, pw);
                 if (!r.ok) {
                     ui.post(new Runnable() {
@@ -1952,10 +2127,11 @@ public class MainActivity extends Activity {
                     return;
                 }
                 if (create) {
+                    final Fb.Res cr = Fb.claimUsername(app, prefs, user, pw, em);
                     if (inApp) Fb.push(app, prefs);   // a phone that is already linked gives the new account its data
                     ui.post(new Runnable() {
                         public void run() {
-                            toast(t(R.string.acct_created));
+                            toast(cr.ok ? t(R.string.acct_created) : t(R.string.acct_user_failed));
                             if (inApp) screen = SCREEN_SETTINGS;
                             else pairStep = 2;   // next: scan the home box's QR code
                             render();
@@ -1964,6 +2140,10 @@ public class MainActivity extends Activity {
                     return;
                 }
                 final Fb.Acct a = Fb.pull(app, prefs);
+                if (a.ok && a.username.length() > 0) {
+                    prefs.fbSetUser(a.username);
+                    Fb.refreshUsername(app, prefs, a.username, pw, em);
+                }
                 ui.post(new Runnable() {
                     public void run() {
                         onAccountLoaded(a, inApp, go);

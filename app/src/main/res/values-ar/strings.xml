@@ -350,7 +350,7 @@
     <string name="acct_btn_create">إنشاء الحساب</string>
     <string name="acct_forgot">نسيت كلمة السر؟</string>
     <string name="acct_reset_sent">أرسلنا رابط استعادة كلمة السر إلى %1$s</string>
-    <string name="acct_need_email">اكتب بريدك الإلكتروني أولاً</string>
+    <string name="acct_need_email">اكتب إيميل الحساب أول. الحسابات بدون إيميل ما تكدر تستعيد كلمة السر.</string>
     <string name="acct_err_email">البريد الإلكتروني غير صحيح</string>
     <string name="acct_err_pass">كلمة السر لازم تكون 6 أحرف على الأقل</string>
     <string name="acct_err_exists">هذا البريد عنده حساب. استخدم «دخول».</string>
@@ -365,5 +365,20 @@
     <string name="acct_signed">مسجّل الدخول بـ %1$s</string>
     <string name="acct_none">غير مسجّل. الحساب يحفظ حاسباتك أونلاين.</string>
     <string name="acct_btn_open">دخول / إنشاء حساب</string>
+    <string name="hint_login">الإيميل أو اسم المستخدم</string>
+    <string name="hint_user_acct">اسم المستخدم (3–20: a–z و 0–9 و _ .)</string>
+    <string name="acct_err_ident">اكتب إيميل أو اسم مستخدم صحيح</string>
+    <string name="acct_err_user">اسم المستخدم: 3–20 حرف، فقط a–z و 0–9 و _ و .</string>
+    <string name="acct_err_user_taken">اسم المستخدم هذا مأخوذ</string>
+    <string name="acct_user_failed">انعمل الحساب، بس ما انحفظ اسم المستخدم. تكدر تضيفه من الإعدادات.</string>
+    <string name="acct_user_line">اسم المستخدم: %1$s</string>
+    <string name="acct_btn_user">إضافة اسم مستخدم</string>
+    <string name="acct_btn_save">حفظ</string>
+    <string name="acct_user_set">انحفظ اسم المستخدم ✓</string>
+    <string name="hint_email_opt">الإيميل (اختياري)</string>
+    <string name="acct_no_email_note">بدون إيميل تكدر تدخل باليوزر، بس إذا نسيت كلمة السر ما تنسترجع. تكدر تربط إيميل بعدين من الإعدادات.</string>
+    <string name="acct_no_email_line">ماكو إيميل مربوط. إذا نسيت كلمة السر ما تنسترجع.</string>
+    <string name="acct_btn_link_email">ربط إيميل</string>
+    <string name="acct_email_linked">انربط الإيميل ✓</string>
     <string name="acct_btn_out">تسجيل الخروج من الحساب</string>
 </resources>

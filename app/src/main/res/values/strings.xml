@@ -356,7 +356,7 @@
     <string name="acct_btn_create">Create account</string>
     <string name="acct_forgot">Forgot password?</string>
     <string name="acct_reset_sent">We sent a password reset link to %1$s</string>
-    <string name="acct_need_email">Type your email first</string>
+    <string name="acct_need_email">Type your account email first. Accounts without an email cannot reset the password.</string>
     <string name="acct_err_email">That email address is not valid</string>
     <string name="acct_err_pass">The password needs at least 6 characters</string>
     <string name="acct_err_exists">This email already has an account. Use Log in.</string>
@@ -371,5 +371,20 @@
     <string name="acct_signed">Signed in as %1$s</string>
     <string name="acct_none">Not signed in. An account keeps your computers online.</string>
     <string name="acct_btn_open">Log in / create account</string>
+    <string name="hint_login">Email or username</string>
+    <string name="hint_user_acct">Username (3–20: a–z, 0–9, _ .)</string>
+    <string name="acct_err_ident">Type a valid email or username</string>
+    <string name="acct_err_user">Username: 3–20 characters, only a–z, 0–9, _ and .</string>
+    <string name="acct_err_user_taken">This username is already taken</string>
+    <string name="acct_user_failed">Account created, but the username could not be saved. You can set it later in Settings.</string>
+    <string name="acct_user_line">Username: %1$s</string>
+    <string name="acct_btn_user">Set a username</string>
+    <string name="acct_btn_save">Save</string>
+    <string name="acct_user_set">Username saved ✓</string>
+    <string name="hint_email_opt">Email (optional)</string>
+    <string name="acct_no_email_note">Without an email you can still sign in with your username, but a forgotten password cannot be reset. You can link an email later in Settings.</string>
+    <string name="acct_no_email_line">No email linked. A forgotten password cannot be reset.</string>
+    <string name="acct_btn_link_email">Link an email</string>
+    <string name="acct_email_linked">Email linked ✓</string>
     <string name="acct_btn_out">Sign out of the account</string>
 </resources>
