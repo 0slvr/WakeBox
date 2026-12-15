@@ -16,21 +16,21 @@
     <string name="btn_continue">Continue</string>
     <string name="err_credentials">Enter a username and a password (at least 6 characters)</string>
     <string name="err_mac_invalid">Invalid MAC address</string>
-    <string name="pair_title">Link your phone to the home box</string>
-    <string name="pair_intro">Two steps, nothing to invent: the home box shows a code, and your phone enters it.</string>
+    <string name="pair_title">What is this device?</string>
+    <string name="pair_intro">WakeBox needs two devices. Set up the home box first, then your phone. Tap the one you are holding now.</string>
     <string name="pair_btn_box">This is the home box</string>
     <string name="pair_btn_phone">This is my phone</string>
     <string name="pair_btn_adv">Advanced: use my own name and password</string>
     <string name="pair_back">Back</string>
     <string name="pair_box_title">Pairing code</string>
-    <string name="pair_box_desc">Enter this code on your phone. Save it (copy it or send it to yourself): you need it to link any phone later. Prefer something you can remember? Choose "My own name and password".</string>
+    <string name="pair_box_desc">Type this code on your phone. Save it, you need it to add any phone later.</string>
     <string name="pair_copy">Copy</string>
     <string name="pair_share">Share</string>
     <string name="pair_copied">Copied</string>
     <string name="pair_share_text">WakeBox pairing code: %1$s</string>
     <string name="pair_box_go">Start the home box</string>
     <string name="pair_phone_title">Enter the pairing code</string>
-    <string name="pair_phone_desc">Open WakeBox on the home box. It shows a pairing code. Type it here or paste it.</string>
+    <string name="pair_phone_desc">Open WakeBox on the home box and type the code it shows here.</string>
     <string name="pair_hint_code">Pairing code (XXXX-XXXX-XXXX)</string>
     <string name="pair_paste">Paste</string>
     <string name="pair_paste_empty">Nothing copied yet</string>
@@ -336,4 +336,8 @@
     <string name="sec_appearance">Appearance</string>
     <string name="sec_more">More</string>
     <string name="adv_title">Advanced: backup server</string>
+    <string name="adv_title_box">Home box: name and password</string>
+    <string name="adv_title_phone">Phone: name and password</string>
+    <string name="adv_intro_box">Choose a name and a long password. Use the very same ones on your phone.</string>
+    <string name="adv_intro_phone">Type the same name and password you chose on the home box.</string>
 </resources>

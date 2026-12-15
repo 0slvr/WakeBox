@@ -331,41 +331,27 @@ public class MainActivity extends Activity {
 
     private void loginAdvancedCard() {
         LinearLayout card = Ui.card(this);
-        final int[] role = new int[]{advRole};
+        final boolean isBox = advRole == 1;
+        card.addView(Ui.tv(this, t(isBox ? R.string.adv_title_box : R.string.adv_title_phone), 18, Ui.text, true));
         Ui.add(card, Ui.segmented(this, new String[]{t(R.string.pair_m_code), t(R.string.pair_m_own)}, 1, new Ui.Pick() {
             public void on(int i) {
                 if (i == 0) {
-                    pairStep = role[0] == 1 ? 1 : 2;
+                    pairStep = isBox ? 1 : 2;
                     render();
                 }
             }
-        }), 0);
-        Ui.add(card, body(t(R.string.login_intro)), 12);
+        }), 12);
+        Ui.add(card, body(t(isBox ? R.string.adv_intro_box : R.string.adv_intro_phone)), 12);
 
         final EditText user = Ui.input(this, t(R.string.hint_username), false);
         final EditText pass = Ui.input(this, t(R.string.hint_password), true);
         Ui.add(card, user, 14);
         Ui.add(card, passRow(pass), 10);
         final EditText confirm = Ui.input(this, t(R.string.pair_confirm), true);
-        Ui.add(card, confirm, 10);
-        confirm.setVisibility(advRole == 1 ? View.VISIBLE : View.GONE);
-
-        Ui.add(card, Ui.tv(this, t(R.string.role_label), 13, Ui.text2, true), 16);
-        final TextView roleDesc = body(advRole == 1 ? t(R.string.role_box_desc) : t(R.string.role_phone_desc));
+        if (isBox) Ui.add(card, confirm, 10);
         final EditText mac = Ui.input(this, t(R.string.hint_mac), false);
-        LinearLayout seg = Ui.segmented(this,
-                new String[]{t(R.string.role_phone), t(R.string.role_box)}, advRole, new Ui.Pick() {
-                    public void on(int i) {
-                        role[0] = i;
-                        roleDesc.setText(i == 0 ? t(R.string.role_phone_desc) : t(R.string.role_box_desc));
-                        mac.setVisibility(i == 0 ? View.VISIBLE : View.GONE);
-                        confirm.setVisibility(i == 0 ? View.GONE : View.VISIBLE);
-                    }
-                });
-        Ui.add(card, seg, 6);
-        Ui.add(card, roleDesc, 8);
-        mac.setVisibility(advRole == 1 ? View.GONE : View.VISIBLE);
-        Ui.add(card, mac, 8);
+        if (!isBox) Ui.add(card, mac, 10);
+        final int[] role = new int[]{advRole};
 
         final Button go = Ui.button(this, t(R.string.btn_continue), 0);
         Ui.add(card, go, 18);
