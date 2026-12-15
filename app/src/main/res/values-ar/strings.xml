@@ -22,7 +22,7 @@
     <string name="pair_btn_adv">متقدم: أستخدم اسمي ورمزي الخاص</string>
     <string name="pair_back">رجوع</string>
     <string name="pair_box_title">رمز الربط</string>
-    <string name="pair_box_desc">اكتب هذا الرمز بجوالك. أو اضغط مشاركة وأرسله لنفسك ثم الصقه بالجوال.</string>
+    <string name="pair_box_desc">اكتب هذا الرمز بجوالك. احفظه (انسخه أو أرسله لنفسك) لأنك تحتاجه لربط أي جوال بعدين. تريد شي تتذكره؟ اختر «اسم ورمز من عندي».</string>
     <string name="pair_copy">نسخ</string>
     <string name="pair_share">مشاركة</string>
     <string name="pair_copied">تم النسخ</string>
@@ -44,6 +44,10 @@
     <string name="pair_denied">لقيت الصندوق بس رفض الأمر. تأكد من الرمز ووقت الجوال.</string>
     <string name="pair_nonet">جوالك ما عنده إنترنت.</string>
     <string name="pair_add_phone">رمز الربط (لإضافة جوال ثاني)</string>
+    <string name="pair_m_code">رمز ربط</string>
+    <string name="pair_m_own">اسم ورمز من عندي</string>
+    <string name="pair_confirm">أعد كتابة الرمز</string>
+    <string name="pair_mismatch">الرمزان غير متطابقين</string>
     <string name="saving">جاري الحفظ…</string>
     <string name="err_generic">حدث خطأ، حاول مرة ثانية</string>
 

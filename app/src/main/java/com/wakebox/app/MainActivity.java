@@ -96,6 +96,7 @@ public class MainActivity extends Activity {
     private LinearLayout testBtns;
     private Button testStart;
     private int pairStep = 0;        // login screen: 0 = choose, 1 = home box, 2 = phone, 3 = own name + password
+    private int advRole = 0;         // role preselected on the own-name screen: 0 = phone, 1 = home box
     private String pairCode = "";   // code generated for the home box (12 chars)
 
     @Override
@@ -323,27 +324,40 @@ public class MainActivity extends Activity {
 
     private void loginAdvancedCard() {
         LinearLayout card = Ui.card(this);
-        card.addView(body(t(R.string.login_intro)));
+        final int[] role = new int[]{advRole};
+        Ui.add(card, Ui.segmented(this, new String[]{t(R.string.pair_m_code), t(R.string.pair_m_own)}, 1, new Ui.Pick() {
+            public void on(int i) {
+                if (i == 0) {
+                    pairStep = role[0] == 1 ? 1 : 2;
+                    render();
+                }
+            }
+        }), 0);
+        Ui.add(card, body(t(R.string.login_intro)), 12);
 
         final EditText user = Ui.input(this, t(R.string.hint_username), false);
         final EditText pass = Ui.input(this, t(R.string.hint_password), true);
         Ui.add(card, user, 14);
         Ui.add(card, passRow(pass), 10);
+        final EditText confirm = Ui.input(this, t(R.string.pair_confirm), true);
+        Ui.add(card, confirm, 10);
+        confirm.setVisibility(advRole == 1 ? View.VISIBLE : View.GONE);
 
         Ui.add(card, Ui.tv(this, t(R.string.role_label), 13, Ui.text2, true), 16);
-        final int[] role = new int[]{0};
-        final TextView roleDesc = body(t(R.string.role_phone_desc));
+        final TextView roleDesc = body(advRole == 1 ? t(R.string.role_box_desc) : t(R.string.role_phone_desc));
         final EditText mac = Ui.input(this, t(R.string.hint_mac), false);
         LinearLayout seg = Ui.segmented(this,
-                new String[]{t(R.string.role_phone), t(R.string.role_box)}, 0, new Ui.Pick() {
+                new String[]{t(R.string.role_phone), t(R.string.role_box)}, advRole, new Ui.Pick() {
                     public void on(int i) {
                         role[0] = i;
                         roleDesc.setText(i == 0 ? t(R.string.role_phone_desc) : t(R.string.role_box_desc));
                         mac.setVisibility(i == 0 ? View.VISIBLE : View.GONE);
+                        confirm.setVisibility(i == 0 ? View.GONE : View.VISIBLE);
                     }
                 });
         Ui.add(card, seg, 6);
         Ui.add(card, roleDesc, 8);
+        mac.setVisibility(advRole == 1 ? View.GONE : View.VISIBLE);
         Ui.add(card, mac, 8);
 
         final Button go = Ui.button(this, t(R.string.btn_continue), 0);
@@ -367,6 +381,10 @@ public class MainActivity extends Activity {
                 final String m = (host || macIn.length() == 0) ? "" : Wol.normalize(macIn);
                 if (u.length() == 0 || pw.length() < 6) {
                     toast(t(R.string.err_credentials));
+                    return;
+                }
+                if (host && !pw.equals(confirm.getText().toString())) {
+                    toast(t(R.string.pair_mismatch));
                     return;
                 }
                 if (!host && macIn.length() > 0 && m == null) {
@@ -480,15 +498,24 @@ public class MainActivity extends Activity {
         Ui.add(card, phone, 18);
         Ui.add(card, body(t(R.string.role_phone_desc)), 6);
 
-        Button adv = Ui.button(this, t(R.string.pair_btn_adv), 1);
-        adv.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                pairStep = 3;
-                render();
-            }
-        });
-        Ui.add(card, adv, 22);
         Ui.add(root, card, 18);
+    }
+
+    /** Two ways to link: a generated code, or a name + password the user picks and remembers. */
+    private LinearLayout methodSwitch(final int role, final boolean ownSelected) {
+        return Ui.segmented(this, new String[]{t(R.string.pair_m_code), t(R.string.pair_m_own)},
+                ownSelected ? 1 : 0, new Ui.Pick() {
+                    public void on(int i) {
+                        if (i == 1 && !ownSelected) {
+                            advRole = role;
+                            pairStep = 3;
+                            render();
+                        } else if (i == 0 && ownSelected) {
+                            pairStep = role == 1 ? 1 : 2;
+                            render();
+                        }
+                    }
+                });
     }
 
     /** Step 1 (home box): shows a freshly generated code. */
@@ -497,7 +524,8 @@ public class MainActivity extends Activity {
         final String shown = Pairing.format(pairCode);
         LinearLayout card = Ui.card(this);
         card.addView(Ui.tv(this, t(R.string.pair_box_title), 18, Ui.text, true));
-        Ui.add(card, body(t(R.string.pair_box_desc)), 8);
+        Ui.add(card, methodSwitch(1, false), 12);
+        Ui.add(card, body(t(R.string.pair_box_desc)), 10);
         TextView code = Ui.tv(this, shown, 28, Ui.accent, true);
         code.setGravity(Gravity.CENTER);
         code.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
@@ -553,7 +581,8 @@ public class MainActivity extends Activity {
     private void pairPhoneCard() {
         LinearLayout card = Ui.card(this);
         card.addView(Ui.tv(this, t(R.string.pair_phone_title), 18, Ui.text, true));
-        Ui.add(card, body(t(R.string.pair_phone_desc)), 8);
+        Ui.add(card, methodSwitch(0, false), 12);
+        Ui.add(card, body(t(R.string.pair_phone_desc)), 10);
 
         final EditText code = Ui.input(this, t(R.string.pair_hint_code), false);
         code.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS

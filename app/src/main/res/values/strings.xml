@@ -23,7 +23,7 @@
     <string name="pair_btn_adv">Advanced: use my own name and password</string>
     <string name="pair_back">Back</string>
     <string name="pair_box_title">Pairing code</string>
-    <string name="pair_box_desc">Enter this code on your phone. Or tap Share, send it to yourself, then paste it on the phone.</string>
+    <string name="pair_box_desc">Enter this code on your phone. Save it (copy it or send it to yourself): you need it to link any phone later. Prefer something you can remember? Choose "My own name and password".</string>
     <string name="pair_copy">Copy</string>
     <string name="pair_share">Share</string>
     <string name="pair_copied">Copied</string>
@@ -45,6 +45,10 @@
     <string name="pair_denied">The home box is there but rejected the command. Check the code and your phone clock.</string>
     <string name="pair_nonet">Your phone has no internet connection.</string>
     <string name="pair_add_phone">Pairing code (to add another phone)</string>
+    <string name="pair_m_code">Pairing code</string>
+    <string name="pair_m_own">My own name and password</string>
+    <string name="pair_confirm">Type the password again</string>
+    <string name="pair_mismatch">The two passwords are not the same</string>
     <string name="saving">Saving…</string>
     <string name="err_generic">Something went wrong, please try again</string>
 
