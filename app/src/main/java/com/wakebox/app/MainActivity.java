@@ -1273,14 +1273,6 @@ public class MainActivity extends Activity {
                     });
                     Ui.add(acc, su, 10);
                 }
-                Button so = Ui.button(this, t(R.string.acct_btn_out), 1);
-                so.setOnClickListener(new View.OnClickListener() {
-                    public void onClick(View v) {
-                        prefs.fbSignOut();
-                        render();
-                    }
-                });
-                Ui.add(acc, so, 10);
             } else {
                 Ui.add(acc, body(t(R.string.acct_none)), 6);
                 Button op = Ui.button(this, t(R.string.acct_btn_open), 0);
@@ -1433,12 +1425,31 @@ public class MainActivity extends Activity {
         Ui.add(about, body(t(R.string.about_text)), 8);
         Ui.add(root, about, 12);
 
-        Button del = Ui.button(this, t(R.string.btn_delete_account), 2);
+        Button out = Ui.button(this, t(R.string.btn_logout), 1);
+        out.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmLogout();
+            }
+        });
+        Ui.add(root, out, 12);
+
+        // delete account is not shown straight away: it sits behind "More options"
+        final Button del = Ui.button(this, t(R.string.btn_delete_account), 2);
+        del.setVisibility(View.GONE);
         del.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 confirmDeleteAccount();
             }
         });
+        final Button more = Ui.button(this, t(R.string.btn_more_options), 1);
+        more.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                boolean show = del.getVisibility() != View.VISIBLE;
+                del.setVisibility(show ? View.VISIBLE : View.GONE);
+                more.setVisibility(show ? View.GONE : View.VISIBLE);
+            }
+        });
+        Ui.add(root, more, 12);
         Ui.add(root, del, 12);
         String ver = "";
         try {
@@ -1555,15 +1566,35 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    /** Asks, then logs this device out and goes back to the start page. Nothing is deleted from the server. */
+    private void confirmLogout() {
+        boolean host = Prefs.MODE_HOST.equals(prefs.mode());
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(t(R.string.logout_title))
+                .setMessage(t(host ? R.string.logout_msg_box : R.string.logout_msg_phone))
+                .setNegativeButton(t(R.string.del_cancel), null)
+                .setPositiveButton(t(R.string.logout_go), new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        resetThisDevice(false);
+                    }
+                })
+                .show();
+    }
+
     /** Forgets everything on this device (account sign-in, box link, computers, history) and goes back to the start. */
     private void wipeThisDevice() {
+        resetThisDevice(true);
+    }
+
+    /** Signs this device out and shows the start page. clearHistory = also empty the wake log (delete account only). */
+    private void resetThisDevice(boolean clearHistory) {
         Watchdog.cancel(this);
         if (Build.VERSION.SDK_INT >= 21) MonitorJob.cancel(this);
         stopService(new Intent(this, HostService.class));
         Stealth.setHidden(this, false);
         prefs.logout();
         prefs.fbSignOut();
-        History.clear(this);
+        if (clearHistory) History.clear(this);
         pcEdit = -1;
         lastResult = "";
         lastTitle = "";
@@ -1572,6 +1603,7 @@ public class MainActivity extends Activity {
         for (int i = 0; i < 4; i++) { stepState[i] = 0; stepNote[i] = ""; }
         boxState = BOX_UNKNOWN;
         boxCheckedAt = 0;
+        pairStep = 0;
         screen = SCREEN_HOME;
         render();
     }

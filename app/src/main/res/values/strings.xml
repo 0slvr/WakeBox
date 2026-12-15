@@ -389,6 +389,12 @@
     <string name="change_box_msg">Link this phone to a different home box? Your online account and your computers stay. You will scan the new box’s QR code.</string>
     <string name="change_box_go">Change</string>
     <string name="acct_btn_out">Sign out of the account</string>
+    <string name="btn_logout">Log out</string>
+    <string name="btn_more_options">More options</string>
+    <string name="logout_title">Log out?</string>
+    <string name="logout_msg_phone">You will go back to the start page and have to log in again (online account or pairing code). Nothing is deleted from the server.</string>
+    <string name="logout_msg_box">This is the home box. It stops listening for wake commands until you log in again. Nothing is deleted from the server.</string>
+    <string name="logout_go">Log out</string>
     <string name="btn_delete_account">Delete account</string>
     <string name="del_title">Delete account?</string>
     <string name="del_msg_phone">This removes the home box link, your computers and the history from this phone and signs it out. The home box and your other phones are not affected.</string>
@@ -399,7 +405,7 @@
     <string name="del_working">Deleting the account…</string>
     <string name="del_ok">Account deleted</string>
     <string name="del_fail_title">Could not delete the account</string>
-    <string name="del_fail_login">For security, deleting an account needs a recent login. Sign out of the account in the Account section, log in again, then delete it right away. Nothing was deleted.</string>
+    <string name="del_fail_login">For security, deleting an account needs a recent login. Please try again and enter your password when asked. Nothing was deleted.</string>
     <string name="del_relogin_title">Confirm it’s you</string>
     <string name="del_relogin_msg">For security, deleting an account needs a fresh login. Enter the password of %1$s to confirm and delete the account.</string>
     <string name="del_relogin_go">Confirm and delete</string>

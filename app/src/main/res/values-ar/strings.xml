@@ -383,6 +383,12 @@
     <string name="change_box_msg">تربط هذا الجوال بصندوق ثاني؟ حسابك الأونلاين وحاسباتك تبقى. تمسح باركود الصندوق الجديد.</string>
     <string name="change_box_go">تغيير</string>
     <string name="acct_btn_out">تسجيل الخروج من الحساب</string>
+    <string name="btn_logout">تسجيل الخروج</string>
+    <string name="btn_more_options">خيارات إضافية</string>
+    <string name="logout_title">تسجيل الخروج؟</string>
+    <string name="logout_msg_phone">راح ترجع لصفحة البداية وتحتاج تسجّل دخول من جديد (بالحساب الأونلاين أو كود الربط). ما ينحذف شي من السيرفر.</string>
+    <string name="logout_msg_box">هذا صندوق البيت. راح يوقف استقبال أوامر التشغيل لين تسجّل دخول من جديد. ما ينحذف شي من السيرفر.</string>
+    <string name="logout_go">تسجيل الخروج</string>
     <string name="btn_delete_account">حذف الحساب</string>
     <string name="del_title">حذف الحساب؟</string>
     <string name="del_msg_phone">هذا يحذف ربط صندوق البيت وحاسباتك والسجل من هذا الجوال ويخرجك منه. صندوق البيت وجوالاتك الثانية ما يتأثرون.</string>
@@ -393,7 +399,7 @@
     <string name="del_working">جاري حذف الحساب…</string>
     <string name="del_ok">انحذف الحساب</string>
     <string name="del_fail_title">ما قدرنا نحذف الحساب</string>
-    <string name="del_fail_login">لأسباب أمنية، حذف الحساب يحتاج تسجيل دخول حديث. اطلع من الحساب في قسم الحساب، سجّل دخول مرة ثانية، وبعدها احذفه مباشرة. ما انحذف شي.</string>
+    <string name="del_fail_login">لأسباب أمنية، حذف الحساب يحتاج تسجيل دخول حديث. جرّب مرة ثانية واكتب كلمة السر إذا انطلبت. ما انحذف شي.</string>
     <string name="del_relogin_title">تأكيد الهوية</string>
     <string name="del_relogin_msg">لأسباب أمنية، حذف الحساب يحتاج تسجيل دخول جديد. اكتب كلمة سر %1$s للتأكيد وحذف الحساب.</string>
     <string name="del_relogin_go">تأكيد واحذف</string>
