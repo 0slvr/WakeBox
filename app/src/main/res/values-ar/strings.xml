@@ -36,6 +36,7 @@
     <string name="pair_paste_bad">ما لقيت رمز ربط بالنص المنسوخ</string>
     <string name="pair_phone_go">ربط</string>
     <string name="err_pair_code">الرمز غير صحيح. لازم يكون 12 حرف ورقم.</string>
+    <string name="remember_login">تذكّر بيانات الدخول على هذا الجوال</string>
     <string name="pw_show">إظهار</string>
     <string name="pw_hide">إخفاء</string>
     <string name="pair_checking">جاري التأكد من الاتصال بصندوق البيت…</string>
@@ -161,6 +162,20 @@
     <string name="hide_hint">مع إخفاء الأيقونة تقدر تفتح التطبيق من إشعاره الصغير (اسحب شريط الإشعارات). حذف الحساب يرجّع الأيقونة. التطبيق يشتغل لحاله بعد كل إعادة تشغيل أو انقطاع كهرباء، بشرط ما يكون على البوكس قفل شاشة.</string>
 
     <!-- Detailed status -->
+    <string name="pair_btn_guest">المتابعة كضيف (بدون ربط)</string>
+    <string name="guest_label">ضيف</string>
+    <string name="guest_box_title">وضع الضيف</string>
+    <string name="guest_box_desc">يشغّل جهازك مباشرة عن طريق هذا الواي فاي. بدون صندوق بيت وبدون حساب. يشتغل بس إذا كان الجوال على نفس شبكة الجهاز.</string>
+    <string name="guest_settings_desc">أنت بوضع الضيف: بدون حساب وبدون صندوق بيت. إذا تريد تشغّل جهازك من أي مكان، اربط صندوق بيت.</string>
+    <string name="guest_link_box">ربط صندوق بيت</string>
+    <string name="logout_msg_guest">وضع الضيف ينتهي والحاسبات المحفوظة على هذا الجوال تنحذف. ترجع لصفحة البداية.</string>
+    <string name="step_guest_net">مباشر، على هذي الشبكة</string>
+    <string name="step_guest_box">ما يحتاجه وضع الضيف</string>
+    <string name="step_guest_send">انرسلت %1$d حزمة على هذي الشبكة</string>
+    <string name="title_guest_ok">انرسلت إشارة التشغيل</string>
+    <string name="res_guest_ok">انرسلت إشارة التشغيل مباشرة على شبكة الواي فاي هذي. إذا الجهاز ما اشتغل، تأكد من عنوان MAC وإن الجوال على نفس شبكة الجهاز.</string>
+    <string name="title_guest_fail">ما قدرنا نرسل</string>
+    <string name="res_guest_fail">ما انرسل شي. وصّل الجوال بنفس شبكة الواي فاي مال جهازك وجرّب مرة ثانية.</string>
     <string name="title_ok">تم إرسال إشارة التشغيل</string>
     <string name="title_no_mac">عنوان MAC غير موجود</string>
     <string name="title_phone_net">لا يوجد إنترنت على هذا الجوال</string>
@@ -326,7 +341,8 @@
     <string name="sec_alerts">التنبيهات</string>
     <string name="sec_appearance">المظهر</string>
     <string name="sec_more">المزيد</string>
-    <string name="adv_title">متقدم: السيرفر الاحتياطي</string>
+    <string name="adv_title">متقدم</string>
+    <string name="pair_or">أو</string>
     <string name="pair_fail_title">تعذّر الربط</string>
     <string name="pair_fail_retry">أراجع الرمز</string>
     <string name="pair_fail_anyway">اربط على أي حال</string>

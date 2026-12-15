@@ -37,6 +37,7 @@
     <string name="pair_paste_bad">No pairing code found in the copied text</string>
     <string name="pair_phone_go">Link</string>
     <string name="err_pair_code">The code is not valid. It has 12 letters and numbers.</string>
+    <string name="remember_login">Remember my login on this phone</string>
     <string name="pw_show">Show</string>
     <string name="pw_hide">Hide</string>
     <string name="pair_checking">Checking the connection to the home box…</string>
@@ -167,6 +168,20 @@
     <string name="hide_hint">With the icon hidden you can still open the app by tapping its small notification (pull down the notification shade). Deleting the account shows the icon again. The app starts by itself after every restart or power cut, as long as the box has no screen lock.</string>
 
     <!-- Detailed status -->
+    <string name="pair_btn_guest">Continue as guest (no link)</string>
+    <string name="guest_label">Guest</string>
+    <string name="guest_box_title">Guest mode</string>
+    <string name="guest_box_desc">Wakes your PC directly over this Wi-Fi. No home box and no account. It only works while this phone is on the same network as the PC.</string>
+    <string name="guest_settings_desc">You are using guest mode: no account and no home box. To wake your PC from anywhere, link a home box.</string>
+    <string name="guest_link_box">Link a home box</string>
+    <string name="logout_msg_guest">Guest mode ends and the computers saved on this phone are removed. You will go back to the start page.</string>
+    <string name="step_guest_net">Direct, on this network</string>
+    <string name="step_guest_box">Not needed in guest mode</string>
+    <string name="step_guest_send">%1$d packets sent on this network</string>
+    <string name="title_guest_ok">Wake signal sent</string>
+    <string name="res_guest_ok">The wake signal was sent directly on this Wi-Fi network. If the PC does not start, check the MAC address and that this phone is on the same network as the PC.</string>
+    <string name="title_guest_fail">Could not send</string>
+    <string name="res_guest_fail">Nothing could be sent. Connect this phone to the same Wi-Fi network as your PC and try again.</string>
     <string name="title_ok">Wake signal sent</string>
     <string name="title_no_mac">MAC address missing</string>
     <string name="title_phone_net">No internet on this phone</string>
@@ -332,7 +347,8 @@
     <string name="sec_alerts">Alerts</string>
     <string name="sec_appearance">Appearance</string>
     <string name="sec_more">More</string>
-    <string name="adv_title">Advanced: backup server</string>
+    <string name="adv_title">Advanced</string>
+    <string name="pair_or">or</string>
     <string name="pair_fail_title">Could not link</string>
     <string name="pair_fail_retry">Check the code</string>
     <string name="pair_fail_anyway">Link anyway</string>

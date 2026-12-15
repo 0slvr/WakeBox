@@ -464,8 +464,8 @@ public class MainActivity extends Activity {
                 .show();
     }
 
-    /** A password field with a show / hide button. */
-    private LinearLayout passRow(final EditText pass) {
+    /** A password field with a show / hide button. Extra fields (e.g. the confirm box) follow the same button. */
+    private LinearLayout passRow(final EditText pass, final EditText... also) {
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.HORIZONTAL);
         r.setGravity(Gravity.CENTER_VERTICAL);
@@ -479,6 +479,12 @@ public class MainActivity extends Activity {
                 pass.setInputType(InputType.TYPE_CLASS_TEXT | (shown[0]
                         ? InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD : InputType.TYPE_TEXT_VARIATION_PASSWORD));
                 pass.setSelection(pass.getText().length());
+                if (also != null) {
+                    for (int i = 0; i < also.length; i++) {
+                        also[i].setInputType(pass.getInputType());
+                        also[i].setSelection(also[i].getText().length());
+                    }
+                }
                 eye.setText(shown[0] ? t(R.string.pw_hide) : t(R.string.pw_show));
             }
         });
@@ -515,6 +521,11 @@ public class MainActivity extends Activity {
         });
         Ui.add(card, phone, 12);
 
+        TextView or = Ui.tv(this, t(R.string.pair_or), 13, Ui.text2, false);
+        or.setGravity(Gravity.CENTER);
+        Ui.add(card, or, 14);
+
+
         Button acct = Ui.button(this, t(R.string.acct_btn_choose), 1);
         acct.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -524,7 +535,21 @@ public class MainActivity extends Activity {
                 render();
             }
         });
-        Ui.add(card, acct, 22);
+        Ui.add(card, acct, 12);
+
+        TextView guest = Ui.tv(this, t(R.string.pair_btn_guest), 14, Ui.accent, true);
+        guest.setGravity(Gravity.CENTER);
+        guest.setPadding(Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12));
+        guest.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                prefs.startGuest();
+                AppLog.add(MainActivity.this, "started guest mode (no account, no home box)");
+                pairStep = 0;
+                screen = SCREEN_HOME;
+                render();
+            }
+        });
+        Ui.add(card, guest, 6);
 
         Ui.add(root, card, 18);
     }
@@ -751,7 +776,7 @@ public class MainActivity extends Activity {
     private void showHome() {
         final boolean host = Prefs.MODE_HOST.equals(prefs.mode());
         header(t(R.string.app_name),
-                t(R.string.account_line, prefs.user()) + "  ·  " + (host ? t(R.string.mode_box) : t(R.string.mode_phone)),
+                (prefs.guest() ? t(R.string.guest_label) : t(R.string.account_line, prefs.user())) + "  ·  " + (host ? t(R.string.mode_box) : t(R.string.mode_phone)),
                 false, true);
         showUpdateBanner();
         if (host) showHostHome(); else showControllerHome();
@@ -907,12 +932,19 @@ public class MainActivity extends Activity {
     }
 
     private void showControllerHome() {
-        if (prefs.key().length() == 0) {
+        final boolean guest = prefs.guest();
+        if (!guest && prefs.key().length() == 0) {
             LinearLayout w = Ui.card(this);
             w.addView(Ui.tv(this, t(R.string.sec_off_phone), 13, Ui.warn, false));
             Ui.add(root, w, 16);
         }
-        // home box status: online / offline
+        // home box status: online / offline (guest mode has no home box: a short note instead)
+        if (guest) {
+            LinearLayout gc = Ui.card(this);
+            gc.addView(Ui.tv(this, t(R.string.guest_box_title), 16, Ui.text, true));
+            Ui.add(gc, body(t(R.string.guest_box_desc)), 6);
+            Ui.add(root, gc, 16);
+        }
         LinearLayout sc = Ui.card(this);
         LinearLayout srow = new LinearLayout(this);
         srow.setOrientation(LinearLayout.HORIZONTAL);
@@ -934,7 +966,7 @@ public class MainActivity extends Activity {
         boxSub = Ui.tv(this, "", 12, Ui.text2, false);
         boxSub.setLineSpacing(0, 1.15f);
         Ui.add(sc, boxSub, 6);
-        Ui.add(root, sc, 16);
+        if (!guest) Ui.add(root, sc, 16);
 
         LinearLayout hero = Ui.card(this);
         hero.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -958,7 +990,7 @@ public class MainActivity extends Activity {
         chain = new ChainView(this);
         chain.setLabels(t(R.string.chain_phone), t(R.string.chain_box), t(R.string.chain_pc),
                 t(R.string.chain_net), t(R.string.chain_lan));
-        Ui.add(hero, chain, 12);
+        if (!guest) Ui.add(hero, chain, 12);
 
         titleView = Ui.tv(this, "", 16, Ui.accent, true);
         titleView.setGravity(Gravity.CENTER);
@@ -1114,7 +1146,7 @@ public class MainActivity extends Activity {
                     fetchPcsFromHost();
                 }
             });
-            Ui.add(mc, sy, 8);
+            if (!guest) Ui.add(mc, sy, 8);
         }
         Ui.add(root, mc, 12);
 
@@ -1139,9 +1171,11 @@ public class MainActivity extends Activity {
         Ui.add(root, hint, 8);
 
         refreshBox();
-        checkBox(false);
-        ui.removeCallbacks(autoCheck);
-        ui.postDelayed(autoCheck, AUTO_MS);
+        if (!guest) {
+            checkBox(false);
+            ui.removeCallbacks(autoCheck);
+            ui.postDelayed(autoCheck, AUTO_MS);
+        }
     }
 
     private void showHostHome() {
@@ -1202,7 +1236,7 @@ public class MainActivity extends Activity {
 
         Ui.add(root, sectionTitle(t(R.string.sec_account)), 22);
         LinearLayout acc = Ui.card(this);
-        acc.addView(Ui.tv(this, t(R.string.account_line, prefs.user()) + "  ·  "
+        acc.addView(Ui.tv(this, (prefs.guest() ? t(R.string.guest_label) : t(R.string.account_line, prefs.user())) + "  ·  "
                 + (Prefs.MODE_HOST.equals(prefs.mode()) ? t(R.string.mode_box) : t(R.string.mode_phone)), 15, Ui.text, false));
         if (Prefs.MODE_HOST.equals(prefs.mode()) && prefs.pairCode().length() == 12) {
             String shownCode = Pairing.format(prefs.pairCode());
@@ -1214,15 +1248,16 @@ public class MainActivity extends Activity {
             Ui.add(acc, codeV, 8);
             Ui.add(acc, codeButtons(shownCode), 10);
         }
-        Button lg = Ui.button(this, t(R.string.btn_log), 1);
-        lg.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                screen = SCREEN_LOG;
-                render();
-            }
-        });
-        Ui.add(acc, lg, 12);
-        if (!Prefs.MODE_HOST.equals(prefs.mode())) {
+        if (prefs.guest()) {
+            Ui.add(acc, body(t(R.string.guest_settings_desc)), 12);
+            Button lk = Ui.button(this, t(R.string.guest_link_box), 0);
+            lk.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    resetThisDevice(false);   // back to the start page, where a box or an account can be linked
+                }
+            });
+            Ui.add(acc, lk, 10);
+        } else if (!Prefs.MODE_HOST.equals(prefs.mode())) {
             Button cb = Ui.button(this, t(R.string.btn_change_box), 1);
             cb.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
@@ -1288,38 +1323,7 @@ public class MainActivity extends Activity {
         }
         Ui.add(root, acc, 8);
 
-        Ui.add(root, sectionTitle(t(R.string.sec_updates)), 22);
-        // updates: look for a new version and install it over the current one - the account is kept
-        LinearLayout up = Ui.card(this);
-        up.addView(Ui.tv(this, t(R.string.upd_current, Updater.installedName(this), Updater.installedCode(this)), 15, Ui.text, false));
-        Ui.add(up, body(t(R.string.upd_safe)), 6);
-        updStatus = body("");
-        Ui.add(up, updStatus, 12);
-        updBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        updBar.setMax(100);
-        if (Build.VERSION.SDK_INT >= 21) updBar.setProgressTintList(ColorStateList.valueOf(Ui.accent));
-        updBar.setVisibility(View.GONE);
-        Ui.add(up, updBar, 8);
-        updBtn = Ui.button(this, "", 0);
-        updBtn.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                onUpdateButton();
-            }
-        });
-        Ui.add(up, updBtn, 10);
-        if (Updater.configured(this)) {
-            Ui.add(up, Ui.tv(this, t(R.string.upd_auto_title), 13, Ui.text2, true), 14);
-            Ui.add(up, Ui.segmented(this, new String[]{t(R.string.alert_on), t(R.string.alert_off)},
-                    prefs.autoUpdate() ? 0 : 1, new Ui.Pick() {
-                        public void on(int i) {
-                            prefs.setAutoUpdate(i == 0);
-                        }
-                    }), 8);
-        }
-        Ui.add(root, up, 8);
-        refreshUpdateViews();
-
-        if (Prefs.MODE_CONTROLLER.equals(prefs.mode())) {
+        if (Prefs.MODE_CONTROLLER.equals(prefs.mode()) && !prefs.guest()) {
             Ui.add(root, sectionTitle(t(R.string.sec_alerts)), 22);
             LinearLayout al = Ui.card(this);
             al.addView(Ui.tv(this, t(R.string.alert_title), 13, Ui.text2, true));
@@ -1364,7 +1368,37 @@ public class MainActivity extends Activity {
 
         Ui.add(root, lang, 8);
 
-        Ui.add(root, sectionTitle(t(R.string.sec_more)), 22);
+        Ui.add(root, sectionTitle(t(R.string.sec_updates)), 22);
+        // updates: look for a new version and install it over the current one - the account is kept
+        LinearLayout up = Ui.card(this);
+        up.addView(Ui.tv(this, t(R.string.upd_current, Updater.installedName(this), Updater.installedCode(this)), 15, Ui.text, false));
+        Ui.add(up, body(t(R.string.upd_safe)), 6);
+        updStatus = body("");
+        Ui.add(up, updStatus, 12);
+        updBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        updBar.setMax(100);
+        if (Build.VERSION.SDK_INT >= 21) updBar.setProgressTintList(ColorStateList.valueOf(Ui.accent));
+        updBar.setVisibility(View.GONE);
+        Ui.add(up, updBar, 8);
+        updBtn = Ui.button(this, "", 0);
+        updBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                onUpdateButton();
+            }
+        });
+        Ui.add(up, updBtn, 10);
+        if (Updater.configured(this)) {
+            Ui.add(up, Ui.tv(this, t(R.string.upd_auto_title), 13, Ui.text2, true), 14);
+            Ui.add(up, Ui.segmented(this, new String[]{t(R.string.alert_on), t(R.string.alert_off)},
+                    prefs.autoUpdate() ? 0 : 1, new Ui.Pick() {
+                        public void on(int i) {
+                            prefs.setAutoUpdate(i == 0);
+                        }
+                    }), 8);
+        }
+        Ui.add(root, up, 8);
+        refreshUpdateViews();
+
         // backup server: used automatically when the main one (ntfy.sh) is down
         final boolean isHost = Prefs.MODE_HOST.equals(prefs.mode());
         LinearLayout bk = Ui.card(this);
@@ -1409,21 +1443,31 @@ public class MainActivity extends Activity {
             String act = prefs.activeServer().length() > 0 ? prefs.activeServer() : prefs.server();
             Ui.add(bk, Ui.tv(this, t(R.string.bak_active, act), 12, Ui.text2, false), 8);
         }
-        final LinearLayout bkBox = bk;
-        bkBox.setVisibility(prefs.backupServer().length() > 0 ? View.VISIBLE : View.GONE);
-        final Button adv = Ui.button(this, t(R.string.adv_title), 1);
-        adv.setOnClickListener(new View.OnClickListener() {
+        // everything technical lives behind one "Advanced" button
+        final LinearLayout advBox = new LinearLayout(this);
+        advBox.setOrientation(LinearLayout.VERTICAL);
+        Button lgBtn = Ui.button(this, t(R.string.btn_log), 1);
+        lgBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                bkBox.setVisibility(bkBox.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+                screen = SCREEN_LOG;
+                render();
             }
         });
-        Ui.add(root, adv, 12);
-        Ui.add(root, bkBox, 8);
-
+        Ui.add(advBox, lgBtn, 0);
         LinearLayout about = Ui.card(this);
         about.addView(Ui.tv(this, t(R.string.about_title), 16, Ui.text, true));
         Ui.add(about, body(t(R.string.about_text)), 8);
-        Ui.add(root, about, 12);
+        Ui.add(advBox, about, 12);
+        Ui.add(advBox, bk, 12);
+        advBox.setVisibility(prefs.backupServer().length() > 0 ? View.VISIBLE : View.GONE);
+        final Button adv = Ui.button(this, t(R.string.adv_title), 1);
+        adv.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                advBox.setVisibility(advBox.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+            }
+        });
+        Ui.add(root, adv, 22);
+        Ui.add(root, advBox, 8);
 
         Button out = Ui.button(this, t(R.string.btn_logout), 1);
         out.setOnClickListener(new View.OnClickListener() {
@@ -1571,7 +1615,7 @@ public class MainActivity extends Activity {
         boolean host = Prefs.MODE_HOST.equals(prefs.mode());
         new android.app.AlertDialog.Builder(this)
                 .setTitle(t(R.string.logout_title))
-                .setMessage(t(host ? R.string.logout_msg_box : R.string.logout_msg_phone))
+                .setMessage(t(host ? R.string.logout_msg_box : (prefs.guest() ? R.string.logout_msg_guest : R.string.logout_msg_phone)))
                 .setNegativeButton(t(R.string.del_cancel), null)
                 .setPositiveButton(t(R.string.logout_go), new android.content.DialogInterface.OnClickListener() {
                     public void onClick(android.content.DialogInterface d, int w) {
@@ -1594,7 +1638,10 @@ public class MainActivity extends Activity {
         Stealth.setHidden(this, false);
         prefs.logout();
         prefs.fbSignOut();
-        if (clearHistory) History.clear(this);
+        if (clearHistory) {
+            History.clear(this);
+            Remember.clear(this);   // the account is gone, so its saved login is useless
+        }
         pcEdit = -1;
         lastResult = "";
         lastTitle = "";
@@ -1791,6 +1838,7 @@ public class MainActivity extends Activity {
 
     /** Asks the home box if it is alive. Skips if a check is running, or (unless forced) one finished a few seconds ago. */
     private void checkBox(boolean force) {
+        if (prefs.guest()) return;
         if (!prefs.loggedIn() || !Prefs.MODE_CONTROLLER.equals(prefs.mode())) return;
         if (boxState == BOX_CHECKING) return;
         if (!force && boxCheckedAt > 0 && System.currentTimeMillis() - boxCheckedAt < 15000) return;
@@ -1924,6 +1972,10 @@ public class MainActivity extends Activity {
                         lastTitle = o.title;
                         lastResult = o.msg;
                         // what we just learned about the home box
+                        if (prefs.guest()) {
+                            refreshBox();
+                            return;
+                        }
                         rememberBox(o.stepBox == 2 ? Waker.PING_ONLINE : (o.reason == Waker.R_BOX_NO_REPLY ? Waker.PING_OFFLINE : 0));
                         if (o.stepBox == 2) {
                             boxState = Waker.PING_ONLINE;
@@ -1990,6 +2042,7 @@ public class MainActivity extends Activity {
 
     /** Replaces the list on this phone with the one saved on the home box. */
     private void fetchPcsFromHost() {
+        if (prefs.guest()) return;
         final Context app = getApplicationContext();
         fetching = true;
         render();
@@ -2174,9 +2227,23 @@ public class MainActivity extends Activity {
         uname.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         if (create) Ui.add(card, uname, 10);
         final EditText pass = Ui.input(this, t(R.string.hint_password), true);
-        Ui.add(card, passRow(pass), 10);
         final EditText confirm = Ui.input(this, t(R.string.pair_confirm), true);
+        Ui.add(card, create ? passRow(pass, confirm) : passRow(pass), 10);
         if (create) Ui.add(card, confirm, 10);
+
+        final android.widget.CheckBox remember = new android.widget.CheckBox(this);
+        remember.setText(t(R.string.remember_login));
+        remember.setTextColor(Ui.text2);
+        remember.setTextSize(14);
+        if (Build.VERSION.SDK_INT >= 21) remember.setButtonTintList(ColorStateList.valueOf(Ui.accent));
+        Ui.add(card, remember, 6);
+        if (Remember.has(this)) {
+            remember.setChecked(true);
+            if (!create) {
+                email.setText(Remember.ident(this));
+                pass.setText(Remember.password(this));
+            }
+        }
 
         final Button go = Ui.button(this, t(create ? R.string.acct_btn_create : R.string.acct_btn_login), 0);
         Ui.add(card, go, 18);
@@ -2250,12 +2317,12 @@ public class MainActivity extends Activity {
                     toast(t(R.string.pair_mismatch));
                     return;
                 }
-                submitAccount(em, un, pw, create, inApp, go);
+                submitAccount(em, un, pw, create, inApp, go, remember.isChecked());
             }
         });
     }
 
-    private void submitAccount(final String ident, final String user, final String pw, final boolean create, final boolean inApp, final Button go) {
+    private void submitAccount(final String ident, final String user, final String pw, final boolean create, final boolean inApp, final Button go, final boolean remember) {
         go.setEnabled(false);
         toast(t(R.string.saving));
         final Context app = getApplicationContext();
@@ -2293,6 +2360,8 @@ public class MainActivity extends Activity {
                     });
                     return;
                 }
+                if (remember) Remember.save(app, create && Fb.isNoMail(ident) ? user : ident, pw);
+                else Remember.clear(app);
                 if (create) {
                     final Fb.Res cr = Fb.claimUsername(app, prefs, user, pw, em);
                     if (inApp) Fb.push(app, prefs);   // a phone that is already linked gives the new account its data
@@ -2366,7 +2435,7 @@ public class MainActivity extends Activity {
 
     /** At start: if the account changed on another phone (new box, new computers), take it over. */
     private void syncFromAccount() {
-        if (!prefs.fbSignedIn() || !prefs.loggedIn() || !Prefs.MODE_CONTROLLER.equals(prefs.mode())) return;
+        if (prefs.guest() || !prefs.fbSignedIn() || !prefs.loggedIn() || !Prefs.MODE_CONTROLLER.equals(prefs.mode())) return;
         final Context app = getApplicationContext();
         new Thread(new Runnable() {
             public void run() {
@@ -2436,6 +2505,7 @@ public class MainActivity extends Activity {
 
     /** Saves the current list on the home box so the other phones of the account can load it. */
     private void pushPcs() {
+        if (prefs.guest()) return;   // no home box to tell
         final Context app = getApplicationContext();
         final String payload = Pc.encode(prefs.pcs());
         toast(t(R.string.mac_linking));

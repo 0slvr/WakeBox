@@ -28,7 +28,7 @@ public class Prefs {
 
     /** Refreshes the private safety copy of the account (see AccountSafe). */
     public void snapshot() {
-        if (loggedIn()) AccountSafe.snapshot(appCtx, sp);
+        if (topic().length() > 0) AccountSafe.snapshot(appCtx, sp);
     }
 
     // ---- updates (see Updater). These keys are only ever written by the updater; logout leaves them alone. ----
@@ -50,7 +50,13 @@ public class Prefs {
     public String pairCode() { return sp.getString("paircode", ""); }
     public void setPairCode(String c) { sp.edit().putString("paircode", c).commit(); }
 
-    public boolean loggedIn() { return topic().length() > 0; }
+    /** Guest mode: no account and no home box. The phone sends the wake signal itself, on the Wi-Fi it is connected to. */
+    public boolean guest() { return sp.getBoolean("guest", false); }
+    public void startGuest() {
+        sp.edit().putBoolean("guest", true).putString("mode", MODE_CONTROLLER).commit();
+    }
+
+    public boolean loggedIn() { return topic().length() > 0 || guest(); }
     public String user() { return sp.getString("user", ""); }
     public String topic() { return sp.getString("topic", ""); }
     public String mode() { return sp.getString("mode", MODE_CONTROLLER); }
@@ -101,7 +107,7 @@ public class Prefs {
     }
 
     /** Background alerts when the home box goes offline (controller only). On by default. */
-    public boolean monitor() { return sp.getBoolean("monitor", true); }
+    public boolean monitor() { return !guest() && sp.getBoolean("monitor", true); }
     public void setMonitor(boolean on) { sp.edit().putBoolean("monitor", on).commit(); }
     /** Last state of the home box that we know about: "up", "down" or "". */
     public String boxSeen() { return sp.getString("boxseen", ""); }
@@ -241,7 +247,7 @@ public class Prefs {
     /** Forget the account but keep language and theme. */
     public void logout() {
         AccountSafe.forget(appCtx);   // a real logout: the safety copy must go too
-        sp.edit().remove("user").remove("topic").remove("mode").remove("mac").remove("pcip").remove("boxseen").remove("key").remove("paircode").remove("boxcode")
+        sp.edit().remove("guest").remove("user").remove("topic").remove("mode").remove("mac").remove("pcip").remove("boxseen").remove("key").remove("paircode").remove("boxcode")
                 .remove("pcs").remove("pcsel").remove("boxpcs").remove("activesrv").remove("activeat").commit();
         for (String k : new ArrayList<String>(sp.getAll().keySet())) {
             if (k.startsWith("ip_")) sp.edit().remove(k).commit();

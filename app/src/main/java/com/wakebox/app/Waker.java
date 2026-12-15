@@ -94,6 +94,7 @@ public class Waker {
             o.msg = Lang.str(c, R.string.res_no_mac);
             return o;
         }
+        if (p.guest()) return wakeLocal(c, mac, pr, o);
         String id = newId();
         o.stepNet = 1;
         o.linkBox = 1;
@@ -221,6 +222,43 @@ public class Waker {
             o.noteSend = Lang.str(c, R.string.step_send_fail);
             o.title = Lang.str(c, R.string.title_send_fail);
             o.msg = Lang.str(c, R.string.res_send_fail);
+        }
+        push(pr, o);
+        return o;
+    }
+
+    /** Guest mode: no home box, the phone itself sends the magic packet on the network it is connected to. */
+    private static Outcome wakeLocal(Context c, String mac, Progress pr, Outcome o) {
+        o.stepNet = 2;
+        o.noteNet = Lang.str(c, R.string.step_guest_net);
+        o.stepBox = 2;
+        o.noteBox = Lang.str(c, R.string.step_guest_box);
+        o.linkBox = 2;
+        o.stepSend = 1;
+        push(pr, o);
+        Wol.Result w;
+        try {
+            w = Wol.send(mac);
+        } catch (Exception e) {
+            w = new Wol.Result();
+        }
+        if (w.sent > 0) {
+            AppLog.add(c, "guest wake: sent " + w.sent + " packets (" + w.list + ")");
+            o.ok = true;
+            o.reason = R_OK;
+            o.stepSend = 2;
+            o.noteSend = Lang.str(c, R.string.step_guest_send, w.sent);
+            o.linkPc = 2;
+            o.title = Lang.str(c, R.string.title_guest_ok);
+            o.msg = Lang.str(c, R.string.res_guest_ok);
+        } else {
+            AppLog.add(c, "guest wake: nothing could be sent (no network?)");
+            o.stepSend = 3;
+            o.linkPc = 3;
+            o.reason = R_SEND_FAIL;
+            o.noteSend = Lang.str(c, R.string.step_send_fail);
+            o.title = Lang.str(c, R.string.title_guest_fail);
+            o.msg = Lang.str(c, R.string.res_guest_fail);
         }
         push(pr, o);
         return o;
