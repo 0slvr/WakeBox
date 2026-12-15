@@ -2,6 +2,11 @@ plugins {
     id 'com.android.application'
 }
 
+// Filled in by GitHub Actions (see .github/workflows/build.yml). A local build just gets the defaults.
+def runNumber = System.getenv("GITHUB_RUN_NUMBER")
+def repoSlug = System.getenv("GITHUB_REPOSITORY") ?: (project.findProperty("repoSlug") ?: "")
+def keystoreFile = System.getenv("KEYSTORE_FILE")
+
 android {
     namespace 'com.wakebox.app'
     compileSdk 34
@@ -10,8 +15,37 @@ android {
         applicationId "com.wakebox.app"
         minSdk 16
         targetSdk 34
-        versionCode 7
-        versionName "1.6"
+        // Every release gets a higher build number than the one before it. That is what lets an update be
+        // installed OVER the old app (keeping the user's account) and lets the app know a newer one exists.
+        versionCode runNumber ? 100 + runNumber.toInteger() : 11
+        versionName "2.0"
+        // "owner/repo" whose GitHub releases hold the updates (empty = in-app updates are off in this build)
+        resValue "string", "update_repo", repoSlug
+    }
+
+    // Releases MUST always be signed with the same key. Android only installs an update over an installed app
+    // if both are signed with the same key - otherwise the user would have to uninstall first and lose the account.
+    signingConfigs {
+        release {
+            if (keystoreFile) {
+                storeFile file(keystoreFile)
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS")
+                keyPassword System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (keystoreFile) signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
     }
 
     compileOptions {

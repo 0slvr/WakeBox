@@ -24,9 +24,18 @@ import java.util.Locale;
 /** Runs on the always-on box: listens for commands, sends the Wake-on-LAN packet, and replies to the phone. */
 public class HostService extends Service {
     private volatile boolean running = false;
-    private volatile boolean connected = false;
-    private volatile boolean failLogged = false;
-    private volatile HttpURLConnection current;
+    private volatile boolean legacyLogged = false;
+    private volatile long lastReject = 0;
+    /** Open listening connections (one per server), so they can all be closed when the service stops. */
+    private final java.util.ArrayList<HttpURLConnection> conns = new java.util.ArrayList<HttpURLConnection>();
+    /** The server the command being handled arrived on; the reply goes back the same way. */
+    private final ThreadLocal<String> srv = new ThreadLocal<String>();
+
+    /** Connection state of one listener. */
+    private static class Link {
+        volatile boolean connected = false;
+        volatile boolean failLogged = false;
+    }
     private PowerManager.WakeLock wakeLock;
     private WifiManager.WifiLock wifiLock;
 
@@ -78,42 +87,56 @@ public class HostService extends Service {
         if (!running) {
             running = true;
             AppLog.add(this, "home box: listening started");
-            new Thread(new Runnable() {
-                public void run() {
-                    loop();
-                }
-            }).start();
+            startLoop(p.server());
+            String bk = p.backupServer();
+            if (bk.length() > 0 && !bk.equals(p.server())) {
+                AppLog.add(this, "also listening on the backup server " + bk);
+                startLoop(bk);
+            }
         }
         return START_STICKY;
     }
 
-    private void loop() {
+    private void startLoop(final String server) {
+        new Thread(new Runnable() {
+            public void run() {
+                loop(server);
+            }
+        }).start();
+    }
+
+    private void loop(String server) {
         Prefs p = new Prefs(this);
+        Link link = new Link();
         int backoff = 2000;
         while (running) {
             HttpURLConnection con = null;
             try {
-                con = Net.open(this, p.server() + "/" + p.topic() + "/json");
+                con = Net.open(this, server + "/" + p.topic() + "/json");
                 con.setConnectTimeout(15000);
                 con.setReadTimeout(100000);
-                current = con;
+                synchronized (conns) {
+                    conns.add(con);
+                }
                 BufferedReader r = new BufferedReader(new InputStreamReader(con.getInputStream(), "UTF-8"));
                 String line;
                 while (running && (line = r.readLine()) != null) {
                     backoff = 2000;
-                    handle(line);
+                    handle(line, link, server);
                 }
             } catch (Exception e) {
-                if (connected) {
-                    AppLog.add(this, "connection to the server lost (" + e.getClass().getSimpleName() + "), retrying...");
-                } else if (!failLogged) {
-                    AppLog.add(this, "cannot reach the server (" + e.getClass().getSimpleName() + "), will retry");
-                    failLogged = true;
+                if (link.connected) {
+                    AppLog.add(this, "connection to " + server + " lost (" + e.getClass().getSimpleName() + "), retrying...");
+                } else if (!link.failLogged) {
+                    AppLog.add(this, "cannot reach " + server + " (" + e.getClass().getSimpleName() + "), will retry");
+                    link.failLogged = true;
                 }
-                connected = false;
+                link.connected = false;
             } finally {
-                current = null;
                 if (con != null) {
+                    synchronized (conns) {
+                        conns.remove(con);
+                    }
                     try { con.disconnect(); } catch (Exception e) { }
                 }
             }
@@ -127,29 +150,62 @@ public class HostService extends Service {
         }
     }
 
-    private void handle(String line) {
+    private void handle(String line, Link link, String server) {
+        srv.set(server);
         try {
             JSONObject o = new JSONObject(line);
             String ev = o.optString("event");
             if ("open".equals(ev)) {
-                if (!connected) {
-                    connected = true;
-                    failLogged = false;
-                    AppLog.add(this, "connected to the server, waiting for commands");
+                if (!link.connected) {
+                    link.connected = true;
+                    link.failLogged = false;
+                    AppLog.add(this, "connected to " + server + ", waiting for commands");
                 }
                 return;
             }
             if (!"message".equals(ev)) return;
 
-            String[] a = o.optString("message").split("\\|");
+            String msg = o.optString("message");
+            String[] a = msg.split("\\|");
+            // only commands are checked; our own replies (ACK, PONG, MAC, PC) also pass through here
+            if (!("WAKE".equals(a[0]) || "PING".equals(a[0]) || "GETMAC".equals(a[0]) || "SETMAC".equals(a[0])
+                    || "GETPCS".equals(a[0]) || "SETPCS".equals(a[0]))) return;
             Prefs p = new Prefs(this);
+            if (p.key().length() == 0 && !legacyLogged) {
+                legacyLogged = true;
+                AppLog.add(this, "secure mode is OFF (logged in before it existed) - log out and log in again to turn it on");
+            }
+            int auth = Auth.verify(p.key(), msg, o.optLong("time", 0));
+            if (auth != Auth.OK) {
+                reject(p, a, auth);
+                return;
+            }
             if ("WAKE".equals(a[0]) && a.length >= 3) {
-                doWake(p, a[1], a[2], a.length >= 4 ? a[3] : "");
+                // fields: WAKE|mac|id|ip|device [|timestamp|signature]; older phones send no device name
+                int need = p.key().length() > 0 ? 7 : 5;
+                doWake(p, a[1], a[2], a.length >= 4 ? a[3] : "", a.length >= need ? a[4] : "");
             } else if ("PING".equals(a[0]) && a.length >= 2) {
                 // a phone asks "are you there?" - answer right away (not logged: phones ask every minute)
                 reply(p, "PONG|" + a[1] + "|ok");
+            } else if ("GETPCS".equals(a[0]) && a.length >= 2) {
+                String l = p.boxPcs();
+                reply(p, "PCS|" + a[1] + "|" + (l.length() > 0 ? l : "-"));
+                AppLog.add(this, "a phone asked for the list of computers");
+            } else if ("SETPCS".equals(a[0]) && a.length >= 3) {
+                java.util.List<Pc> list = Pc.decode(a[1]);
+                if (list.size() > 0 || "-".equals(a[1])) {
+                    p.setBoxPcs(Pc.encode(list));
+                    for (int i = 0; i < list.size(); i++) {
+                        if (list.get(i).ip.length() > 0) p.setIpForMac(list.get(i).mac, list.get(i).ip);
+                    }
+                    AppLog.add(this, "list of computers saved for the account (" + list.size() + ")");
+                    reply(p, "ACK|" + a[2] + "|set");
+                } else {
+                    reply(p, "ACK|" + a[2] + "|bad");
+                }
             } else if ("GETMAC".equals(a[0]) && a.length >= 2) {
-                String m = p.mac();
+                java.util.List<Pc> known = Pc.decode(p.boxPcs());
+                String m = known.size() > 0 ? known.get(0).mac : p.mac();
                 reply(p, "MAC|" + a[1] + "|" + (m.length() > 0 ? m : "-"));
                 AppLog.add(this, "a phone asked for the saved MAC");
             } else if ("SETMAC".equals(a[0]) && a.length >= 3) {
@@ -165,23 +221,48 @@ public class HostService extends Service {
         }
     }
 
-    private void doWake(Prefs p, String macRaw, String id, String ipArg) {
+    /** A command that failed the security check. Replies at most once a minute, so nobody can drain the message quota. */
+    private void reject(Prefs p, String[] a, int auth) {
+        if (auth == Auth.REPLAY) return;   // a copy of an old command: stay silent
+        long now = System.currentTimeMillis();
+        if (now - lastReject < 60000) return;
+        lastReject = now;
+        String why = auth == Auth.BADTIME ? "time" : "auth";
+        String cmd = a[0];
+        boolean second = "WAKE".equals(cmd) || "SETMAC".equals(cmd) || "SETPCS".equals(cmd);
+        int idAt = second ? 2 : 1;
+        String id = a.length > idAt ? a[idAt] : "0";
+        String detail = auth == Auth.UNSIGNED ? "not signed" : (auth == Auth.BADSIG ? "wrong signature" : "wrong phone clock");
+        AppLog.add(this, "rejected a " + cmd + " command: " + detail);
+        History.add(this, "sec", History.FAIL, "", Lang.str(this, R.string.hist_sec,
+                Lang.str(this, auth == Auth.UNSIGNED ? R.string.hist_sec_unsigned
+                        : (auth == Auth.BADSIG ? R.string.hist_sec_badsig : R.string.hist_sec_time))));
+        if ("WAKE".equals(cmd)) reply(p, "ACK|" + id + "|0|" + why);
+        else if ("SETMAC".equals(cmd) || "SETPCS".equals(cmd)) reply(p, "ACK|" + id + "|" + why);
+        else if ("GETPCS".equals(cmd)) reply(p, "PCS|" + id + "|!" + why);
+        else if ("PING".equals(cmd)) reply(p, "PONG|" + id + "|" + why);
+        else reply(p, "MAC|" + id + "|!" + why);
+    }
+
+    private void doWake(Prefs p, String macRaw, String id, String ipArg, String dev) {
         String mac = Wol.normalize(macRaw);
         if (mac == null) {
             AppLog.add(this, "wake command (" + id + ") with an invalid MAC: " + macRaw);
+            History.add(this, "in", History.FAIL, dev, Lang.str(this, R.string.hist_in_badmac));
             reply(p, "ACK|" + id + "|0|badmac");
             return;
         }
         p.setMac(mac);
 
         // PC address, to confirm afterwards that it really started: from the phone, else saved, else the network table
-        String ip = NetTest.isIp(ipArg) ? ipArg : p.pcIp();
-        if (NetTest.isIp(ipArg) && !ipArg.equals(p.pcIp())) p.setPcIp(ipArg);
+        // (kept per computer, by MAC, so one PC's address is never used to check another)
+        String ip = NetTest.isIp(ipArg) ? ipArg : p.ipForMac(mac);
+        if (NetTest.isIp(ipArg) && !ipArg.equals(p.ipForMac(mac))) p.setIpForMac(mac, ipArg);
         if (!NetTest.isIp(ip)) {
             String found = NetTest.ipFromArp(mac);
             if (found != null) {
                 ip = found;
-                p.setPcIp(found);
+                p.setIpForMac(mac, found);
             }
         }
         boolean haveIp = NetTest.isIp(ip);
@@ -189,6 +270,8 @@ public class HostService extends Service {
 
         Wol.Result r = Wol.send(mac);
         AppLog.add(this, "wake command (" + id + ") MAC=" + mac + " -> sent " + r.sent + " packets to " + r.targets + " broadcast addresses [" + r.list + "]");
+        History.add(this, "in", r.sent > 0 ? History.OK : History.FAIL, dev,
+                r.sent > 0 ? Lang.str(this, R.string.hist_in_ok, r.sent) : Lang.str(this, R.string.hist_in_fail));
         boolean check = haveIp && r.sent > 0;
         reply(p, "ACK|" + id + "|" + r.sent + "|" + r.targets + (check ? "|chk" : ""));
         if (check) checkPcAsync(p, id, ip, already);
@@ -203,10 +286,13 @@ public class HostService extends Service {
 
     /** After the wake signal: watch the PC on the home network (up to 90 s) and tell the phone what happened. */
     private void checkPcAsync(final Prefs p, final String id, final String ip, final boolean already) {
+        final String via = srv.get();
         new Thread(new Runnable() {
             public void run() {
+                srv.set(via);
                 if (already) {
                     AppLog.add(HostService.this, "wake " + id + ": the PC (" + ip + ") was already answering before the signal");
+                    History.add(HostService.this, "pc", History.WARN, "", Lang.str(HostService.this, R.string.hist_pc_already));
                     reply(p, "PC|" + id + "|already");
                     return;
                 }
@@ -220,18 +306,21 @@ public class HostService extends Service {
                     if (NetTest.alive(ip)) {
                         int s = (int) ((System.currentTimeMillis() - t0) / 1000);
                         AppLog.add(HostService.this, "wake " + id + ": the PC (" + ip + ") started after " + s + " s");
+                        History.add(HostService.this, "pc", History.OK, "", Lang.str(HostService.this, R.string.hist_pc_up, s));
                         reply(p, "PC|" + id + "|up|" + s);
                         return;
                     }
                 }
                 AppLog.add(HostService.this, "wake " + id + ": the PC (" + ip + ") did not answer for 90 s");
+                History.add(HostService.this, "pc", History.FAIL, "", Lang.str(HostService.this, R.string.hist_pc_down));
                 reply(p, "PC|" + id + "|down");
             }
         }).start();
     }
 
     private void reply(Prefs p, String msg) {
-        Net.Res x = Net.publish(this, p.server(), p.topic(), msg);
+        String to = srv.get();
+        Net.Res x = Net.publish(this, to != null ? to : p.server(), p.topic(), msg);
         if (!x.ok) AppLog.add(this, "could not send the reply to the phone: " + x.reasonEn());
     }
 
@@ -261,11 +350,16 @@ public class HostService extends Service {
     public void onDestroy() {
         running = false;
         AppLog.add(this, "home box: listening stopped");
-        final HttpURLConnection c = current;
-        if (c != null) {
+        final java.util.ArrayList<HttpURLConnection> open;
+        synchronized (conns) {
+            open = new java.util.ArrayList<HttpURLConnection>(conns);
+        }
+        if (!open.isEmpty()) {
             new Thread(new Runnable() {
                 public void run() {
-                    try { c.disconnect(); } catch (Exception e) { }
+                    for (int i = 0; i < open.size(); i++) {
+                        try { open.get(i).disconnect(); } catch (Exception e) { }
+                    }
                 }
             }).start();
         }

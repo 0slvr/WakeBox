@@ -41,6 +41,10 @@ public class Net {
         public String id = "";
         public int code;
         public String err = "";
+        /** The server this message was sent to (or last tried). */
+        public String server = "";
+        /** Another server the reply might come from (set when the first attempt failed in a way that may still have delivered). */
+        public String alt = "";
 
         /** Short English reason, for the log. */
         public String reasonEn() {
@@ -137,11 +141,86 @@ public class Net {
     }
 
     /**
+     * Publishes to the main server and, if that fails and a backup server is set, to the backup.
+     * The body is sent exactly as given (already signed), so a copy that reaches both servers is recognised as a replay.
+     */
+    public static Res send(Context c, Prefs p, String body) {
+        java.util.List<String> order = p.serverOrder();
+        Res first = null;
+        for (int i = 0; i < order.size(); i++) {
+            String s = order.get(i);
+            Res r = publish(c, s, p.topic(), body);
+            r.server = s;
+            if (r.ok) {
+                if (order.size() > 1) {
+                    p.setActive(s.equals(p.server()) ? "" : s);
+                    if (first != null) {
+                        AppLog.add(c, "server " + first.server + " failed (" + first.reasonEn() + "), sent through " + s);
+                        if (first.code == 0) r.alt = first.server;   // it may have been delivered anyway
+                    }
+                }
+                return r;
+            }
+            if (first == null) first = r;
+        }
+        return first;
+    }
+
+    /**
      * Waits (up to the given seconds) for a reply message that starts with the given prefix,
      * published after the message with id sinceId. Returns the reply text, or null.
      */
     public static String waitFor(Context c, Prefs p, String sinceId, String prefix, int seconds) {
         return waitFor(c, p, sinceId, prefix, seconds, 2000);
+    }
+
+    /** Waits for the reply on the server the message was sent to (and the other one, if the first try was unclear). */
+    public static String waitFor(Context c, Prefs p, Res sent, String prefix, int seconds) {
+        return waitFor(c, p, sent, prefix, seconds, 2000);
+    }
+
+    public static String waitFor(Context c, Prefs p, Res sent, String prefix, int seconds, int pollMs) {
+        long end = System.currentTimeMillis() + seconds * 1000L;
+        String server = sent.server.length() > 0 ? sent.server : p.server();
+        String since = sent.id.length() > 0 ? sent.id : "1m";
+        while (System.currentTimeMillis() < end) {
+            String m = pollOnce(c, server, p.topic(), since, prefix);
+            if (m == null && sent.alt.length() > 0) m = pollOnce(c, sent.alt, p.topic(), "1m", prefix);
+            if (m != null) return m;
+            try {
+                Thread.sleep(pollMs);
+            } catch (InterruptedException e) {
+                break;
+            }
+        }
+        return null;
+    }
+
+    private static String pollOnce(Context c, String server, String topic, String since, String prefix) {
+        HttpURLConnection con = null;
+        try {
+            con = open(c, server + "/" + topic + "/json?poll=1&since=" + since);
+            con.setConnectTimeout(8000);
+            con.setReadTimeout(8000);
+            BufferedReader r = new BufferedReader(new InputStreamReader(con.getInputStream(), "UTF-8"));
+            String line;
+            while ((line = r.readLine()) != null) {
+                try {
+                    JSONObject o = new JSONObject(line);
+                    if ("message".equals(o.optString("event"))) {
+                        String m = o.optString("message");
+                        if (m.startsWith(prefix)) return m;
+                    }
+                } catch (Exception e) {
+                    // skip a line that is not JSON
+                }
+            }
+        } catch (Exception e) {
+            // try again until the time is over
+        } finally {
+            if (con != null) con.disconnect();
+        }
+        return null;
     }
 
     /** Same, but pauses pollMs between checks (use a longer pause for long waits, to save requests). */

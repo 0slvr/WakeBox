@@ -190,4 +190,111 @@
     <string name="notif_box_off_text">WakeBox can’t reach it. Check that it has power and internet.</string>
     <string name="notif_box_on_title">Home box is back online</string>
     <string name="notif_box_on_text">You can wake your PC again.</string>
+
+    <!-- Secure mode -->
+    <string name="title_auth">The home box refused the command</string>
+    <string name="res_auth">The home box answered, but rejected the security signature. Log out and log in again on this phone and on the home box, using the same username and password.</string>
+    <string name="title_time">This phone’s clock is wrong</string>
+    <string name="res_time">The home box rejected the command because this phone’s date and time differ from the real time by more than 2 minutes. Turn on automatic date &amp; time in the phone settings.</string>
+    <string name="step_send_auth">Rejected (security signature)</string>
+    <string name="step_send_time">Rejected (phone clock is off)</string>
+    <string name="box_denied">Home box: online, but refuses commands</string>
+    <string name="box_denied_auth">The home box answered but rejected the security signature. Log out and log in again on this phone and on the home box with the same username and password.</string>
+    <string name="box_denied_time">The home box rejected the command because this phone’s clock is wrong. Turn on automatic date &amp; time.</string>
+    <string name="mac_auth_fail">Saved on this phone only. The home box refused the command (security) — log out and log in again on this phone.</string>
+    <string name="sec_off_phone">Secure mode is off on this phone, so a home box that has it on will refuse your commands. Log out and log in again to turn it on.</string>
+    <string name="sec_on_box">Secure mode: on — only commands signed with your password are accepted.</string>
+    <string name="sec_off_box">Secure mode: off — anyone who knows the channel name could send commands. Log out and log in again on this box to turn it on.</string>
+
+    <!-- Activity list -->
+    <string name="log_tab_activity">Activity</string>
+    <string name="log_tab_tech">Technical</string>
+    <string name="btn_clear_activity">Clear activity</string>
+    <string name="hist_empty">Nothing yet. Wake requests and home box changes will appear here.</string>
+    <string name="hist_k_wake">Wake request</string>
+    <string name="hist_k_in">Received by the box</string>
+    <string name="hist_k_box">Home box</string>
+    <string name="hist_k_pc">PC</string>
+    <string name="hist_k_sec">Security</string>
+    <string name="hist_box_up">Home box came back online</string>
+    <string name="hist_box_down">Home box went offline</string>
+    <string name="hist_in_ok">Wake signal sent (%1$d packets)</string>
+    <string name="hist_in_fail">Couldn’t send the wake signal</string>
+    <string name="hist_in_badmac">Rejected: invalid MAC address</string>
+    <string name="hist_pc_up">PC started after %1$s s</string>
+    <string name="hist_pc_already">PC was already on</string>
+    <string name="hist_pc_down">PC didn’t answer for 90 s</string>
+    <string name="hist_sec">Rejected a command: %1$s</string>
+    <string name="hist_sec_unsigned">not signed</string>
+    <string name="hist_sec_badsig">wrong signature</string>
+    <string name="hist_sec_time">wrong phone clock</string>
+
+    <!-- Several computers -->
+    <string name="pcs_title">Computers</string>
+    <string name="hint_pc_name">Name (for example: Office PC)</string>
+    <string name="btn_pc_edit">Edit</string>
+    <string name="btn_pc_add">Add computer</string>
+    <string name="btn_pc_cancel">Cancel</string>
+    <string name="btn_pc_delete">Delete</string>
+    <string name="btn_pcs_sync">Load the list from the home box</string>
+    <string name="pcs_max">You can save up to 8 computers.</string>
+    <string name="pc_deleted">Computer deleted</string>
+    <string name="hero_hint_pc">Tap to wake %1$s</string>
+    <string name="host_pcs">Saved computers for this account: %1$d</string>
+
+    <!-- Backup server -->
+    <string name="bak_title">Backup server</string>
+    <string name="bak_desc">If the main server (ntfy.sh) is down, WakeBox switches to this one by itself. Enter the same address on the phone and on the home box. The server’s owner can see the traffic (commands are signed and the channel name is secret), so your own ntfy server is the safest choice.</string>
+    <string name="bak_hint">https://your-ntfy-server.example</string>
+    <string name="btn_bak_test">Test the backup server</string>
+    <string name="bak_saved">Backup server saved</string>
+    <string name="bak_cleared">Backup server removed</string>
+    <string name="bak_invalid">Enter an address that starts with https:// and differs from the main server.</string>
+    <string name="bak_test_running">Testing…</string>
+    <string name="bak_test_ok">Works: the home box answered through the backup server.</string>
+    <string name="bak_test_nobox">The backup server is reachable, but the home box didn’t answer on it. Enter the same backup server on the home box too.</string>
+    <string name="bak_test_nonet">Couldn’t reach the backup server. Check the address and your internet connection.</string>
+    <string name="bak_active">Using now: %1$s</string>
+    <string name="via_backup">via the backup server</string>
+    <string name="step_net_backup">Sent through the backup server</string>
+
+    <!-- Updates -->
+    <string name="upd_title">Updates</string>
+    <string name="upd_current">Installed version: %1$s (build %2$d)</string>
+    <string name="upd_safe">Updates are installed over the current app. Your account, computers and settings stay exactly as they are.</string>
+    <string name="upd_btn_check">Check for updates</string>
+    <string name="upd_btn_download">Download and install</string>
+    <string name="upd_btn_install">Install now</string>
+    <string name="upd_btn_wait">Please wait…</string>
+    <string name="upd_checking">Checking for updates…</string>
+    <string name="upd_latest">You have the latest version.</string>
+    <string name="upd_checked_ago">No new version. Last checked: %1$s</string>
+    <string name="upd_never">Not checked yet.</string>
+    <string name="upd_available">New version available: %1$s</string>
+    <string name="upd_notes_title">What’s new:</string>
+    <string name="upd_downloading">Downloading… %1$d%%</string>
+    <string name="upd_ready">Downloaded and verified (same app, same signing key). Ready to install.</string>
+    <string name="upd_installing">Waiting for Android to finish the installation…</string>
+    <string name="upd_auto_title">Check automatically</string>
+    <string name="upd_banner">Update available: %1$s</string>
+    <string name="upd_banner_btn">See the update</string>
+    <string name="upd_cancelled">The installation was cancelled. Your current app and account are untouched.</string>
+    <string name="upd_err_norepo">Updates aren’t set up in this build (it has no update address).</string>
+    <string name="upd_err_net">Couldn’t reach the update server (GitHub). Check the internet connection and try again.</string>
+    <string name="upd_err_rate">GitHub is limiting requests right now. Try again in a few minutes.</string>
+    <string name="upd_err_norel">No release was found on the update server.</string>
+    <string name="upd_err_noapk">The latest release has no APK file.</string>
+    <string name="upd_err_download">The download failed or was interrupted. Nothing was installed. Try again.</string>
+    <string name="upd_err_corrupt">The downloaded file is damaged (its checksum doesn’t match). Nothing was installed. Try again.</string>
+    <string name="upd_err_badapk">The downloaded file isn’t a valid app package. Nothing was installed.</string>
+    <string name="upd_err_pkg">The downloaded file belongs to a different app. Nothing was installed.</string>
+    <string name="upd_err_old">The downloaded version isn’t newer than the one installed. Nothing was installed.</string>
+    <string name="upd_err_sig">This update is signed with a different key than the app you have. Android would only accept it after uninstalling the current app, which would erase your account on this device — so it was NOT installed. Install it manually once; after that, updates install normally.</string>
+    <string name="upd_err_perm">Allow WakeBox to install apps on the screen that just opened, come back, and tap “Install now”.</string>
+    <string name="upd_err_perm_manual">Allow “Install unknown apps” for WakeBox in Android settings, then tap “Install now”.</string>
+    <string name="upd_err_install">Android couldn’t install the update: %1$s. Your current app and account are untouched.</string>
+    <string name="ago_now">just now</string>
+    <string name="ago_min">%1$d min ago</string>
+    <string name="ago_hour">%1$d h ago</string>
+    <string name="ago_day">%1$d d ago</string>
 </resources>

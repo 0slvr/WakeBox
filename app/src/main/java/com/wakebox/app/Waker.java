@@ -16,6 +16,8 @@ public class Waker {
     public static final int R_BAD_MAC = 5;       // the home box says the MAC is invalid
     public static final int R_SEND_FAIL = 6;     // the home box could not send the wake packets
     public static final int R_PC_DOWN = 7;       // signal sent, but the PC did not show up on the network
+    public static final int R_AUTH = 8;          // the home box rejected the security signature
+    public static final int R_TIME = 9;          // the home box rejected the command: this phone's clock is wrong
 
     public static class Outcome {
         public boolean ok;
@@ -39,6 +41,11 @@ public class Waker {
         void update(Outcome o);
     }
 
+    /** Publishes a command, signed with the key from the password. */
+    private static Net.Res send(Context c, Prefs p, String body) {
+        return Net.send(c, p, Auth.sign(p.key(), body));
+    }
+
     private static void push(Progress pr, Outcome o) {
         if (pr != null) pr.update(o);
     }
@@ -49,6 +56,14 @@ public class Waker {
 
     public static String secs(long ms) {
         return String.format(Locale.US, "%.1f", ms / 1000.0);
+    }
+
+    /** Name of this phone as shown in the home box's activity list (no separators). */
+    public static String deviceName() {
+        String m = android.os.Build.MODEL == null ? "" : android.os.Build.MODEL;
+        m = m.replaceAll("[|\\t\\r\\n]", " ").trim();
+        if (m.length() > 30) m = m.substring(0, 30);
+        return m.length() == 0 ? "phone" : m;
     }
 
     /** Quick version (widget / shortcut): returns as soon as the home box has sent the signal. */
@@ -63,6 +78,14 @@ public class Waker {
 
     /** Send the wake command and wait for the home box to confirm. Blocking (up to ~15 s, or ~2 min with waitPc). */
     private static Outcome wake(Context c, Prefs p, Progress pr, boolean waitPc) {
+        String who = p.pcCount() > 1 ? p.pcName() + ": " : "";   // which computer, when there are several
+        Outcome o = wakeRun(c, p, pr, waitPc);
+        History.add(c, "wake", !o.ok ? History.FAIL : (o.reason == R_PC_DOWN ? History.WARN : History.OK),
+                deviceName(), who + o.title);
+        return o;
+    }
+
+    private static Outcome wakeRun(Context c, Prefs p, Progress pr, boolean waitPc) {
         Outcome o = new Outcome();
         String mac = p.mac();
         if (mac.length() == 0) {
@@ -77,7 +100,7 @@ public class Waker {
         push(pr, o);
         long t0 = System.currentTimeMillis();
         String ip = NetTest.isIp(p.pcIp()) ? p.pcIp() : "";
-        Net.Res r = Net.publish(c, p.server(), p.topic(), "WAKE|" + mac + "|" + id + "|" + ip);
+        Net.Res r = send(c, p, "WAKE|" + mac + "|" + id + "|" + ip + "|" + deviceName());
         if (!r.ok) {
             AppLog.add(c, "wake " + id + ": send failed - " + r.reasonEn());
             o.stepNet = 3;
@@ -97,9 +120,10 @@ public class Waker {
         }
         AppLog.add(c, "wake " + id + ": reached the server, waiting for the home box...");
         o.stepNet = 2;
+        if (!r.server.equals(p.server())) o.noteNet = Lang.str(c, R.string.step_net_backup);
         o.stepBox = 1;
         push(pr, o);
-        String rep = Net.waitFor(c, p, r.id, "ACK|" + id + "|", 15);
+        String rep = Net.waitFor(c, p, r, "ACK|" + id + "|", 15);
         if (rep == null) {
             AppLog.add(c, "wake " + id + ": the home box did not answer within 15 s");
             o.stepBox = 3;
@@ -126,6 +150,8 @@ public class Waker {
             // stays 0
         }
         boolean badMac = a.length >= 4 && "badmac".equals(a[3]);
+        boolean authFail = a.length >= 4 && "auth".equals(a[3]);
+        boolean timeFail = a.length >= 4 && "time".equals(a[3]);
         boolean willCheck = a.length >= 5 && "chk".equals(a[4]);   // new home boxes also watch the PC
         if (sent > 0) {
             AppLog.add(c, "wake " + id + ": home box sent " + sent + " packets");
@@ -138,7 +164,7 @@ public class Waker {
                 o.stepPc = 1;
                 o.notePc = Lang.str(c, R.string.step_pc_wait);
                 push(pr, o);
-                String pc = Net.waitFor(c, p, r.id, "PC|" + id + "|", 100, 4000);
+                String pc = Net.waitFor(c, p, r, "PC|" + id + "|", 100, 4000);
                 String[] b = pc == null ? new String[0] : pc.split("\\|");
                 String kind = b.length >= 3 ? b[2] : "";
                 if ("up".equals(kind)) {
@@ -171,6 +197,14 @@ public class Waker {
                 o.title = Lang.str(c, R.string.title_ok);
                 o.msg = Lang.str(c, R.string.res_ok);
             }
+        } else if (authFail || timeFail) {
+            AppLog.add(c, "wake " + id + ": the home box rejected the command (" + a[3] + ")");
+            o.stepSend = 3;
+            o.linkPc = 3;
+            o.reason = authFail ? R_AUTH : R_TIME;
+            o.noteSend = Lang.str(c, authFail ? R.string.step_send_auth : R.string.step_send_time);
+            o.title = Lang.str(c, authFail ? R.string.title_auth : R.string.title_time);
+            o.msg = Lang.str(c, authFail ? R.string.res_auth : R.string.res_time);
         } else if (badMac) {
             AppLog.add(c, "wake " + id + ": home box says the MAC is invalid (" + rep + ")");
             o.stepSend = 3;
@@ -196,6 +230,10 @@ public class Waker {
     public static final int PING_ONLINE = 2;   // the home box answered
     public static final int PING_OFFLINE = 3;  // the message went out, but the home box did not answer
     public static final int PING_NO_NET = 4;   // the phone itself could not reach the server
+    public static final int PING_DENIED = 5;   // the home box is there, but rejected the security signature
+
+    /** Why the last ping was refused: "auth" or "time". */
+    public static volatile String lastDenied = "";
 
     /** How long the last successful ping took, in milliseconds. */
     public static volatile long lastPingMs = 0;
@@ -207,29 +245,92 @@ public class Waker {
     public static int ping(Context c, Prefs p) {
         String id = newId();
         long t0 = System.currentTimeMillis();
-        Net.Res r = Net.publish(c, p.server(), p.topic(), "PING|" + id);
+        Net.Res r = send(c, p, "PING|" + id);
         if (!r.ok) return PING_NO_NET;
-        String rep = Net.waitFor(c, p, r.id, "PONG|" + id + "|", 8);
+        String rep = Net.waitFor(c, p, r, "PONG|" + id + "|", 8);
         if (rep == null) return PING_OFFLINE;
         lastPingMs = System.currentTimeMillis() - t0;
+        String[] b = rep.split("\\|");
+        if (b.length >= 3 && ("auth".equals(b[2]) || "time".equals(b[2]))) {
+            lastDenied = b[2];
+            return PING_DENIED;
+        }
         return PING_ONLINE;
+    }
+
+    /** Checks that the home box answers on one specific server (used to test the backup server). */
+    public static int pingVia(Context c, Prefs p, String server) {
+        String id = newId();
+        Net.Res r = Net.publish(c, server, p.topic(), Auth.sign(p.key(), "PING|" + id));
+        if (!r.ok) return PING_NO_NET;
+        r.server = server;
+        String rep = Net.waitFor(c, p, r, "PONG|" + id + "|", 10);
+        if (rep == null) return PING_OFFLINE;
+        String[] b = rep.split("\\|");
+        if (b.length >= 3 && ("auth".equals(b[2]) || "time".equals(b[2]))) return PING_DENIED;
+        return PING_ONLINE;
+    }
+
+    /**
+     * Ask the home box for the list of computers saved for this account.
+     * Returns the list text (see Pc.decode; "" if none is saved), or null if the box did not answer.
+     */
+    public static String fetchPcs(Context c, Prefs p) {
+        String id = newId();
+        Net.Res r = send(c, p, "GETPCS|" + id);
+        if (!r.ok) {
+            AppLog.add(c, "fetch computers: failed - " + r.reasonEn());
+            return null;
+        }
+        String rep = Net.waitFor(c, p, r, "PCS|" + id + "|", 12);
+        if (rep == null) {
+            AppLog.add(c, "fetch computers: the home box did not answer");
+            return null;
+        }
+        String[] a = rep.split("\\|");
+        if (a.length < 3 || a[2].startsWith("!")) {
+            AppLog.add(c, "fetch computers: the home box refused (" + rep + ")");
+            return null;
+        }
+        AppLog.add(c, "fetch computers: loaded from the account");
+        return "-".equals(a[2]) ? "" : a[2];
+    }
+
+    /** Save the list of computers on the home box so every phone with the same account can load it. Blocking. */
+    public static Outcome linkPcs(Context c, Prefs p, String list) {
+        Outcome o = new Outcome();
+        String id = newId();
+        Net.Res r = send(c, p, "SETPCS|" + (list.length() == 0 ? "-" : list) + "|" + id);
+        if (!r.ok) {
+            AppLog.add(c, "save computers: failed - " + r.reasonEn());
+            return o;
+        }
+        String rep = Net.waitFor(c, p, r, "ACK|" + id + "|", 12);
+        o.ok = rep != null && rep.endsWith("|set");
+        if (rep != null && (rep.endsWith("|auth") || rep.endsWith("|time"))) o.reason = R_AUTH;
+        AppLog.add(c, o.ok ? "save computers: saved on the home box" : "save computers: the home box did not confirm");
+        return o;
     }
 
     /** Ask the home box which MAC is saved for this account. Returns the MAC, or null. Blocking. */
     public static String fetchMac(Context c, Prefs p) {
         String id = newId();
-        Net.Res r = Net.publish(c, p.server(), p.topic(), "GETMAC|" + id);
+        Net.Res r = send(c, p, "GETMAC|" + id);
         if (!r.ok) {
             AppLog.add(c, "fetch MAC: failed - " + r.reasonEn());
             return null;
         }
-        String rep = Net.waitFor(c, p, r.id, "MAC|" + id + "|", 12);
+        String rep = Net.waitFor(c, p, r, "MAC|" + id + "|", 12);
         if (rep == null) {
             AppLog.add(c, "fetch MAC: the home box did not answer");
             return null;
         }
         String[] a = rep.split("\\|");
         if (a.length < 3) return null;
+        if (a[2].startsWith("!")) {
+            AppLog.add(c, "fetch MAC: the home box rejected the command (" + a[2].substring(1) + ")");
+            return null;
+        }
         String m = Wol.normalize(a[2]);
         AppLog.add(c, m != null ? "fetch MAC: loaded from the account" : "fetch MAC: no MAC saved in the account yet");
         return m;
@@ -239,13 +340,14 @@ public class Waker {
     public static Outcome linkMac(Context c, Prefs p, String mac) {
         Outcome o = new Outcome();
         String id = newId();
-        Net.Res r = Net.publish(c, p.server(), p.topic(), "SETMAC|" + mac + "|" + id);
+        Net.Res r = send(c, p, "SETMAC|" + mac + "|" + id);
         if (!r.ok) {
             AppLog.add(c, "link MAC: failed - " + r.reasonEn());
             return o;
         }
-        String rep = Net.waitFor(c, p, r.id, "ACK|" + id + "|", 12);
+        String rep = Net.waitFor(c, p, r, "ACK|" + id + "|", 12);
         o.ok = rep != null && rep.endsWith("|set");
+        if (rep != null && (rep.endsWith("|auth") || rep.endsWith("|time"))) o.reason = R_AUTH;
         AppLog.add(c, o.ok ? "link MAC: saved on the home box" : "link MAC: the home box did not answer");
         return o;
     }

@@ -184,4 +184,111 @@
     <string name="notif_box_off_text">لا يستطيع WakeBox الوصول إليه. تأكد أن عنده كهرباء وإنترنت.</string>
     <string name="notif_box_on_title">صندوق البيت رجع للاتصال</string>
     <string name="notif_box_on_text">تقدر تشغّل حاسبتك من جديد.</string>
+
+    <!-- Secure mode -->
+    <string name="title_auth">صندوق البيت رفض الأمر</string>
+    <string name="res_auth">رد صندوق البيت لكنه رفض توقيع الأمان. سجّل الخروج ثم الدخول من جديد على هذا الجوال وعلى صندوق البيت بنفس اسم المستخدم وكلمة المرور.</string>
+    <string name="title_time">ساعة هذا الجوال غير صحيحة</string>
+    <string name="res_time">رفض صندوق البيت الأمر لأن تاريخ ووقت هذا الجوال يختلفان عن الوقت الحقيقي بأكثر من دقيقتين. فعّل «التاريخ والوقت التلقائي» من إعدادات الجوال.</string>
+    <string name="step_send_auth">مرفوض (توقيع الأمان)</string>
+    <string name="step_send_time">مرفوض (ساعة الجوال غير صحيحة)</string>
+    <string name="box_denied">صندوق البيت: متصل لكنه يرفض الأوامر</string>
+    <string name="box_denied_auth">رد صندوق البيت لكنه رفض توقيع الأمان. سجّل الخروج ثم الدخول من جديد على هذا الجوال وعلى صندوق البيت بنفس اسم المستخدم وكلمة المرور.</string>
+    <string name="box_denied_time">رفض صندوق البيت الأمر لأن ساعة هذا الجوال غير صحيحة. فعّل «التاريخ والوقت التلقائي».</string>
+    <string name="mac_auth_fail">حُفظ على هذا الجوال فقط. رفض صندوق البيت الأمر (الأمان) — سجّل الخروج ثم الدخول من جديد على هذا الجوال.</string>
+    <string name="sec_off_phone">وضع الأمان مطفأ على هذا الجوال، لذلك صندوق البيت الذي شغّله سيرفض أوامرك. سجّل الخروج ثم الدخول من جديد لتشغيله.</string>
+    <string name="sec_on_box">وضع الأمان: شغّال — تُقبل فقط الأوامر الموقّعة بكلمة مرورك.</string>
+    <string name="sec_off_box">وضع الأمان: مطفأ — أي شخص يعرف اسم القناة يستطيع إرسال أوامر. سجّل الخروج ثم الدخول من جديد على هذا البوكس لتشغيله.</string>
+
+    <!-- Activity list -->
+    <string name="log_tab_activity">النشاط</string>
+    <string name="log_tab_tech">تقني</string>
+    <string name="btn_clear_activity">مسح النشاط</string>
+    <string name="hist_empty">لا يوجد شي بعد. طلبات التشغيل وتغيّرات صندوق البيت تظهر هنا.</string>
+    <string name="hist_k_wake">طلب تشغيل</string>
+    <string name="hist_k_in">وصل للصندوق</string>
+    <string name="hist_k_box">صندوق البيت</string>
+    <string name="hist_k_pc">الحاسبة</string>
+    <string name="hist_k_sec">الأمان</string>
+    <string name="hist_box_up">صندوق البيت رجع للاتصال</string>
+    <string name="hist_box_down">صندوق البيت انقطع</string>
+    <string name="hist_in_ok">أُرسلت إشارة التشغيل (%1$d حزمة)</string>
+    <string name="hist_in_fail">تعذّر إرسال إشارة التشغيل</string>
+    <string name="hist_in_badmac">مرفوض: عنوان MAC غير صحيح</string>
+    <string name="hist_pc_up">الحاسبة اشتغلت بعد %1$s ثانية</string>
+    <string name="hist_pc_already">الحاسبة كانت شغّالة</string>
+    <string name="hist_pc_down">الحاسبة لم ترد لمدة 90 ثانية</string>
+    <string name="hist_sec">تم رفض أمر: %1$s</string>
+    <string name="hist_sec_unsigned">بدون توقيع</string>
+    <string name="hist_sec_badsig">توقيع خاطئ</string>
+    <string name="hist_sec_time">ساعة الجوال غلط</string>
+
+    <!-- Several computers -->
+    <string name="pcs_title">الحاسبات</string>
+    <string name="hint_pc_name">الاسم (مثلاً: حاسبة المكتب)</string>
+    <string name="btn_pc_edit">تعديل</string>
+    <string name="btn_pc_add">إضافة حاسبة</string>
+    <string name="btn_pc_cancel">إلغاء</string>
+    <string name="btn_pc_delete">حذف</string>
+    <string name="btn_pcs_sync">تحميل القائمة من صندوق البيت</string>
+    <string name="pcs_max">تقدر تحفظ حتى 8 حاسبات.</string>
+    <string name="pc_deleted">تم حذف الحاسبة</string>
+    <string name="hero_hint_pc">اضغط لتشغيل %1$s</string>
+    <string name="host_pcs">الحاسبات المحفوظة لهذا الحساب: %1$d</string>
+
+    <!-- Backup server -->
+    <string name="bak_title">السيرفر الاحتياطي</string>
+    <string name="bak_desc">إذا السيرفر الرئيسي (ntfy.sh) وقع، يتحول WakeBox لهذا السيرفر تلقائياً. اكتب نفس العنوان على الموبايل وعلى صندوق البيت. صاحب السيرفر يقدر يشوف حركة الرسائل (الأوامر موقّعة واسم القناة سري)، لذلك أأمن خيار هو سيرفر ntfy خاص بك.</string>
+    <string name="bak_hint">https://your-ntfy-server.example</string>
+    <string name="btn_bak_test">اختبار السيرفر الاحتياطي</string>
+    <string name="bak_saved">تم حفظ السيرفر الاحتياطي</string>
+    <string name="bak_cleared">تم حذف السيرفر الاحتياطي</string>
+    <string name="bak_invalid">اكتب عنواناً يبدأ بـ https:// ويختلف عن السيرفر الرئيسي.</string>
+    <string name="bak_test_running">جاري الاختبار…</string>
+    <string name="bak_test_ok">يعمل: صندوق البيت رد عبر السيرفر الاحتياطي.</string>
+    <string name="bak_test_nobox">السيرفر الاحتياطي متاح لكن صندوق البيت لم يرد عليه. اكتب نفس السيرفر الاحتياطي على صندوق البيت أيضاً.</string>
+    <string name="bak_test_nonet">تعذّر الوصول للسيرفر الاحتياطي. تأكد من العنوان ومن اتصال الإنترنت.</string>
+    <string name="bak_active">يُستخدم الآن: %1$s</string>
+    <string name="via_backup">عبر السيرفر الاحتياطي</string>
+    <string name="step_net_backup">أُرسل عبر السيرفر الاحتياطي</string>
+
+    <!-- التحديثات -->
+    <string name="upd_title">التحديثات</string>
+    <string name="upd_current">الإصدار المثبّت: %1$s (بناء %2$d)</string>
+    <string name="upd_safe">التحديث يُثبَّت فوق التطبيق الحالي. حسابك وحاسباتك وإعداداتك تبقى كما هي تماماً.</string>
+    <string name="upd_btn_check">ابحث عن تحديث</string>
+    <string name="upd_btn_download">نزّل وثبّت</string>
+    <string name="upd_btn_install">ثبّت الآن</string>
+    <string name="upd_btn_wait">يرجى الانتظار…</string>
+    <string name="upd_checking">جاري البحث عن تحديث…</string>
+    <string name="upd_latest">عندك آخر إصدار.</string>
+    <string name="upd_checked_ago">لا يوجد إصدار جديد. آخر فحص: %1$s</string>
+    <string name="upd_never">لم يُفحص بعد.</string>
+    <string name="upd_available">يوجد إصدار جديد: %1$s</string>
+    <string name="upd_notes_title">الجديد في هذا الإصدار:</string>
+    <string name="upd_downloading">جاري التنزيل… %1$d%%</string>
+    <string name="upd_ready">تم التنزيل والتحقق منه (نفس التطبيق ونفس مفتاح التوقيع). جاهز للتثبيت.</string>
+    <string name="upd_installing">بانتظار أندرويد حتى يُكمل التثبيت…</string>
+    <string name="upd_auto_title">البحث التلقائي</string>
+    <string name="upd_banner">يوجد تحديث: %1$s</string>
+    <string name="upd_banner_btn">عرض التحديث</string>
+    <string name="upd_cancelled">أُلغي التثبيت. تطبيقك الحالي وحسابك لم يتأثرا.</string>
+    <string name="upd_err_norepo">التحديثات غير مفعّلة في هذه النسخة (ما بيها عنوان تحديث).</string>
+    <string name="upd_err_net">تعذّر الوصول إلى سيرفر التحديثات (GitHub). تأكد من الإنترنت وأعد المحاولة.</string>
+    <string name="upd_err_rate">GitHub يحدّد الطلبات حالياً. أعد المحاولة بعد دقائق.</string>
+    <string name="upd_err_norel">لم أجد أي إصدار على سيرفر التحديثات.</string>
+    <string name="upd_err_noapk">آخر إصدار ما بيه ملف APK.</string>
+    <string name="upd_err_download">فشل التنزيل أو انقطع. لم يُثبَّت شيء. أعد المحاولة.</string>
+    <string name="upd_err_corrupt">الملف المنزَّل تالف (بصمته لا تطابق). لم يُثبَّت شيء. أعد المحاولة.</string>
+    <string name="upd_err_badapk">الملف المنزَّل ليس حزمة تطبيق صالحة. لم يُثبَّت شيء.</string>
+    <string name="upd_err_pkg">الملف المنزَّل يخص تطبيقاً آخر. لم يُثبَّت شيء.</string>
+    <string name="upd_err_old">الإصدار المنزَّل ليس أحدث من المثبّت. لم يُثبَّت شيء.</string>
+    <string name="upd_err_sig">هذا التحديث موقَّع بمفتاح مختلف عن تطبيقك الحالي. أندرويد لن يقبله إلا بعد حذف التطبيق الحالي، وهذا يمسح حسابك على هذا الجهاز — لذلك لم يُثبَّت. ثبّته يدوياً مرة واحدة، وبعدها التحديثات تثبّت بشكل طبيعي.</string>
+    <string name="upd_err_perm">اسمح لـ WakeBox بتثبيت التطبيقات في الشاشة اللي انفتحت، ارجع واضغط «ثبّت الآن».</string>
+    <string name="upd_err_perm_manual">فعّل «تثبيت التطبيقات غير المعروفة» لـ WakeBox من إعدادات أندرويد، ثم اضغط «ثبّت الآن».</string>
+    <string name="upd_err_install">أندرويد لم يستطع تثبيت التحديث: %1$s. تطبيقك الحالي وحسابك لم يتأثرا.</string>
+    <string name="ago_now">الآن</string>
+    <string name="ago_min">قبل %1$d دقيقة</string>
+    <string name="ago_hour">قبل %1$d ساعة</string>
+    <string name="ago_day">قبل %1$d يوم</string>
 </resources>

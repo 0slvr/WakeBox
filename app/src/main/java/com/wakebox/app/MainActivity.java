@@ -5,6 +5,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
@@ -20,17 +21,24 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.text.format.DateUtils;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
     private static final int SCREEN_HOME = 0;
     private static final int SCREEN_LOG = 1;
+    private TextView bakOut;   // result line of the backup-server test
+    private int pcEdit = -1;   // computers card: -1 not editing, -2 adding, >= 0 editing that entry
+    private int logTab = 0;   // 0 = activity list, 1 = technical log
     private static final int SCREEN_TEST = 2;
     private static final int SCREEN_SETTINGS = 3;
 
@@ -58,6 +66,13 @@ public class MainActivity extends Activity {
     private final TextView[] stepIcon = new TextView[4];
     private final TextView[] stepNoteView = new TextView[4];
     private long boxMs = 0;
+
+    // updates
+    private TextView updStatus;
+    private ProgressBar updBar;
+    private Button updBtn;
+    private boolean autoInstall = false;   // the user pressed "Download and install": install as soon as the file is ready
+    private boolean bannerShown = false;
 
     // home box status (controller only)
     private static final int BOX_UNKNOWN = 0;
@@ -131,12 +146,23 @@ public class MainActivity extends Activity {
             ui.removeCallbacks(autoCheck);
             ui.postDelayed(autoCheck, AUTO_MS);
         }
+        Updater.setListener(new Updater.Listener() {
+            public void changed() {
+                onUpdateChanged();
+            }
+        });
+        if (prefs.loggedIn()) {
+            Updater.autoCheckIfDue(this);
+            onUpdateChanged();   // the installer may have finished or been cancelled while we were away
+        }
     }
 
     @Override
     protected void onPause() {
         super.onPause();
         ui.removeCallbacks(autoCheck);
+        Updater.setListener(null);
+        prefs.snapshot();   // keep the private safety copy of the account up to date
     }
 
     private boolean isControllerHome() {
@@ -175,6 +201,9 @@ public class MainActivity extends Activity {
         boxDot = null;
         boxText = null;
         boxSub = null;
+        updStatus = null;
+        updBar = null;
+        updBtn = null;
         if (!prefs.loggedIn()) showLogin();
         else if (screen == SCREEN_LOG) showLog();
         else if (screen == SCREEN_TEST) showTest();
@@ -320,12 +349,15 @@ public class MainActivity extends Activity {
                 new Thread(new Runnable() {
                     public void run() {
                         String tp = null;
+                        String kk = "";
                         try {
                             tp = Crypto.topicFor(u, pw);
+                            kk = Crypto.keyFor(u, pw);
                         } catch (Exception e) {
                             // handled below
                         }
                         final String topic = tp;
+                        final String keyF = kk;
                         ui.post(new Runnable() {
                             public void run() {
                                 if (topic == null) {
@@ -334,6 +366,7 @@ public class MainActivity extends Activity {
                                     return;
                                 }
                                 prefs.saveLogin(u, topic, host ? Prefs.MODE_HOST : Prefs.MODE_CONTROLLER, host ? "" : m);
+                                prefs.setKey(keyF);
                                 screen = SCREEN_HOME;
                                 if (host) {
                                     AppLog.add(MainActivity.this, "logged in as the home box");
@@ -344,10 +377,10 @@ public class MainActivity extends Activity {
                                 } else if (m.length() > 0) {
                                     AppLog.add(MainActivity.this, "logged in as a controller");
                                     render();
-                                    linkMacBackground(m);
+                                    loginSync(m);
                                 } else {
                                     AppLog.add(MainActivity.this, "logged in as a controller without a MAC, fetching it from the account");
-                                    fetchMacFromHost();
+                                    fetchPcsFromHost();
                                 }
                             }
                         });
@@ -385,6 +418,7 @@ public class MainActivity extends Activity {
             if (sending) h = stepState[3] == 1 ? t(R.string.hero_waiting_pc) : t(R.string.hero_sending);
             else if (boxState == Waker.PING_OFFLINE) h = t(R.string.hero_hint_offline);
             else if (boxState == Waker.PING_NO_NET) h = t(R.string.hero_hint_nonet);
+            else if (prefs.pcCount() > 1) h = t(R.string.hero_hint_pc, prefs.pcName());
             else h = t(R.string.hero_hint);
             hintView.setText(h);
         }
@@ -447,10 +481,165 @@ public class MainActivity extends Activity {
         header(t(R.string.app_name),
                 t(R.string.account_line, prefs.user()) + "  ·  " + (host ? t(R.string.mode_box) : t(R.string.mode_phone)),
                 false, true);
+        showUpdateBanner();
         if (host) showHostHome(); else showControllerHome();
     }
 
+    // ---------------- updates ----------------
+
+    /** On the home screen: a short note when a newer version is waiting. */
+    private void showUpdateBanner() {
+        Updater.Info in = Updater.newer(this);
+        bannerShown = in != null;
+        if (in == null) return;
+        LinearLayout b = Ui.card(this);
+        b.addView(Ui.tv(this, t(R.string.upd_banner, in.name), 15, Ui.accent, true));
+        Button go = Ui.button(this, t(R.string.upd_banner_btn), 1);
+        go.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                screen = SCREEN_SETTINGS;
+                render();
+            }
+        });
+        Ui.add(b, go, 10);
+        Ui.add(root, b, 12);
+    }
+
+    private void onUpdateChanged() {
+        if (!prefs.loggedIn()) return;
+        if (autoInstall && Updater.state == Updater.ST_READY) {
+            autoInstall = false;
+            startInstall();
+        }
+        if (Updater.state == Updater.ST_IDLE && Updater.error != Updater.ERR_NONE) autoInstall = false;
+        if (screen == SCREEN_SETTINGS) {
+            refreshUpdateViews();
+        } else if (screen == SCREEN_HOME && (Updater.newer(this) != null) != bannerShown) {
+            render();
+        }
+    }
+
+    private void startInstall() {
+        final Context app = getApplicationContext();
+        new Thread(new Runnable() {
+            public void run() {
+                final int r = Updater.install(app);
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (r == Updater.ERR_PERM) {
+                            // Android 8+: the user has to allow this app to install apps, once
+                            toast(t(R.string.upd_err_perm));
+                            try {
+                                Intent pi = Updater.permissionIntent(MainActivity.this);
+                                if (pi != null) startActivity(pi);
+                            } catch (Exception e) {
+                                toast(t(R.string.upd_err_perm_manual));
+                            }
+                        }
+                        refreshUpdateViews();
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private String updErrorText() {
+        switch (Updater.error) {
+            case Updater.ERR_NOREPO: return t(R.string.upd_err_norepo);
+            case Updater.ERR_NET: return t(R.string.upd_err_net);
+            case Updater.ERR_RATE: return t(R.string.upd_err_rate);
+            case Updater.ERR_NOREL: return t(R.string.upd_err_norel);
+            case Updater.ERR_NOAPK: return t(R.string.upd_err_noapk);
+            case Updater.ERR_DOWNLOAD: return t(R.string.upd_err_download);
+            case Updater.ERR_CORRUPT: return t(R.string.upd_err_corrupt);
+            case Updater.ERR_BADAPK: return t(R.string.upd_err_badapk);
+            case Updater.ERR_PKG: return t(R.string.upd_err_pkg);
+            case Updater.ERR_OLD: return t(R.string.upd_err_old);
+            case Updater.ERR_SIG: return t(R.string.upd_err_sig);
+            case Updater.ERR_PERM: return t(R.string.upd_err_perm);
+            case Updater.ERR_INSTALL: return t(R.string.upd_err_install, Updater.errorDetail);
+            case Updater.ERR_CANCELLED: return t(R.string.upd_cancelled);
+            default: return "";
+        }
+    }
+
+    /** Shows the current state of the updater (it can change while the screen is open, so this redraws in place). */
+    private void refreshUpdateViews() {
+        if (updStatus == null || updBtn == null) return;
+        int st = Updater.state;
+        Updater.Info in = Updater.newer(this);
+        StringBuilder sb = new StringBuilder();
+        String btn;
+        boolean enabled = true;
+        boolean ready = false;
+        if (!Updater.configured(this)) {
+            sb.append(t(R.string.upd_err_norepo));
+            btn = t(R.string.upd_btn_check);
+            enabled = false;
+        } else if (st == Updater.ST_CHECKING) {
+            sb.append(t(R.string.upd_checking));
+            btn = t(R.string.upd_btn_wait);
+            enabled = false;
+        } else if (st == Updater.ST_DOWNLOADING) {
+            sb.append(t(R.string.upd_downloading, Updater.percent));
+            btn = t(R.string.upd_btn_wait);
+            enabled = false;
+        } else if (st == Updater.ST_INSTALLING) {
+            sb.append(t(R.string.upd_installing));
+            btn = t(R.string.upd_btn_wait);
+            enabled = false;
+        } else if (st == Updater.ST_READY) {
+            if (Updater.error != Updater.ERR_NONE) sb.append(updErrorText()).append("\n\n");
+            sb.append(t(R.string.upd_ready));
+            btn = t(R.string.upd_btn_install);
+        } else {
+            if (Updater.error != Updater.ERR_NONE) sb.append(updErrorText()).append("\n\n");
+            if (in != null) {
+                sb.append(t(R.string.upd_available, in.name));
+                if (in.notes.length() > 0) {
+                    String n = in.notes.length() > 600 ? in.notes.substring(0, 600) + "…" : in.notes;
+                    sb.append("\n\n").append(t(R.string.upd_notes_title)).append("\n").append(n);
+                }
+                btn = t(R.string.upd_btn_download);
+            } else {
+                long at = prefs.updCheckedAt();
+                if (Updater.upToDate) sb.append(t(R.string.upd_latest));
+                else if (at > 0) sb.append(t(R.string.upd_checked_ago, BoxAgo.of(this, System.currentTimeMillis() - at)));
+                else sb.append(t(R.string.upd_never));
+                btn = t(R.string.upd_btn_check);
+            }
+        }
+        updStatus.setText(sb.toString());
+        updBtn.setText(btn);
+        updBtn.setEnabled(enabled);
+        updBtn.setAlpha(enabled ? 1f : 0.5f);
+        if (updBar != null) {
+            boolean dl = st == Updater.ST_DOWNLOADING;
+            updBar.setVisibility(dl ? View.VISIBLE : View.GONE);
+            updBar.setProgress(Updater.percent);
+        }
+    }
+
+    private void onUpdateButton() {
+        int st = Updater.state;
+        if (st == Updater.ST_READY) {
+            startInstall();
+        } else if (st == Updater.ST_IDLE) {
+            if (Updater.newer(this) != null) {
+                autoInstall = true;           // download, then go straight to the installer
+                Updater.startDownload(this);
+            } else {
+                Updater.startCheck(this);
+            }
+        }
+    }
+
     private void showControllerHome() {
+        if (prefs.key().length() == 0) {
+            LinearLayout w = Ui.card(this);
+            w.addView(Ui.tv(this, t(R.string.sec_off_phone), 13, Ui.warn, false));
+            Ui.add(root, w, 16);
+        }
         // home box status: online / offline
         LinearLayout sc = Ui.card(this);
         LinearLayout srow = new LinearLayout(this);
@@ -517,35 +706,144 @@ public class MainActivity extends Activity {
         Ui.add(root, hero, 16);
         refreshHero();
 
-        // PC address
+        // computers
+        final List<Pc> pcList = prefs.pcs();
         LinearLayout mc = Ui.card(this);
-        mc.addView(Ui.tv(this, t(R.string.mac_title), 13, Ui.text2, true));
-        final EditText mac = Ui.input(this, "AA:BB:CC:DD:EE:FF", false);
-        mac.setText(prefs.mac());
-        Ui.add(mc, mac, 8);
-        final EditText pcIp = Ui.input(this, t(R.string.hint_pc_ip_main), false);
-        pcIp.setText(prefs.pcIp());
-        Ui.add(mc, pcIp, 8);
-        if (prefs.mac().length() == 0) {
+        mc.addView(Ui.tv(this, t(R.string.pcs_title), 13, Ui.text2, true));
+        int selIdx = prefs.pcSel();
+        for (int i = 0; i < pcList.size(); i++) {
+            final int idx = i;
+            Pc pcx = pcList.get(i);
+            boolean on = i == selIdx;
+            LinearLayout prow = new LinearLayout(this);
+            prow.setOrientation(LinearLayout.HORIZONTAL);
+            prow.setGravity(Gravity.CENTER_VERTICAL);
+            prow.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
+            prow.addView(Ui.tv(this, on ? "◉" : "○", 18, on ? Ui.accent : Ui.text2, false),
+                    new LinearLayout.LayoutParams(Ui.dp(this, 30), ViewGroup.LayoutParams.WRAP_CONTENT));
+            LinearLayout pcol = new LinearLayout(this);
+            pcol.setOrientation(LinearLayout.VERTICAL);
+            pcol.addView(Ui.tv(this, pcx.name, 16, on ? Ui.accent : Ui.text, true));
+            pcol.addView(Ui.tv(this, pcx.mac + (pcx.ip.length() > 0 ? "  ·  " + pcx.ip : ""), 12, Ui.text2, false));
+            prow.addView(pcol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            prow.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    if (sending) return;
+                    prefs.setPcSel(idx);
+                    pcEdit = -1;
+                    resetResult();
+                    render();
+                }
+            });
+            Ui.add(mc, prow, i == 0 ? 6 : 0);
+        }
+        if (pcList.isEmpty()) {
             Ui.add(mc, body(fetching ? t(R.string.mac_fetching) : t(R.string.mac_none)), 8);
         }
-        Button save = Ui.button(this, t(R.string.btn_save), 0);
-        save.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                String m = Wol.normalize(mac.getText().toString());
-                String ipIn = pcIp.getText().toString().trim();
-                if (m == null) {
-                    toast(t(R.string.err_mac_invalid));
-                } else if (ipIn.length() > 0 && !NetTest.isIp(ipIn)) {
-                    toast(t(R.string.err_ip_invalid));
+        if (pcEdit != -1 || pcList.isEmpty()) {
+            final boolean isNew = pcEdit < 0 || pcEdit >= pcList.size();
+            final int editAt = pcEdit;
+            Pc cur = isNew ? null : pcList.get(editAt);
+            final EditText nameIn = Ui.input(this, t(R.string.hint_pc_name), false);
+            nameIn.setText(cur == null ? "" : cur.name);
+            final EditText mac = Ui.input(this, "AA:BB:CC:DD:EE:FF", false);
+            mac.setText(cur == null ? "" : cur.mac);
+            final EditText pcIp = Ui.input(this, t(R.string.hint_pc_ip_main), false);
+            pcIp.setText(cur == null ? "" : cur.ip);
+            Ui.add(mc, nameIn, 10);
+            Ui.add(mc, mac, 8);
+            Ui.add(mc, pcIp, 8);
+            Button save = Ui.button(this, t(R.string.btn_save), 0);
+            save.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    String m = Wol.normalize(mac.getText().toString());
+                    String ipIn = pcIp.getText().toString().trim();
+                    String nm = Pc.cleanName(nameIn.getText().toString());
+                    if (m == null) {
+                        toast(t(R.string.err_mac_invalid));
+                        return;
+                    }
+                    if (ipIn.length() > 0 && !NetTest.isIp(ipIn)) {
+                        toast(t(R.string.err_ip_invalid));
+                        return;
+                    }
+                    List<Pc> l = prefs.pcs();
+                    if (nm.length() == 0) nm = l.isEmpty() || !isNew ? "PC" : "PC " + (l.size() + 1);
+                    if (!isNew && editAt < l.size()) {
+                        Pc x = l.get(editAt);
+                        x.name = nm;
+                        x.mac = m;
+                        x.ip = ipIn;
+                    } else {
+                        if (l.size() >= Pc.MAX) {
+                            toast(t(R.string.pcs_max));
+                            return;
+                        }
+                        l.add(new Pc(nm, m, ipIn));
+                        prefs.setPcSel(l.size() - 1);
+                    }
+                    prefs.savePcs(l);
+                    pcEdit = -1;
+                    resetResult();
+                    pushPcs();
+                    render();
+                }
+            });
+            Ui.add(mc, save, 10);
+            if (!pcList.isEmpty()) {
+                Button cancel = Ui.button(this, t(R.string.btn_pc_cancel), 1);
+                cancel.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        pcEdit = -1;
+                        render();
+                    }
+                });
+                if (isNew) {
+                    Ui.add(mc, cancel, 8);
                 } else {
-                    prefs.setMac(m);
-                    prefs.setPcIp(ipIn);
-                    linkMacBackground(m);
+                    Button del = Ui.button(this, t(R.string.btn_pc_delete), 2);
+                    del.setOnClickListener(new View.OnClickListener() {
+                        public void onClick(View v) {
+                            List<Pc> l = prefs.pcs();
+                            if (editAt >= 0 && editAt < l.size()) {
+                                l.remove(editAt);
+                                prefs.savePcs(l);
+                                prefs.setPcSel(0);
+                                pcEdit = -1;
+                                resetResult();
+                                pushPcs();
+                                toast(t(R.string.pc_deleted));
+                                render();
+                            }
+                        }
+                    });
+                    Ui.add(mc, row2(cancel, del), 8);
                 }
             }
-        });
-        Ui.add(mc, save, 10);
+        } else {
+            Button ed = Ui.button(this, t(R.string.btn_pc_edit), 1);
+            ed.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    pcEdit = prefs.pcSel();
+                    render();
+                }
+            });
+            Button ad = Ui.button(this, t(R.string.btn_pc_add), 1);
+            ad.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    pcEdit = -2;
+                    render();
+                }
+            });
+            Ui.add(mc, row2(ed, ad), 10);
+            Button sy = Ui.button(this, t(R.string.btn_pcs_sync), 1);
+            sy.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    fetchPcsFromHost();
+                }
+            });
+            Ui.add(mc, sy, 8);
+        }
         Ui.add(root, mc, 12);
 
         // quick actions
@@ -556,14 +854,14 @@ public class MainActivity extends Activity {
                 render();
             }
         });
-        Button btnShortcut = Ui.button(this, t(R.string.btn_shortcut), 1);
-        btnShortcut.setOnClickListener(new View.OnClickListener() {
+        Button scBtn = Ui.button(this, t(R.string.btn_shortcut), 1);
+        scBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 boolean ok = ShortcutHelper.pin(MainActivity.this);
                 toast(ok ? t(R.string.sc_ok) : t(R.string.sc_unsupported));
             }
         });
-        Ui.add(root, row2(tst, btnShortcut), 12);
+        Ui.add(root, row2(tst, scBtn), 12);
         TextView hint = Ui.tv(this, t(R.string.sc_hint), 12, Ui.text2, false);
         hint.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), 0);
         Ui.add(root, hint, 8);
@@ -586,8 +884,14 @@ public class MainActivity extends Activity {
         head.addView(ttl);
         card.addView(head);
         Ui.add(card, body(t(R.string.host_desc)), 10);
+        List<Pc> known = Pc.decode(prefs.boxPcs());
         String m = prefs.mac();
-        Ui.add(card, body(m.length() > 0 ? t(R.string.host_mac, m) : t(R.string.host_mac_none)), 10);
+        String macLine = known.size() > 1 ? t(R.string.host_pcs, known.size())
+                : (known.size() == 1 ? t(R.string.host_mac, known.get(0).mac)
+                : (m.length() > 0 ? t(R.string.host_mac, m) : t(R.string.host_mac_none)));
+        Ui.add(card, body(macLine), 10);
+        Ui.add(card, Ui.tv(this, prefs.key().length() > 0 ? t(R.string.sec_on_box) : t(R.string.sec_off_box), 13,
+                prefs.key().length() > 0 ? Ui.ok : Ui.warn, false), 10);
         Ui.add(root, card, 16);
 
         Button b1 = Ui.button(this, t(R.string.btn_battery), 1);
@@ -648,6 +952,83 @@ public class MainActivity extends Activity {
                 }), 8);
         Ui.add(root, th, 12);
 
+        // updates: look for a new version and install it over the current one - the account is kept
+        LinearLayout up = Ui.card(this);
+        up.addView(Ui.tv(this, t(R.string.upd_title), 13, Ui.text2, true));
+        Ui.add(up, Ui.tv(this, t(R.string.upd_current, Updater.installedName(this), Updater.installedCode(this)), 15, Ui.text, false), 6);
+        Ui.add(up, body(t(R.string.upd_safe)), 6);
+        updStatus = body("");
+        Ui.add(up, updStatus, 12);
+        updBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        updBar.setMax(100);
+        if (Build.VERSION.SDK_INT >= 21) updBar.setProgressTintList(ColorStateList.valueOf(Ui.accent));
+        updBar.setVisibility(View.GONE);
+        Ui.add(up, updBar, 8);
+        updBtn = Ui.button(this, "", 0);
+        updBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                onUpdateButton();
+            }
+        });
+        Ui.add(up, updBtn, 10);
+        if (Updater.configured(this)) {
+            Ui.add(up, Ui.tv(this, t(R.string.upd_auto_title), 13, Ui.text2, true), 14);
+            Ui.add(up, Ui.segmented(this, new String[]{t(R.string.alert_on), t(R.string.alert_off)},
+                    prefs.autoUpdate() ? 0 : 1, new Ui.Pick() {
+                        public void on(int i) {
+                            prefs.setAutoUpdate(i == 0);
+                        }
+                    }), 8);
+        }
+        Ui.add(root, up, 12);
+        refreshUpdateViews();
+
+        // backup server: used automatically when the main one (ntfy.sh) is down
+        final boolean isHost = Prefs.MODE_HOST.equals(prefs.mode());
+        LinearLayout bk = Ui.card(this);
+        bk.addView(Ui.tv(this, t(R.string.bak_title), 13, Ui.text2, true));
+        Ui.add(bk, body(t(R.string.bak_desc)), 6);
+        final EditText bkIn = Ui.input(this, t(R.string.bak_hint), false);
+        bkIn.setText(prefs.backupServer());
+        Ui.add(bk, bkIn, 10);
+        Button bkSave = Ui.button(this, t(R.string.btn_save), 0);
+        bkSave.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String raw = bkIn.getText().toString().trim();
+                if (raw.length() == 0) {
+                    prefs.setBackupServer("");
+                    prefs.setActive("");
+                    toast(t(R.string.bak_cleared));
+                } else {
+                    String clean = Prefs.cleanServer(raw);
+                    if (clean == null || clean.equals(prefs.server())) {
+                        toast(t(R.string.bak_invalid));
+                        return;
+                    }
+                    prefs.setBackupServer(clean);
+                    toast(t(R.string.bak_saved));
+                }
+                if (isHost) restartHostService();   // the box must start listening on the new server
+                render();
+            }
+        });
+        Ui.add(bk, bkSave, 10);
+        if (!isHost && prefs.backupServer().length() > 0) {
+            Button bkTest = Ui.button(this, t(R.string.btn_bak_test), 1);
+            bkTest.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    testBackup();
+                }
+            });
+            Ui.add(bk, bkTest, 8);
+            bakOut = Ui.tv(this, "", 13, Ui.text2, false);
+            bakOut.setLineSpacing(0, 1.15f);
+            Ui.add(bk, bakOut, 8);
+            String act = prefs.activeServer().length() > 0 ? prefs.activeServer() : prefs.server();
+            Ui.add(bk, Ui.tv(this, t(R.string.bak_active, act), 12, Ui.text2, false), 8);
+        }
+        Ui.add(root, bk, 12);
+
         if (Prefs.MODE_CONTROLLER.equals(prefs.mode())) {
             LinearLayout al = Ui.card(this);
             al.addView(Ui.tv(this, t(R.string.alert_title), 13, Ui.text2, true));
@@ -693,6 +1074,8 @@ public class MainActivity extends Activity {
                 stopService(new Intent(MainActivity.this, HostService.class));
                 Stealth.setHidden(MainActivity.this, false);
                 prefs.logout();
+                History.clear(MainActivity.this);
+                pcEdit = -1;
                 lastResult = "";
                 lastTitle = "";
                 linkBox = 0;
@@ -722,13 +1105,75 @@ public class MainActivity extends Activity {
 
     private void showLog() {
         header(t(R.string.log_title), null, true, false);
+        Ui.add(root, Ui.segmented(this, new String[]{t(R.string.log_tab_activity), t(R.string.log_tab_tech)}, logTab,
+                new Ui.Pick() {
+                    public void on(int i) {
+                        logTab = i;
+                        render();
+                    }
+                }), 16);
+        if (logTab == 0) showActivity();
+        else showTechLog();
+    }
+
+    /** The readable list: what was asked, what the home box did, and when. */
+    private void showActivity() {
+        List<History.Entry> list = History.list(this, 100);
+        LinearLayout card = Ui.card(this);
+        if (list.isEmpty()) {
+            card.addView(body(t(R.string.hist_empty)));
+        }
+        for (int i = 0; i < list.size(); i++) {
+            History.Entry e = list.get(i);
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            int col = e.level == History.OK ? Ui.ok : (e.level == History.WARN ? Ui.warn : Ui.danger);
+            TextView ic = Ui.tv(this, e.level == History.OK ? "✓" : (e.level == History.WARN ? "!" : "✗"), 18, col, true);
+            ic.setGravity(Gravity.CENTER);
+            row.addView(ic, new LinearLayout.LayoutParams(Ui.dp(this, 28), ViewGroup.LayoutParams.WRAP_CONTENT));
+            LinearLayout colv = new LinearLayout(this);
+            colv.setOrientation(LinearLayout.VERTICAL);
+            colv.addView(Ui.tv(this, e.text, 15, Ui.text, true));
+            String sub = kindLabel(e.kind) + (e.who.length() > 0 ? "  ·  " + e.who : "") + "  ·  " + whenStr(e.time);
+            colv.addView(Ui.tv(this, sub, 12, Ui.text2, false));
+            row.addView(colv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            Ui.add(card, row, i == 0 ? 0 : 14);
+        }
+        Ui.add(root, card, 12);
+        if (!list.isEmpty()) {
+            Button cl = Ui.button(this, t(R.string.btn_clear_activity), 1);
+            cl.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    History.clear(MainActivity.this);
+                    render();
+                }
+            });
+            Ui.add(root, cl, 12);
+        }
+    }
+
+    private String kindLabel(String kind) {
+        if ("wake".equals(kind)) return t(R.string.hist_k_wake);
+        if ("in".equals(kind)) return t(R.string.hist_k_in);
+        if ("box".equals(kind)) return t(R.string.hist_k_box);
+        if ("pc".equals(kind)) return t(R.string.hist_k_pc);
+        if ("sec".equals(kind)) return t(R.string.hist_k_sec);
+        return kind;
+    }
+
+    private String whenStr(long time) {
+        String pat = DateUtils.isToday(time) ? "HH:mm" : "MM-dd HH:mm";
+        return new SimpleDateFormat(pat, Locale.US).format(new Date(time));
+    }
+
+    private void showTechLog() {
         final String log = AppLog.readNewestFirst(this);
         LinearLayout card = Ui.card(this);
         TextView lt = Ui.tv(this, log.length() == 0 ? t(R.string.log_empty) : log, 12, Ui.text, false);
         lt.setTypeface(Typeface.MONOSPACE);
         lt.setTextIsSelectable(true);
         card.addView(lt);
-        Ui.add(root, card, 16);
+        Ui.add(root, card, 12);
 
         Button cp = Ui.button(this, t(R.string.btn_copy), 0);
         cp.setOnClickListener(new View.OnClickListener() {
@@ -860,8 +1305,7 @@ public class MainActivity extends Activity {
                         if (r == Waker.PING_ONLINE) boxMs = Waker.lastPingMs;
                         rememberBox(r);
                         if (r != before) {
-                            AppLog.add(app, "home box status: " + (r == Waker.PING_ONLINE ? "online"
-                                    : (r == Waker.PING_OFFLINE ? "offline (no answer)" : "unknown (this phone has no internet)")));
+                            AppLog.add(app, "home box status: " + describeBox(r));
                         }
                         if (!sending && lastResult.length() == 0) {
                             linkBox = (r == Waker.PING_ONLINE) ? 2 : 3;
@@ -874,10 +1318,17 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    private String describeBox(int r) {
+        if (r == Waker.PING_ONLINE) return "online";
+        if (r == Waker.PING_OFFLINE) return "offline (no answer)";
+        if (r == Waker.PING_DENIED) return "online, but it rejected the command (" + Waker.lastDenied + ")";
+        return "unknown (this phone has no internet)";
+    }
+
     /** Lets the background monitor know what the screen just learned, so it doesn't repeat an alert. */
     private void rememberBox(int state) {
-        if (state == Waker.PING_ONLINE) prefs.setBoxSeen("up");
-        else if (state == Waker.PING_OFFLINE) prefs.setBoxSeen("down");
+        if (state == Waker.PING_ONLINE || state == Waker.PING_DENIED) History.box(this, prefs, true);
+        else if (state == Waker.PING_OFFLINE) History.box(this, prefs, false);
     }
 
     private void refreshBox() {
@@ -892,10 +1343,17 @@ public class MainActivity extends Activity {
                 color = Ui.ok;
                 text = t(R.string.box_online);
                 if (boxMs > 0) sub = t(R.string.box_latency, Waker.secs(boxMs));
+                if (prefs.backupServer().length() > 0 && prefs.backupServer().equals(prefs.activeServer())) {
+                    sub = (sub.length() > 0 ? sub + "  ·  " : "") + t(R.string.via_backup);
+                }
             } else if (boxState == Waker.PING_OFFLINE) {
                 color = Ui.danger;
                 text = t(R.string.box_offline);
                 sub = t(R.string.box_offline_hint);
+            } else if (boxState == Waker.PING_DENIED) {
+                color = Ui.warn;
+                text = t(R.string.box_denied);
+                sub = t("time".equals(Waker.lastDenied) ? R.string.box_denied_time : R.string.box_denied_auth);
             } else if (boxState == Waker.PING_NO_NET) {
                 color = Ui.warn;
                 text = t(R.string.box_no_net);
@@ -978,18 +1436,68 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    private void fetchMacFromHost() {
+    /** Stops and starts the listening service again (the home box, after the backup server changed). */
+    private void restartHostService() {
+        stopService(new Intent(this, HostService.class));
+        ui.postDelayed(new Runnable() {
+            public void run() {
+                HostService.start(MainActivity.this);
+            }
+        }, 1200);
+    }
+
+    /** Asks the home box to answer through the backup server only. */
+    private void testBackup() {
+        final String bk = prefs.backupServer();
+        if (bk.length() == 0) return;
+        final Context app = getApplicationContext();
+        if (bakOut != null) {
+            bakOut.setTextColor(Ui.text2);
+            bakOut.setText(t(R.string.bak_test_running));
+        }
+        new Thread(new Runnable() {
+            public void run() {
+                final int r = Waker.pingVia(app, prefs, bk);
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (bakOut == null) return;
+                        boolean good = r == Waker.PING_ONLINE || r == Waker.PING_DENIED;
+                        bakOut.setTextColor(good ? Ui.ok : Ui.danger);
+                        bakOut.setText(good ? t(R.string.bak_test_ok)
+                                : (r == Waker.PING_OFFLINE ? t(R.string.bak_test_nobox) : t(R.string.bak_test_nonet)));
+                    }
+                });
+            }
+        }).start();
+    }
+
+    /** Clears the last wake result (used when another computer is picked or the list changes). */
+    private void resetResult() {
+        lastResult = "";
+        lastTitle = "";
+        for (int i = 0; i < 4; i++) { stepState[i] = 0; stepNote[i] = ""; }
+        linkPc = 0;
+        linkBox = (boxState == Waker.PING_ONLINE || boxState == Waker.PING_DENIED) ? 2
+                : ((boxState == Waker.PING_OFFLINE || boxState == Waker.PING_NO_NET) ? 3 : 0);
+    }
+
+    /** Replaces the list on this phone with the one saved on the home box. */
+    private void fetchPcsFromHost() {
         final Context app = getApplicationContext();
         fetching = true;
         render();
         new Thread(new Runnable() {
             public void run() {
-                final String m = Waker.fetchMac(app, prefs);
+                final String list = Waker.fetchPcs(app, prefs);
                 ui.post(new Runnable() {
                     public void run() {
                         fetching = false;
-                        if (m != null) {
-                            prefs.setMac(m);
+                        List<Pc> got = list == null ? new ArrayList<Pc>() : Pc.decode(list);
+                        if (!got.isEmpty()) {
+                            prefs.savePcs(got);
+                            prefs.setPcSel(0);
+                            pcEdit = -1;
+                            resetResult();
                             toast(t(R.string.mac_fetched));
                         } else {
                             toast(t(R.string.mac_fetch_fail));
@@ -1001,15 +1509,47 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    private void linkMacBackground(final String m) {
+    /** After login with a MAC: join the list that is already saved on the home box instead of replacing it. */
+    private void loginSync(final String m) {
         final Context app = getApplicationContext();
+        new Thread(new Runnable() {
+            public void run() {
+                String remote = Waker.fetchPcs(app, prefs);   // null if the box did not answer
+                final List<Pc> list = remote == null ? new ArrayList<Pc>() : Pc.decode(remote);
+                int at = -1;
+                for (int i = 0; i < list.size(); i++) if (list.get(i).mac.equals(m)) at = i;
+                boolean added = false;
+                if (at < 0 && list.size() < Pc.MAX) {
+                    list.add(new Pc("PC", m, ""));
+                    at = list.size() - 1;
+                    added = true;
+                }
+                final int sel = Math.max(0, at);
+                final boolean push = added;
+                ui.post(new Runnable() {
+                    public void run() {
+                        prefs.savePcs(list);
+                        prefs.setPcSel(sel);
+                        if (push) pushPcs();
+                        if (screen == SCREEN_HOME) render();
+                    }
+                });
+            }
+        }).start();
+    }
+
+    /** Saves the current list on the home box so the other phones of the account can load it. */
+    private void pushPcs() {
+        final Context app = getApplicationContext();
+        final String payload = Pc.encode(prefs.pcs());
         toast(t(R.string.mac_linking));
         new Thread(new Runnable() {
             public void run() {
-                final Waker.Outcome o = Waker.linkMac(app, prefs, m);
+                final Waker.Outcome o = Waker.linkPcs(app, prefs, payload);
                 ui.post(new Runnable() {
                     public void run() {
-                        toast(o.ok ? t(R.string.mac_linked) : t(R.string.mac_local_only));
+                        toast(o.ok ? t(R.string.mac_linked)
+                                : (o.reason == Waker.R_AUTH ? t(R.string.mac_auth_fail) : t(R.string.mac_local_only)));
                     }
                 });
             }

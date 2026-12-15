@@ -18,24 +18,22 @@ public class Monitor {
 
         int r = Waker.ping(c, p);
         if (r == Waker.PING_OFFLINE) r = Waker.ping(c, p);   // ask twice before believing it
+        if (r == Waker.PING_DENIED) r = Waker.PING_ONLINE;   // it answered, so it is up (the app screen explains the refusal)
         if (r == Waker.PING_NO_NET) {
             AppLog.add(c, "background check: skipped (this phone has no internet)");
             return;   // nothing can be learned while the phone itself is offline
         }
 
-        String last = p.boxSeen();
         if (r == Waker.PING_ONLINE) {
-            if ("down".equals(last)) {
+            if (History.box(c, p, true)) {
                 AppLog.add(c, "background check: the home box is back online");
                 alert(c, 71, Lang.str(c, R.string.notif_box_on_title), Lang.str(c, R.string.notif_box_on_text));
             }
-            p.setBoxSeen("up");
         } else {
-            if (!"down".equals(last)) {
+            if (History.box(c, p, false)) {
                 AppLog.add(c, "background check: the home box is offline");
                 alert(c, 70, Lang.str(c, R.string.notif_box_off_title), Lang.str(c, R.string.notif_box_off_text));
             }
-            p.setBoxSeen("down");
         }
     }
 
