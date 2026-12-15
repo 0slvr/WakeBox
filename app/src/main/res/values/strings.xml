@@ -17,10 +17,11 @@
     <string name="err_credentials">Enter a username and a password (at least 6 characters)</string>
     <string name="err_mac_invalid">Invalid MAC address</string>
     <string name="pair_title">What is this device?</string>
-    <string name="pair_intro">WakeBox needs two devices. Set up the home box first, then your phone. Tap the one you are holding now.</string>
+    <string name="pair_intro">Tap the one you are holding now.</string>
     <string name="pair_btn_box">This is the home box</string>
     <string name="pair_btn_phone">This is my phone</string>
     <string name="pair_btn_adv">Advanced: use my own name and password</string>
+    <string name="pair_advanced">Advanced</string>
     <string name="pair_back">Back</string>
     <string name="pair_box_title">Pairing code</string>
     <string name="pair_box_desc">On your phone, tap “Scan QR code” and point it at this screen. Or type the code by hand. Save it, you need it to add any phone later.</string>

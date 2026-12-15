@@ -567,7 +567,6 @@ public class MainActivity extends Activity {
             }
         });
         Ui.add(card, box, 18);
-        Ui.add(card, body(t(R.string.role_box_desc)), 6);
 
         Button phone = Ui.button(this, t(R.string.pair_btn_phone), 0);
         phone.setOnClickListener(new View.OnClickListener() {
@@ -576,8 +575,7 @@ public class MainActivity extends Activity {
                 render();
             }
         });
-        Ui.add(card, phone, 18);
-        Ui.add(card, body(t(R.string.role_phone_desc)), 6);
+        Ui.add(card, phone, 12);
 
         Button acct = Ui.button(this, t(R.string.acct_btn_choose), 1);
         acct.setOnClickListener(new View.OnClickListener() {
@@ -593,30 +591,12 @@ public class MainActivity extends Activity {
         Ui.add(root, card, 18);
     }
 
-    /** Two ways to link: a generated code, or a name + password the user picks and remembers. */
-    private LinearLayout methodSwitch(final int role, final boolean ownSelected) {
-        return Ui.segmented(this, new String[]{t(R.string.pair_m_code), t(R.string.pair_m_own)},
-                ownSelected ? 1 : 0, new Ui.Pick() {
-                    public void on(int i) {
-                        if (i == 1 && !ownSelected) {
-                            advRole = role;
-                            pairStep = 3;
-                            render();
-                        } else if (i == 0 && ownSelected) {
-                            pairStep = role == 1 ? 1 : 2;
-                            render();
-                        }
-                    }
-                });
-    }
-
     /** Step 1 (home box): shows a freshly generated code. */
     private void pairBoxCard() {
         if (pairCode.length() == 0) pairCode = Pairing.newCode();
         final String shown = Pairing.format(pairCode);
         LinearLayout card = Ui.card(this);
         card.addView(Ui.tv(this, t(R.string.pair_box_title), 18, Ui.text, true));
-        Ui.add(card, methodSwitch(1, false), 12);
         Ui.add(card, body(t(R.string.pair_box_desc)), 10);
         int qrSize = Ui.dp(this, 240);
         Bitmap qrBmp = Qr.bitmap(Qr.payload(pairCode), qrSize);
@@ -633,7 +613,7 @@ public class MainActivity extends Activity {
         code.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         code.setTextIsSelectable(true);
         Ui.add(card, code, 14);
-        Ui.add(card, codeButtons(shown), 14);
+        Ui.add(card, copyButton(shown), 14);
 
         final Button go = Ui.button(this, t(R.string.pair_box_go), 0);
         go.setOnClickListener(new View.OnClickListener() {
@@ -650,11 +630,25 @@ public class MainActivity extends Activity {
             }
         });
         Ui.add(card, back, 8);
+        Ui.add(card, advancedLink(1), 8);
         Ui.add(root, card, 18);
     }
 
-    /** Copy + share buttons for a pairing code. */
-    private LinearLayout codeButtons(final String shown) {
+    /** Small "Advanced" button: opens the own-name-and-password screen for the given role (1 = box, 0 = phone). */
+    private Button advancedLink(final int role) {
+        Button b = Ui.button(this, t(R.string.pair_advanced), 1);
+        b.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                advRole = role;
+                pairStep = 3;
+                render();
+            }
+        });
+        return b;
+    }
+
+    /** Copy button for a pairing code. */
+    private Button copyButton(final String shown) {
         Button copy = Ui.button(this, t(R.string.pair_copy), 1);
         copy.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -667,6 +661,12 @@ public class MainActivity extends Activity {
                 }
             }
         });
+        return copy;
+    }
+
+    /** Copy + share buttons for a pairing code (used on the home box's own screen). */
+    private LinearLayout codeButtons(final String shown) {
+        Button copy = copyButton(shown);
         Button share = Ui.button(this, t(R.string.pair_share), 1);
         share.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -683,7 +683,6 @@ public class MainActivity extends Activity {
     private void pairPhoneCard() {
         LinearLayout card = Ui.card(this);
         card.addView(Ui.tv(this, t(R.string.pair_phone_title), 18, Ui.text, true));
-        Ui.add(card, methodSwitch(0, false), 12);
         Ui.add(card, body(t(R.string.pair_phone_desc)), 10);
 
         Button scan = Ui.button(this, t(R.string.pair_scan), 0);
@@ -704,33 +703,6 @@ public class MainActivity extends Activity {
             scannedCode = null;
         }
 
-        Button paste = Ui.button(this, t(R.string.pair_paste), 1);
-        paste.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                String found = null;
-                boolean any = false;
-                try {
-                    ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                    ClipData d = cm.getPrimaryClip();
-                    if (d != null && d.getItemCount() > 0) {
-                        CharSequence cs = d.getItemAt(0).coerceToText(MainActivity.this);
-                        if (cs != null && cs.length() > 0) {
-                            any = true;
-                            found = Pairing.extract(cs.toString());
-                        }
-                    }
-                } catch (Exception e) {
-                    // ignore
-                }
-                if (found != null) code.setText(Pairing.format(found));
-                else toast(t(any ? R.string.pair_paste_bad : R.string.pair_paste_empty));
-            }
-        });
-        Ui.add(card, paste, 8);
-
-        final EditText mac = Ui.input(this, t(R.string.hint_mac), false);
-        Ui.add(card, mac, 14);
-
         final Button go = Ui.button(this, t(R.string.pair_phone_go), 0);
         go.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -739,13 +711,7 @@ public class MainActivity extends Activity {
                     toast(t(R.string.err_pair_code));
                     return;
                 }
-                String macIn = mac.getText().toString().trim();
-                String m = macIn.length() == 0 ? "" : Wol.normalize(macIn);
-                if (macIn.length() > 0 && m == null) {
-                    toast(t(R.string.err_mac_invalid));
-                    return;
-                }
-                startLogin(Pairing.USER, c, false, m, go);
+                startLogin(Pairing.USER, c, false, "", go);
             }
         });
         Ui.add(card, go, 16);
@@ -757,6 +723,7 @@ public class MainActivity extends Activity {
             }
         });
         Ui.add(card, back, 8);
+        Ui.add(card, advancedLink(0), 8);
         Ui.add(root, card, 18);
     }
 

@@ -16,10 +16,11 @@
     <string name="err_credentials">اكتب اسماً ورمزاً (6 أحرف على الأقل)</string>
     <string name="err_mac_invalid">عنوان MAC غير صحيح</string>
     <string name="pair_title">ما هو هذا الجهاز؟</string>
-    <string name="pair_intro">WakeBox يحتاج جهازين. جهّز صندوق البيت أولاً ثم جوالك. اضغط على الجهاز الذي بيدك الآن.</string>
+    <string name="pair_intro">اضغط على الجهاز اللي بيدك الحين.</string>
     <string name="pair_btn_box">هذا صندوق البيت</string>
     <string name="pair_btn_phone">هذا جوالي</string>
     <string name="pair_btn_adv">متقدم: أستخدم اسمي ورمزي الخاص</string>
+    <string name="pair_advanced">متقدم</string>
     <string name="pair_back">رجوع</string>
     <string name="pair_box_title">رمز الربط</string>
     <string name="pair_box_desc">من جوالك اضغط «مسح الباركود» ووجّه الكاميرا على هذه الشاشة. أو اكتب الرمز يدوياً. احفظه لأنك تحتاجه لإضافة أي جوال بعدين.</string>
