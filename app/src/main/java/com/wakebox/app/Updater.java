@@ -232,6 +232,8 @@ public class Updater {
             Info i = new Info();
             String tag = o.optString("tag_name");
             i.code = digits(tag);
+            // versionCode is 100 + the CI run number; older releases were tagged with the bare run number (v20)
+            if (i.code > 0 && i.code < 100) i.code += 100;
             String title = o.optString("name");
             i.name = title.length() > 0 ? title : tag;
             i.notes = o.optString("body").trim();
