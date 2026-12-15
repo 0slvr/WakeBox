@@ -14,6 +14,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -94,6 +95,8 @@ public class MainActivity extends Activity {
     private TextView testOut;
     private LinearLayout testBtns;
     private Button testStart;
+    private int pairStep = 0;        // login screen: 0 = choose, 1 = home box, 2 = phone, 3 = own name + password
+    private String pairCode = "";   // code generated for the home box (12 chars)
 
     @Override
     protected void attachBaseContext(Context base) {
@@ -171,7 +174,10 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (prefs.loggedIn() && screen != SCREEN_HOME) {
+        if (!prefs.loggedIn() && pairStep != 0) {
+            pairStep = 0;
+            render();
+        } else if (prefs.loggedIn() && screen != SCREEN_HOME) {
             screen = SCREEN_HOME;
             render();
         } else {
@@ -301,13 +307,28 @@ public class MainActivity extends Activity {
         Ui.add(top, tag, 2);
         Ui.add(root, top, 8);
 
+        if (pairStep == 1) pairBoxCard();
+        else if (pairStep == 2) pairPhoneCard();
+        else if (pairStep == 3) loginAdvancedCard();
+        else pairChooseCard();
+
+        Ui.add(root, Ui.segmented(this, Lang.NAMES, Lang.index(this), new Ui.Pick() {
+            public void on(int i) {
+                Lang.set(MainActivity.this, Lang.CODES[i]);
+                recreate();
+            }
+        }), 18);
+    }
+
+
+    private void loginAdvancedCard() {
         LinearLayout card = Ui.card(this);
         card.addView(body(t(R.string.login_intro)));
 
         final EditText user = Ui.input(this, t(R.string.hint_username), false);
         final EditText pass = Ui.input(this, t(R.string.hint_password), true);
         Ui.add(card, user, 14);
-        Ui.add(card, pass, 10);
+        Ui.add(card, passRow(pass), 10);
 
         Ui.add(card, Ui.tv(this, t(R.string.role_label), 13, Ui.text2, true), 16);
         final int[] role = new int[]{0};
@@ -327,6 +348,14 @@ public class MainActivity extends Activity {
 
         final Button go = Ui.button(this, t(R.string.btn_continue), 0);
         Ui.add(card, go, 18);
+        Button back = Ui.button(this, t(R.string.pair_back), 1);
+        back.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                pairStep = 0;
+                render();
+            }
+        });
+        Ui.add(card, back, 8);
         Ui.add(root, card, 18);
 
         go.setOnClickListener(new View.OnClickListener() {
@@ -344,57 +373,267 @@ public class MainActivity extends Activity {
                     toast(t(R.string.err_mac_invalid));
                     return;
                 }
-                go.setEnabled(false);
-                toast(t(R.string.saving));
-                new Thread(new Runnable() {
-                    public void run() {
-                        String tp = null;
-                        String kk = "";
-                        try {
-                            tp = Crypto.topicFor(u, pw);
-                            kk = Crypto.keyFor(u, pw);
-                        } catch (Exception e) {
-                            // handled below
-                        }
-                        final String topic = tp;
-                        final String keyF = kk;
-                        ui.post(new Runnable() {
-                            public void run() {
-                                if (topic == null) {
-                                    toast(t(R.string.err_generic));
-                                    go.setEnabled(true);
-                                    return;
-                                }
-                                prefs.saveLogin(u, topic, host ? Prefs.MODE_HOST : Prefs.MODE_CONTROLLER, host ? "" : m);
-                                prefs.setKey(keyF);
-                                screen = SCREEN_HOME;
-                                if (host) {
-                                    AppLog.add(MainActivity.this, "logged in as the home box");
-                                    askNotificationPermission();
-                                    HostService.start(MainActivity.this);
-                                    askBattery();
-                                    render();
-                                } else if (m.length() > 0) {
-                                    AppLog.add(MainActivity.this, "logged in as a controller");
-                                    render();
-                                    loginSync(m);
-                                } else {
-                                    AppLog.add(MainActivity.this, "logged in as a controller without a MAC, fetching it from the account");
-                                    fetchPcsFromHost();
-                                }
-                            }
-                        });
-                    }
-                }).start();
+                startLogin(u, pw, host, m, go);
             }
         });
+    }
 
-        Ui.add(root, Ui.segmented(this, Lang.NAMES, Lang.index(this), new Ui.Pick() {
-            public void on(int i) {
-                Lang.set(MainActivity.this, Lang.CODES[i]);
-                recreate();
+    private void startLogin(final String u, final String pw, final boolean host, final String m, final Button go) {
+        go.setEnabled(false);
+        toast(t(R.string.saving));
+        new Thread(new Runnable() {
+            public void run() {
+                String tp = null;
+                String kk = "";
+                try {
+                    tp = Crypto.topicFor(u, pw);
+                    kk = Crypto.keyFor(u, pw);
+                } catch (Exception e) {
+                    // handled below
+                }
+                final String topic = tp;
+                final String keyF = kk;
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (topic == null) {
+                            toast(t(R.string.err_generic));
+                            go.setEnabled(true);
+                            return;
+                        }
+                        prefs.saveLogin(u, topic, host ? Prefs.MODE_HOST : Prefs.MODE_CONTROLLER, host ? "" : m);
+                        prefs.setKey(keyF);
+                        if (host && Pairing.USER.equals(u)) prefs.setPairCode(pw);
+                        pairStep = 0;
+                        pairCode = "";
+                        screen = SCREEN_HOME;
+                        if (host) {
+                            AppLog.add(MainActivity.this, "logged in as the home box");
+                            askNotificationPermission();
+                            HostService.start(MainActivity.this);
+                            askBattery();
+                            render();
+                        } else if (m.length() > 0) {
+                            AppLog.add(MainActivity.this, "logged in as a controller");
+                            render();
+                            loginSync(m);
+                        } else {
+                            AppLog.add(MainActivity.this, "logged in as a controller without a MAC, fetching it from the account");
+                            fetchPcsFromHost();
+                        }
+                        if (!host) verifyPairing();
+                    }
+                });
             }
-        }), 18);
+        }).start();
+    }
+
+    /** A password field with a show / hide button. */
+    private LinearLayout passRow(final EditText pass) {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        final Button eye = Ui.button(this, t(R.string.pw_show), 1);
+        eye.setMinWidth(Ui.dp(this, 76));
+        eye.setMinimumWidth(Ui.dp(this, 76));
+        final boolean[] shown = new boolean[]{false};
+        eye.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                shown[0] = !shown[0];
+                pass.setInputType(InputType.TYPE_CLASS_TEXT | (shown[0]
+                        ? InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD : InputType.TYPE_TEXT_VARIATION_PASSWORD));
+                pass.setSelection(pass.getText().length());
+                eye.setText(shown[0] ? t(R.string.pw_hide) : t(R.string.pw_show));
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        r.addView(pass, lp);
+        LinearLayout.LayoutParams le = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        le.leftMargin = Ui.dp(this, 8);
+        le.rightMargin = Ui.dp(this, 8);
+        r.addView(eye, le);
+        return r;
+    }
+
+    /** Step 0: is this the home box or the phone? */
+    private void pairChooseCard() {
+        LinearLayout card = Ui.card(this);
+        card.addView(Ui.tv(this, t(R.string.pair_title), 18, Ui.text, true));
+        Ui.add(card, body(t(R.string.pair_intro)), 8);
+
+        Button box = Ui.button(this, t(R.string.pair_btn_box), 0);
+        box.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                pairStep = 1;
+                render();
+            }
+        });
+        Ui.add(card, box, 18);
+        Ui.add(card, body(t(R.string.role_box_desc)), 6);
+
+        Button phone = Ui.button(this, t(R.string.pair_btn_phone), 0);
+        phone.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                pairStep = 2;
+                render();
+            }
+        });
+        Ui.add(card, phone, 18);
+        Ui.add(card, body(t(R.string.role_phone_desc)), 6);
+
+        Button adv = Ui.button(this, t(R.string.pair_btn_adv), 1);
+        adv.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                pairStep = 3;
+                render();
+            }
+        });
+        Ui.add(card, adv, 22);
+        Ui.add(root, card, 18);
+    }
+
+    /** Step 1 (home box): shows a freshly generated code. */
+    private void pairBoxCard() {
+        if (pairCode.length() == 0) pairCode = Pairing.newCode();
+        final String shown = Pairing.format(pairCode);
+        LinearLayout card = Ui.card(this);
+        card.addView(Ui.tv(this, t(R.string.pair_box_title), 18, Ui.text, true));
+        Ui.add(card, body(t(R.string.pair_box_desc)), 8);
+        TextView code = Ui.tv(this, shown, 28, Ui.accent, true);
+        code.setGravity(Gravity.CENTER);
+        code.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        code.setTextIsSelectable(true);
+        Ui.add(card, code, 18);
+        Ui.add(card, codeButtons(shown), 14);
+
+        final Button go = Ui.button(this, t(R.string.pair_box_go), 0);
+        go.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                startLogin(Pairing.USER, pairCode, true, "", go);
+            }
+        });
+        Ui.add(card, go, 16);
+        Button back = Ui.button(this, t(R.string.pair_back), 1);
+        back.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                pairStep = 0;
+                render();
+            }
+        });
+        Ui.add(card, back, 8);
+        Ui.add(root, card, 18);
+    }
+
+    /** Copy + share buttons for a pairing code. */
+    private LinearLayout codeButtons(final String shown) {
+        Button copy = Ui.button(this, t(R.string.pair_copy), 1);
+        copy.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                try {
+                    ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    cm.setPrimaryClip(ClipData.newPlainText("WakeBox", shown));
+                    toast(t(R.string.pair_copied));
+                } catch (Exception e) {
+                    // ignore
+                }
+            }
+        });
+        Button share = Ui.button(this, t(R.string.pair_share), 1);
+        share.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                Intent i = new Intent(Intent.ACTION_SEND);
+                i.setType("text/plain");
+                i.putExtra(Intent.EXTRA_TEXT, t(R.string.pair_share_text, shown));
+                startActivity(Intent.createChooser(i, t(R.string.pair_share)));
+            }
+        });
+        return row2(copy, share);
+    }
+
+    /** Step 2 (phone): type or paste the code shown on the home box. */
+    private void pairPhoneCard() {
+        LinearLayout card = Ui.card(this);
+        card.addView(Ui.tv(this, t(R.string.pair_phone_title), 18, Ui.text, true));
+        Ui.add(card, body(t(R.string.pair_phone_desc)), 8);
+
+        final EditText code = Ui.input(this, t(R.string.pair_hint_code), false);
+        code.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+                | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+        code.setTypeface(Typeface.MONOSPACE);
+        Ui.add(card, code, 14);
+
+        Button paste = Ui.button(this, t(R.string.pair_paste), 1);
+        paste.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String found = null;
+                boolean any = false;
+                try {
+                    ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    ClipData d = cm.getPrimaryClip();
+                    if (d != null && d.getItemCount() > 0) {
+                        CharSequence cs = d.getItemAt(0).coerceToText(MainActivity.this);
+                        if (cs != null && cs.length() > 0) {
+                            any = true;
+                            found = Pairing.extract(cs.toString());
+                        }
+                    }
+                } catch (Exception e) {
+                    // ignore
+                }
+                if (found != null) code.setText(Pairing.format(found));
+                else toast(t(any ? R.string.pair_paste_bad : R.string.pair_paste_empty));
+            }
+        });
+        Ui.add(card, paste, 8);
+
+        final EditText mac = Ui.input(this, t(R.string.hint_mac), false);
+        Ui.add(card, mac, 14);
+
+        final Button go = Ui.button(this, t(R.string.pair_phone_go), 0);
+        go.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                String c = Pairing.extract(code.getText().toString());
+                if (c == null) {
+                    toast(t(R.string.err_pair_code));
+                    return;
+                }
+                String macIn = mac.getText().toString().trim();
+                String m = macIn.length() == 0 ? "" : Wol.normalize(macIn);
+                if (macIn.length() > 0 && m == null) {
+                    toast(t(R.string.err_mac_invalid));
+                    return;
+                }
+                startLogin(Pairing.USER, c, false, m, go);
+            }
+        });
+        Ui.add(card, go, 16);
+        Button back = Ui.button(this, t(R.string.pair_back), 1);
+        back.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                pairStep = 0;
+                render();
+            }
+        });
+        Ui.add(card, back, 8);
+        Ui.add(root, card, 18);
+    }
+
+    /** After a phone is linked: check right away that the home box answers, and say so clearly. */
+    private void verifyPairing() {
+        final Context app = getApplicationContext();
+        toast(t(R.string.pair_checking));
+        new Thread(new Runnable() {
+            public void run() {
+                final int r = Waker.ping(app, prefs);
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (r == Waker.PING_ONLINE) toast(t(R.string.pair_ok));
+                        else if (r == Waker.PING_DENIED) toast(t(R.string.pair_denied));
+                        else if (r == Waker.PING_NO_NET) toast(t(R.string.pair_nonet));
+                        else toast(t(R.string.pair_nobox));
+                    }
+                });
+            }
+        }).start();
     }
 
     // ---------------- home ----------------
@@ -1058,6 +1297,16 @@ public class MainActivity extends Activity {
         acc.addView(Ui.tv(this, t(R.string.account_title), 13, Ui.text2, true));
         Ui.add(acc, Ui.tv(this, t(R.string.account_line, prefs.user()) + "  ·  "
                 + (Prefs.MODE_HOST.equals(prefs.mode()) ? t(R.string.mode_box) : t(R.string.mode_phone)), 15, Ui.text, false), 6);
+        if (Prefs.MODE_HOST.equals(prefs.mode()) && prefs.pairCode().length() == 12) {
+            String shownCode = Pairing.format(prefs.pairCode());
+            Ui.add(acc, Ui.tv(this, t(R.string.pair_add_phone), 13, Ui.text2, true), 14);
+            TextView codeV = Ui.tv(this, shownCode, 22, Ui.accent, true);
+            codeV.setGravity(Gravity.CENTER);
+            codeV.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+            codeV.setTextIsSelectable(true);
+            Ui.add(acc, codeV, 8);
+            Ui.add(acc, codeButtons(shownCode), 10);
+        }
         Button lg = Ui.button(this, t(R.string.btn_log), 1);
         lg.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
