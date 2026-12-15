@@ -20,7 +20,6 @@
     <string name="pair_btn_box">هذا صندوق البيت</string>
     <string name="pair_btn_phone">هذا جوالي</string>
     <string name="pair_btn_adv">متقدم: أستخدم اسمي ورمزي الخاص</string>
-    <string name="pair_advanced">متقدم</string>
     <string name="pair_back">رجوع</string>
     <string name="pair_box_title">رمز الربط</string>
     <string name="pair_box_desc">من جوالك اضغط «مسح الباركود» ووجّه الكاميرا على هذه الشاشة. أو اكتب الرمز يدوياً. احفظه لأنك تحتاجه لإضافة أي جوال بعدين.</string>
@@ -45,8 +44,6 @@
     <string name="pair_denied">لقيت الصندوق بس رفض الأمر. تأكد من الرمز ووقت الجوال.</string>
     <string name="pair_nonet">جوالك ما عنده إنترنت.</string>
     <string name="pair_add_phone">رمز الربط (لإضافة جوال ثاني)</string>
-    <string name="pair_m_code">رمز ربط</string>
-    <string name="pair_m_own">اسم ورمز من عندي</string>
     <string name="pair_confirm">أعد كتابة الرمز</string>
     <string name="pair_mismatch">الرمزان غير متطابقين</string>
     <string name="saving">جاري الحفظ…</string>
@@ -331,10 +328,6 @@
     <string name="sec_appearance">المظهر</string>
     <string name="sec_more">المزيد</string>
     <string name="adv_title">متقدم: السيرفر الاحتياطي</string>
-    <string name="adv_title_box">صندوق البيت: اسم ورمز</string>
-    <string name="adv_title_phone">الجوال: اسم ورمز</string>
-    <string name="adv_intro_box">اختر اسماً ورمزاً طويلاً، واكتب نفس الاثنين بجوالك.</string>
-    <string name="adv_intro_phone">اكتب نفس الاسم والرمز الذي اخترته على صندوق البيت.</string>
     <string name="pair_fail_title">تعذّر الربط</string>
     <string name="pair_fail_retry">أراجع الرمز</string>
     <string name="pair_fail_anyway">اربط على أي حال</string>

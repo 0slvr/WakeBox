@@ -21,7 +21,6 @@
     <string name="pair_btn_box">This is the home box</string>
     <string name="pair_btn_phone">This is my phone</string>
     <string name="pair_btn_adv">Advanced: use my own name and password</string>
-    <string name="pair_advanced">Advanced</string>
     <string name="pair_back">Back</string>
     <string name="pair_box_title">Pairing code</string>
     <string name="pair_box_desc">On your phone, tap “Scan QR code” and point it at this screen. Or type the code by hand. Save it, you need it to add any phone later.</string>
@@ -46,8 +45,6 @@
     <string name="pair_denied">The home box is there but rejected the command. Check the code and your phone clock.</string>
     <string name="pair_nonet">Your phone has no internet connection.</string>
     <string name="pair_add_phone">Pairing code (to add another phone)</string>
-    <string name="pair_m_code">Pairing code</string>
-    <string name="pair_m_own">My own name and password</string>
     <string name="pair_confirm">Type the password again</string>
     <string name="pair_mismatch">The two passwords are not the same</string>
     <string name="saving">Saving…</string>
@@ -337,10 +334,6 @@
     <string name="sec_appearance">Appearance</string>
     <string name="sec_more">More</string>
     <string name="adv_title">Advanced: backup server</string>
-    <string name="adv_title_box">Home box: name and password</string>
-    <string name="adv_title_phone">Phone: name and password</string>
-    <string name="adv_intro_box">Choose a name and a long password. Use the very same ones on your phone.</string>
-    <string name="adv_intro_phone">Type the same name and password you chose on the home box.</string>
     <string name="pair_fail_title">Could not link</string>
     <string name="pair_fail_retry">Check the code</string>
     <string name="pair_fail_anyway">Link anyway</string>

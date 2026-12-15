@@ -101,8 +101,7 @@ public class MainActivity extends Activity {
     private boolean acctCreate = false;      // account screen: false = log in, true = create
     private String pendingPcs = null;        // computer list from the account, applied once the phone is linked
     private String scannedCode = null;   // code read from the home box's QR code, waiting to be put in the field
-    private int pairStep = 0;        // login screen: 0 = choose, 1 = home box, 2 = phone, 3 = own name + password
-    private int advRole = 0;         // role preselected on the own-name screen: 0 = phone, 1 = home box
+    private int pairStep = 0;        // login screen: 0 = choose, 1 = home box, 2 = phone, 4 = account
     private String pairCode = "";   // code generated for the home box (12 chars)
 
     @Override
@@ -339,7 +338,6 @@ public class MainActivity extends Activity {
 
         if (pairStep == 1) pairBoxCard();
         else if (pairStep == 2) pairPhoneCard();
-        else if (pairStep == 3) loginAdvancedCard();
         else if (pairStep == 4) accountCard(false);
         else pairChooseCard();
 
@@ -351,66 +349,6 @@ public class MainActivity extends Activity {
         }), 18);
     }
 
-
-    private void loginAdvancedCard() {
-        LinearLayout card = Ui.card(this);
-        final boolean isBox = advRole == 1;
-        card.addView(Ui.tv(this, t(isBox ? R.string.adv_title_box : R.string.adv_title_phone), 18, Ui.text, true));
-        Ui.add(card, Ui.segmented(this, new String[]{t(R.string.pair_m_code), t(R.string.pair_m_own)}, 1, new Ui.Pick() {
-            public void on(int i) {
-                if (i == 0) {
-                    pairStep = isBox ? 1 : 2;
-                    render();
-                }
-            }
-        }), 12);
-        Ui.add(card, body(t(isBox ? R.string.adv_intro_box : R.string.adv_intro_phone)), 12);
-
-        final EditText user = Ui.input(this, t(R.string.hint_username), false);
-        final EditText pass = Ui.input(this, t(R.string.hint_password), true);
-        Ui.add(card, user, 14);
-        Ui.add(card, passRow(pass), 10);
-        final EditText confirm = Ui.input(this, t(R.string.pair_confirm), true);
-        if (isBox) Ui.add(card, confirm, 10);
-        final EditText mac = Ui.input(this, t(R.string.hint_mac), false);
-        if (!isBox) Ui.add(card, mac, 10);
-        final int[] role = new int[]{advRole};
-
-        final Button go = Ui.button(this, t(R.string.btn_continue), 0);
-        Ui.add(card, go, 18);
-        Button back = Ui.button(this, t(R.string.pair_back), 1);
-        back.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                pairStep = 0;
-                render();
-            }
-        });
-        Ui.add(card, back, 8);
-        Ui.add(root, card, 18);
-
-        go.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                final String u = user.getText().toString().trim();
-                final String pw = pass.getText().toString();
-                final boolean host = role[0] == 1;
-                final String macIn = mac.getText().toString().trim();
-                final String m = (host || macIn.length() == 0) ? "" : Wol.normalize(macIn);
-                if (u.length() == 0 || pw.length() < 6) {
-                    toast(t(R.string.err_credentials));
-                    return;
-                }
-                if (host && !pw.equals(confirm.getText().toString())) {
-                    toast(t(R.string.pair_mismatch));
-                    return;
-                }
-                if (!host && macIn.length() > 0 && m == null) {
-                    toast(t(R.string.err_mac_invalid));
-                    return;
-                }
-                startLogin(u, pw, host, m, go);
-            }
-        });
-    }
 
     private void startLogin(final String u, final String pw, final boolean host, final String m, final Button go) {
         go.setEnabled(false);
@@ -630,21 +568,7 @@ public class MainActivity extends Activity {
             }
         });
         Ui.add(card, back, 8);
-        Ui.add(card, advancedLink(1), 8);
         Ui.add(root, card, 18);
-    }
-
-    /** Small "Advanced" button: opens the own-name-and-password screen for the given role (1 = box, 0 = phone). */
-    private Button advancedLink(final int role) {
-        Button b = Ui.button(this, t(R.string.pair_advanced), 1);
-        b.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                advRole = role;
-                pairStep = 3;
-                render();
-            }
-        });
-        return b;
     }
 
     /** Copy button for a pairing code. */
@@ -723,7 +647,6 @@ public class MainActivity extends Activity {
             }
         });
         Ui.add(card, back, 8);
-        Ui.add(card, advancedLink(0), 8);
         Ui.add(root, card, 18);
     }
 
