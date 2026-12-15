@@ -340,4 +340,7 @@
     <string name="adv_title_phone">Phone: name and password</string>
     <string name="adv_intro_box">Choose a name and a long password. Use the very same ones on your phone.</string>
     <string name="adv_intro_phone">Type the same name and password you chose on the home box.</string>
+    <string name="pair_fail_title">Could not link</string>
+    <string name="pair_fail_retry">Check the code</string>
+    <string name="pair_fail_anyway">Link anyway</string>
 </resources>
