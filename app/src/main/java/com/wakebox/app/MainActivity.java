@@ -287,6 +287,13 @@ public class MainActivity extends Activity {
         return r;
     }
 
+    /** Small heading that groups the cards of a long screen. */
+    private TextView sectionTitle(String s) {
+        TextView v = Ui.tv(this, s.toUpperCase(java.util.Locale.getDefault()), 12, Ui.accent, true);
+        if (Build.VERSION.SDK_INT >= 21) v.setLetterSpacing(0.08f);
+        return v;
+    }
+
     private void toast(String s) {
         Toast.makeText(this, s, Toast.LENGTH_LONG).show();
     }
@@ -1196,34 +1203,34 @@ public class MainActivity extends Activity {
     private void showSettings() {
         header(t(R.string.settings), null, true, false);
 
-        LinearLayout lang = Ui.card(this);
-        lang.addView(Ui.tv(this, t(R.string.lang_title), 13, Ui.text2, true));
-        Ui.add(lang, Ui.segmented(this, Lang.NAMES, Lang.index(this), new Ui.Pick() {
-            public void on(int i) {
-                Lang.set(MainActivity.this, Lang.CODES[i]);
-                recreate();
+        Ui.add(root, sectionTitle(t(R.string.sec_account)), 22);
+        LinearLayout acc = Ui.card(this);
+        acc.addView(Ui.tv(this, t(R.string.account_line, prefs.user()) + "  ·  "
+                + (Prefs.MODE_HOST.equals(prefs.mode()) ? t(R.string.mode_box) : t(R.string.mode_phone)), 15, Ui.text, false));
+        if (Prefs.MODE_HOST.equals(prefs.mode()) && prefs.pairCode().length() == 12) {
+            String shownCode = Pairing.format(prefs.pairCode());
+            Ui.add(acc, Ui.tv(this, t(R.string.pair_add_phone), 13, Ui.text2, true), 14);
+            TextView codeV = Ui.tv(this, shownCode, 22, Ui.accent, true);
+            codeV.setGravity(Gravity.CENTER);
+            codeV.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+            codeV.setTextIsSelectable(true);
+            Ui.add(acc, codeV, 8);
+            Ui.add(acc, codeButtons(shownCode), 10);
+        }
+        Button lg = Ui.button(this, t(R.string.btn_log), 1);
+        lg.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                screen = SCREEN_LOG;
+                render();
             }
-        }), 8);
-        Ui.add(root, lang, 16);
+        });
+        Ui.add(acc, lg, 12);
+        Ui.add(root, acc, 8);
 
-        LinearLayout th = Ui.card(this);
-        th.addView(Ui.tv(this, t(R.string.theme_title), 13, Ui.text2, true));
-        final String[] keys = new String[]{"dark", "light", "system"};
-        int cur = 0;
-        for (int i = 0; i < keys.length; i++) if (keys[i].equals(prefs.theme())) cur = i;
-        Ui.add(th, Ui.segmented(this,
-                new String[]{t(R.string.theme_dark), t(R.string.theme_light), t(R.string.theme_system)}, cur, new Ui.Pick() {
-                    public void on(int i) {
-                        prefs.setTheme(keys[i]);
-                        recreate();
-                    }
-                }), 8);
-        Ui.add(root, th, 12);
-
+        Ui.add(root, sectionTitle(t(R.string.sec_updates)), 22);
         // updates: look for a new version and install it over the current one - the account is kept
         LinearLayout up = Ui.card(this);
-        up.addView(Ui.tv(this, t(R.string.upd_title), 13, Ui.text2, true));
-        Ui.add(up, Ui.tv(this, t(R.string.upd_current, Updater.installedName(this), Updater.installedCode(this)), 15, Ui.text, false), 6);
+        up.addView(Ui.tv(this, t(R.string.upd_current, Updater.installedName(this), Updater.installedCode(this)), 15, Ui.text, false));
         Ui.add(up, body(t(R.string.upd_safe)), 6);
         updStatus = body("");
         Ui.add(up, updStatus, 12);
@@ -1248,9 +1255,55 @@ public class MainActivity extends Activity {
                         }
                     }), 8);
         }
-        Ui.add(root, up, 12);
+        Ui.add(root, up, 8);
         refreshUpdateViews();
 
+        if (Prefs.MODE_CONTROLLER.equals(prefs.mode())) {
+            Ui.add(root, sectionTitle(t(R.string.sec_alerts)), 22);
+            LinearLayout al = Ui.card(this);
+            al.addView(Ui.tv(this, t(R.string.alert_title), 13, Ui.text2, true));
+            Ui.add(al, body(t(R.string.alert_desc)), 6);
+            Ui.add(al, Ui.segmented(this, new String[]{t(R.string.alert_on), t(R.string.alert_off)},
+                    prefs.monitor() ? 0 : 1, new Ui.Pick() {
+                        public void on(int i) {
+                            prefs.setMonitor(i == 0);
+                            if (i == 0) {
+                                if (Build.VERSION.SDK_INT >= 33) askNotificationPermission();
+                                if (Build.VERSION.SDK_INT >= 21) MonitorJob.schedule(MainActivity.this);
+                            } else if (Build.VERSION.SDK_INT >= 21) {
+                                MonitorJob.cancel(MainActivity.this);
+                            }
+                            toast(t(i == 0 ? R.string.alert_enabled : R.string.alert_disabled));
+                        }
+                    }), 8);
+            Ui.add(root, al, 8);
+        }
+
+        Ui.add(root, sectionTitle(t(R.string.sec_appearance)), 22);
+        LinearLayout lang = Ui.card(this);
+        lang.addView(Ui.tv(this, t(R.string.lang_title), 13, Ui.text2, true));
+        Ui.add(lang, Ui.segmented(this, Lang.NAMES, Lang.index(this), new Ui.Pick() {
+            public void on(int i) {
+                Lang.set(MainActivity.this, Lang.CODES[i]);
+                recreate();
+            }
+        }), 8);
+
+        Ui.add(lang, Ui.tv(this, t(R.string.theme_title), 13, Ui.text2, true), 16);
+        final String[] keys = new String[]{"dark", "light", "system"};
+        int cur = 0;
+        for (int i = 0; i < keys.length; i++) if (keys[i].equals(prefs.theme())) cur = i;
+        Ui.add(lang, Ui.segmented(this,
+                new String[]{t(R.string.theme_dark), t(R.string.theme_light), t(R.string.theme_system)}, cur, new Ui.Pick() {
+                    public void on(int i) {
+                        prefs.setTheme(keys[i]);
+                        recreate();
+                    }
+                }), 8);
+
+        Ui.add(root, lang, 8);
+
+        Ui.add(root, sectionTitle(t(R.string.sec_more)), 22);
         // backup server: used automatically when the main one (ntfy.sh) is down
         final boolean isHost = Prefs.MODE_HOST.equals(prefs.mode());
         LinearLayout bk = Ui.card(this);
@@ -1295,55 +1348,22 @@ public class MainActivity extends Activity {
             String act = prefs.activeServer().length() > 0 ? prefs.activeServer() : prefs.server();
             Ui.add(bk, Ui.tv(this, t(R.string.bak_active, act), 12, Ui.text2, false), 8);
         }
-        Ui.add(root, bk, 12);
-
-        if (Prefs.MODE_CONTROLLER.equals(prefs.mode())) {
-            LinearLayout al = Ui.card(this);
-            al.addView(Ui.tv(this, t(R.string.alert_title), 13, Ui.text2, true));
-            Ui.add(al, body(t(R.string.alert_desc)), 6);
-            Ui.add(al, Ui.segmented(this, new String[]{t(R.string.alert_on), t(R.string.alert_off)},
-                    prefs.monitor() ? 0 : 1, new Ui.Pick() {
-                        public void on(int i) {
-                            prefs.setMonitor(i == 0);
-                            if (i == 0) {
-                                if (Build.VERSION.SDK_INT >= 33) askNotificationPermission();
-                                if (Build.VERSION.SDK_INT >= 21) MonitorJob.schedule(MainActivity.this);
-                            } else if (Build.VERSION.SDK_INT >= 21) {
-                                MonitorJob.cancel(MainActivity.this);
-                            }
-                            toast(t(i == 0 ? R.string.alert_enabled : R.string.alert_disabled));
-                        }
-                    }), 8);
-            Ui.add(root, al, 12);
-        }
+        final LinearLayout bkBox = bk;
+        bkBox.setVisibility(prefs.backupServer().length() > 0 ? View.VISIBLE : View.GONE);
+        final Button adv = Ui.button(this, t(R.string.adv_title), 1);
+        adv.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                bkBox.setVisibility(bkBox.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+            }
+        });
+        Ui.add(root, adv, 12);
+        Ui.add(root, bkBox, 8);
 
         LinearLayout about = Ui.card(this);
         about.addView(Ui.tv(this, t(R.string.about_title), 16, Ui.text, true));
         Ui.add(about, body(t(R.string.about_text)), 8);
         Ui.add(root, about, 12);
 
-        LinearLayout acc = Ui.card(this);
-        acc.addView(Ui.tv(this, t(R.string.account_title), 13, Ui.text2, true));
-        Ui.add(acc, Ui.tv(this, t(R.string.account_line, prefs.user()) + "  ·  "
-                + (Prefs.MODE_HOST.equals(prefs.mode()) ? t(R.string.mode_box) : t(R.string.mode_phone)), 15, Ui.text, false), 6);
-        if (Prefs.MODE_HOST.equals(prefs.mode()) && prefs.pairCode().length() == 12) {
-            String shownCode = Pairing.format(prefs.pairCode());
-            Ui.add(acc, Ui.tv(this, t(R.string.pair_add_phone), 13, Ui.text2, true), 14);
-            TextView codeV = Ui.tv(this, shownCode, 22, Ui.accent, true);
-            codeV.setGravity(Gravity.CENTER);
-            codeV.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-            codeV.setTextIsSelectable(true);
-            Ui.add(acc, codeV, 8);
-            Ui.add(acc, codeButtons(shownCode), 10);
-        }
-        Button lg = Ui.button(this, t(R.string.btn_log), 1);
-        lg.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                screen = SCREEN_LOG;
-                render();
-            }
-        });
-        Ui.add(acc, lg, 12);
         Button out = Ui.button(this, t(R.string.btn_logout), 2);
         out.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -1365,9 +1385,7 @@ public class MainActivity extends Activity {
                 render();
             }
         });
-        Ui.add(acc, out, 8);
-        Ui.add(root, acc, 12);
-
+        Ui.add(root, out, 12);
         String ver = "";
         try {
             ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;

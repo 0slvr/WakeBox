@@ -11,7 +11,7 @@
     <string name="role_box">صندوق البيت</string>
     <string name="role_phone_desc">يتحكم بحاسبتك من أي مكان.</string>
     <string name="role_box_desc">يبقى شغّالاً في البيت (مثل جهاز Android TV Box) ويوقظ حاسبتك.</string>
-    <string name="hint_mac">عنوان MAC للحاسبة (اتركه فارغاً إذا حفظته سابقاً)</string>
+    <string name="hint_mac">عنوان MAC للحاسبة (اختياري)</string>
     <string name="btn_continue">متابعة</string>
     <string name="err_credentials">اكتب اسماً ورمزاً (6 أحرف على الأقل)</string>
     <string name="err_mac_invalid">عنوان MAC غير صحيح</string>
@@ -324,4 +324,10 @@
     <string name="ago_min">قبل %1$d دقيقة</string>
     <string name="ago_hour">قبل %1$d ساعة</string>
     <string name="ago_day">قبل %1$d يوم</string>
+    <string name="sec_account">الحساب</string>
+    <string name="sec_updates">التحديثات</string>
+    <string name="sec_alerts">التنبيهات</string>
+    <string name="sec_appearance">المظهر</string>
+    <string name="sec_more">المزيد</string>
+    <string name="adv_title">متقدم: السيرفر الاحتياطي</string>
 </resources>

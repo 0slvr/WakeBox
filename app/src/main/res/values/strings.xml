@@ -12,7 +12,7 @@
     <string name="role_box">Home box</string>
     <string name="role_phone_desc">Controls your PC from anywhere.</string>
     <string name="role_box_desc">Stays on at home (for example an Android TV box) and wakes your PC.</string>
-    <string name="hint_mac">PC MAC address (leave empty if you saved it before)</string>
+    <string name="hint_mac">PC MAC address (optional)</string>
     <string name="btn_continue">Continue</string>
     <string name="err_credentials">Enter a username and a password (at least 6 characters)</string>
     <string name="err_mac_invalid">Invalid MAC address</string>
@@ -330,4 +330,10 @@
     <string name="ago_min">%1$d min ago</string>
     <string name="ago_hour">%1$d h ago</string>
     <string name="ago_day">%1$d d ago</string>
+    <string name="sec_account">Account</string>
+    <string name="sec_updates">Updates</string>
+    <string name="sec_alerts">Alerts</string>
+    <string name="sec_appearance">Appearance</string>
+    <string name="sec_more">More</string>
+    <string name="adv_title">Advanced: backup server</string>
 </resources>
