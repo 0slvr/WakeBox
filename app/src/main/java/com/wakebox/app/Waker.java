@@ -229,6 +229,8 @@ public class Waker {
     /** Results of {@link #ping}. */
     public static final int PING_ONLINE = 2;   // the home box answered
     public static final int PING_OFFLINE = 3;  // the message went out, but the home box did not answer
+    /** Why the last ping could not even reach the message server (in the user's language). */
+    public static volatile String lastFail = "";
     public static final int PING_NO_NET = 4;   // the phone itself could not reach the server
     public static final int PING_DENIED = 5;   // the home box is there, but rejected the security signature
 
@@ -246,7 +248,10 @@ public class Waker {
         String id = newId();
         long t0 = System.currentTimeMillis();
         Net.Res r = send(c, p, "PING|" + id);
-        if (!r.ok) return PING_NO_NET;
+        if (!r.ok) {
+            lastFail = r.reason(c);
+            return PING_NO_NET;
+        }
         String rep = Net.waitFor(c, p, r, "PONG|" + id + "|", 8);
         if (rep == null) return PING_OFFLINE;
         lastPingMs = System.currentTimeMillis() - t0;

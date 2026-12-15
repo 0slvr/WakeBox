@@ -395,7 +395,7 @@ public class MainActivity extends Activity {
                                         }
                                         prefs.logout();
                                         go.setEnabled(true);
-                                        if (r == Waker.PING_NO_NET) toast(t(R.string.pair_nonet));
+                                        if (r == Waker.PING_NO_NET) toast(t(R.string.pair_nonet) + "\n" + Waker.lastFail);
                                         else if (r == Waker.PING_DENIED) toast(t(R.string.pair_denied));
                                         else askLinkAnyway(u, pw, m, go);
                                     }
@@ -661,7 +661,7 @@ public class MainActivity extends Activity {
                     public void run() {
                         if (r == Waker.PING_ONLINE) toast(t(R.string.pair_ok));
                         else if (r == Waker.PING_DENIED) toast(t(R.string.pair_denied));
-                        else if (r == Waker.PING_NO_NET) toast(t(R.string.pair_nonet));
+                        else if (r == Waker.PING_NO_NET) toast(t(R.string.pair_nonet) + "\n" + Waker.lastFail);
                         else toast(t(R.string.pair_nobox));
                     }
                 });
