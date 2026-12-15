@@ -413,29 +413,79 @@ public class MainActivity extends Activity {
                         }
                         prefs.saveLogin(u, topic, host ? Prefs.MODE_HOST : Prefs.MODE_CONTROLLER, host ? "" : m);
                         prefs.setKey(keyF);
-                        if (host && Pairing.USER.equals(u)) prefs.setPairCode(pw);
-                        pairStep = 0;
-                        pairCode = "";
-                        screen = SCREEN_HOME;
                         if (host) {
-                            AppLog.add(MainActivity.this, "logged in as the home box");
-                            askNotificationPermission();
-                            HostService.start(MainActivity.this);
-                            askBattery();
-                            render();
-                        } else if (m.length() > 0) {
-                            AppLog.add(MainActivity.this, "logged in as a controller");
-                            render();
-                            loginSync(m);
-                        } else {
-                            AppLog.add(MainActivity.this, "logged in as a controller without a MAC, fetching it from the account");
-                            fetchPcsFromHost();
+                            if (Pairing.USER.equals(u)) prefs.setPairCode(pw);
+                            finishLogin(true, m);
+                            return;
                         }
-                        if (!host) verifyPairing();
+                        // A phone is only linked once the home box answers with these exact credentials.
+                        toast(t(R.string.pair_checking));
+                        final Context app = getApplicationContext();
+                        new Thread(new Runnable() {
+                            public void run() {
+                                final int r = Waker.ping(app, prefs);
+                                ui.post(new Runnable() {
+                                    public void run() {
+                                        if (r == Waker.PING_ONLINE) {
+                                            toast(t(R.string.pair_ok));
+                                            finishLogin(false, m);
+                                            return;
+                                        }
+                                        prefs.logout();
+                                        go.setEnabled(true);
+                                        if (r == Waker.PING_NO_NET) toast(t(R.string.pair_nonet));
+                                        else if (r == Waker.PING_DENIED) toast(t(R.string.pair_denied));
+                                        else askLinkAnyway(u, pw, m, go);
+                                    }
+                                });
+                            }
+                        }).start();
                     }
                 });
             }
         }).start();
+    }
+
+    private void finishLogin(boolean host, String m) {
+        pairStep = 0;
+        pairCode = "";
+        screen = SCREEN_HOME;
+        if (host) {
+            AppLog.add(this, "logged in as the home box");
+            askNotificationPermission();
+            HostService.start(this);
+            askBattery();
+            render();
+        } else if (m.length() > 0) {
+            AppLog.add(this, "logged in as a controller");
+            render();
+            loginSync(m);
+        } else {
+            AppLog.add(this, "logged in as a controller without a MAC, fetching it from the account");
+            fetchPcsFromHost();
+        }
+    }
+
+    /** The home box gave no answer: wrong code, or the box is off. Let the user retry, or link anyway on purpose. */
+    private void askLinkAnyway(final String u, final String pw, final String m, final Button go) {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(t(R.string.pair_fail_title))
+                .setMessage(t(R.string.pair_nobox))
+                .setPositiveButton(t(R.string.pair_fail_retry), null)
+                .setNegativeButton(t(R.string.pair_fail_anyway), new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        try {
+                            prefs.saveLogin(u, Crypto.topicFor(u, pw), Prefs.MODE_CONTROLLER, m);
+                            prefs.setKey(Crypto.keyFor(u, pw));
+                        } catch (Exception e) {
+                            toast(t(R.string.err_generic));
+                            return;
+                        }
+                        finishLogin(false, m);
+                        verifyPairing();
+                    }
+                })
+                .show();
     }
 
     /** A password field with a show / hide button. */
