@@ -23,14 +23,14 @@
     <string name="pair_btn_adv">Advanced: use my own name and password</string>
     <string name="pair_back">Back</string>
     <string name="pair_box_title">Pairing code</string>
-    <string name="pair_box_desc">Type this code on your phone. Save it, you need it to add any phone later.</string>
+    <string name="pair_box_desc">On your phone, tap “Scan QR code” and point it at this screen. Or type the code by hand. Save it, you need it to add any phone later.</string>
     <string name="pair_copy">Copy</string>
     <string name="pair_share">Share</string>
     <string name="pair_copied">Copied</string>
     <string name="pair_share_text">WakeBox pairing code: %1$s</string>
     <string name="pair_box_go">Start the home box</string>
     <string name="pair_phone_title">Enter the pairing code</string>
-    <string name="pair_phone_desc">Open WakeBox on the home box and type the code it shows here.</string>
+    <string name="pair_phone_desc">Open WakeBox on the home box and scan the QR code it shows. Or type the code by hand.</string>
     <string name="pair_hint_code">Pairing code (XXXX-XXXX-XXXX)</string>
     <string name="pair_paste">Paste</string>
     <string name="pair_paste_empty">Nothing copied yet</string>
@@ -343,4 +343,10 @@
     <string name="pair_fail_title">Could not link</string>
     <string name="pair_fail_retry">Check the code</string>
     <string name="pair_fail_anyway">Link anyway</string>
+    <string name="pair_scan">Scan QR code</string>
+    <string name="scan_hint">Point the camera at the QR code on the home box screen</string>
+    <string name="scan_cancel">Cancel</string>
+    <string name="scan_ok">Code scanned ✓ Tap Link to continue</string>
+    <string name="scan_no_camera">Could not open the camera. You can type the code instead.</string>
+    <string name="scan_denied">Camera permission was refused. You can type the code instead.</string>
 </resources>

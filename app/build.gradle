@@ -53,3 +53,8 @@ android {
         targetCompatibility JavaVersion.VERSION_1_8
     }
 }
+
+dependencies {
+    // QR code generation + decoding. Pure Java (no Google Play Services, no AndroidX), works down to Android 4.1.
+    implementation 'com.google.zxing:core:3.3.3'
+}

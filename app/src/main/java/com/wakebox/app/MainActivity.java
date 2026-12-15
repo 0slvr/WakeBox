@@ -6,6 +6,7 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
@@ -95,6 +96,8 @@ public class MainActivity extends Activity {
     private TextView testOut;
     private LinearLayout testBtns;
     private Button testStart;
+    private static final int REQ_SCAN = 4711;
+    private String scannedCode = null;   // code read from the home box's QR code, waiting to be put in the field
     private int pairStep = 0;        // login screen: 0 = choose, 1 = home box, 2 = phone, 3 = own name + password
     private int advRole = 0;         // role preselected on the own-name screen: 0 = phone, 1 = home box
     private String pairCode = "";   // code generated for the home box (12 chars)
@@ -171,6 +174,20 @@ public class MainActivity extends Activity {
 
     private boolean isControllerHome() {
         return prefs.loggedIn() && Prefs.MODE_CONTROLLER.equals(prefs.mode()) && screen == SCREEN_HOME;
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req == REQ_SCAN && res == RESULT_OK && data != null) {
+            String c = Pairing.extract(data.getStringExtra(ScanActivity.EXTRA_TEXT));
+            if (c != null) {
+                scannedCode = c;
+                pairStep = 2;
+                render();
+                toast(t(R.string.scan_ok));
+            }
+        }
     }
 
     @Override
@@ -569,11 +586,21 @@ public class MainActivity extends Activity {
         card.addView(Ui.tv(this, t(R.string.pair_box_title), 18, Ui.text, true));
         Ui.add(card, methodSwitch(1, false), 12);
         Ui.add(card, body(t(R.string.pair_box_desc)), 10);
+        int qrSize = Ui.dp(this, 240);
+        Bitmap qrBmp = Qr.bitmap(Qr.payload(pairCode), qrSize);
+        if (qrBmp != null) {
+            ImageView qr = new ImageView(this);
+            qr.setImageBitmap(qrBmp);
+            LinearLayout.LayoutParams qp = new LinearLayout.LayoutParams(qrSize, qrSize);
+            qp.gravity = Gravity.CENTER_HORIZONTAL;
+            qp.topMargin = Ui.dp(this, 16);
+            card.addView(qr, qp);
+        }
         TextView code = Ui.tv(this, shown, 28, Ui.accent, true);
         code.setGravity(Gravity.CENTER);
         code.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         code.setTextIsSelectable(true);
-        Ui.add(card, code, 18);
+        Ui.add(card, code, 14);
         Ui.add(card, codeButtons(shown), 14);
 
         final Button go = Ui.button(this, t(R.string.pair_box_go), 0);
@@ -627,11 +654,23 @@ public class MainActivity extends Activity {
         Ui.add(card, methodSwitch(0, false), 12);
         Ui.add(card, body(t(R.string.pair_phone_desc)), 10);
 
+        Button scan = Ui.button(this, t(R.string.pair_scan), 0);
+        scan.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                startActivityForResult(new Intent(MainActivity.this, ScanActivity.class), REQ_SCAN);
+            }
+        });
+        Ui.add(card, scan, 14);
+
         final EditText code = Ui.input(this, t(R.string.pair_hint_code), false);
         code.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
                 | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
         code.setTypeface(Typeface.MONOSPACE);
         Ui.add(card, code, 14);
+        if (scannedCode != null) {
+            code.setText(Pairing.format(scannedCode));
+            scannedCode = null;
+        }
 
         Button paste = Ui.button(this, t(R.string.pair_paste), 1);
         paste.setOnClickListener(new View.OnClickListener() {

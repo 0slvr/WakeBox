@@ -22,14 +22,14 @@
     <string name="pair_btn_adv">متقدم: أستخدم اسمي ورمزي الخاص</string>
     <string name="pair_back">رجوع</string>
     <string name="pair_box_title">رمز الربط</string>
-    <string name="pair_box_desc">اكتب هذا الرمز بجوالك. احفظه لأنك تحتاجه لإضافة أي جوال بعدين.</string>
+    <string name="pair_box_desc">من جوالك اضغط «مسح الباركود» ووجّه الكاميرا على هذه الشاشة. أو اكتب الرمز يدوياً. احفظه لأنك تحتاجه لإضافة أي جوال بعدين.</string>
     <string name="pair_copy">نسخ</string>
     <string name="pair_share">مشاركة</string>
     <string name="pair_copied">تم النسخ</string>
     <string name="pair_share_text">رمز ربط WakeBox: %1$s</string>
     <string name="pair_box_go">تشغيل صندوق البيت</string>
     <string name="pair_phone_title">اكتب رمز الربط</string>
-    <string name="pair_phone_desc">افتح WakeBox على صندوق البيت واكتب الرمز الذي يعرضه هنا.</string>
+    <string name="pair_phone_desc">افتح WakeBox على صندوق البيت وامسح الباركود الذي يعرضه. أو اكتب الرمز يدوياً.</string>
     <string name="pair_hint_code">رمز الربط (XXXX-XXXX-XXXX)</string>
     <string name="pair_paste">لصق</string>
     <string name="pair_paste_empty">ما في شي منسوخ</string>
@@ -337,4 +337,10 @@
     <string name="pair_fail_title">تعذّر الربط</string>
     <string name="pair_fail_retry">أراجع الرمز</string>
     <string name="pair_fail_anyway">اربط على أي حال</string>
+    <string name="pair_scan">مسح الباركود</string>
+    <string name="scan_hint">وجّه الكاميرا على الباركود الظاهر بشاشة صندوق البيت</string>
+    <string name="scan_cancel">إلغاء</string>
+    <string name="scan_ok">تم مسح الرمز ✓ اضغط «ربط» للمتابعة</string>
+    <string name="scan_no_camera">تعذّر فتح الكاميرا. تقدر تكتب الرمز يدوياً.</string>
+    <string name="scan_denied">تم رفض إذن الكاميرا. تقدر تكتب الرمز يدوياً.</string>
 </resources>
