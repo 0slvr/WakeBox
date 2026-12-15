@@ -1433,29 +1433,20 @@ public class MainActivity extends Activity {
         Ui.add(about, body(t(R.string.about_text)), 8);
         Ui.add(root, about, 12);
 
-        Button out = Ui.button(this, t(R.string.btn_logout), 2);
+        Button out = Ui.button(this, t(R.string.btn_logout), 1);
         out.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                Watchdog.cancel(MainActivity.this);
-                if (Build.VERSION.SDK_INT >= 21) MonitorJob.cancel(MainActivity.this);
-                stopService(new Intent(MainActivity.this, HostService.class));
-                Stealth.setHidden(MainActivity.this, false);
-                prefs.logout();
-                prefs.fbSignOut();
-                History.clear(MainActivity.this);
-                pcEdit = -1;
-                lastResult = "";
-                lastTitle = "";
-                linkBox = 0;
-                linkPc = 0;
-                for (int i = 0; i < 4; i++) { stepState[i] = 0; stepNote[i] = ""; }
-                boxState = BOX_UNKNOWN;
-                boxCheckedAt = 0;
-                screen = SCREEN_HOME;
-                render();
+                confirmLogout();
             }
         });
         Ui.add(root, out, 12);
+        Button del = Ui.button(this, t(R.string.btn_delete_account), 2);
+        del.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmDeleteAccount();
+            }
+        });
+        Ui.add(root, del, 12);
         String ver = "";
         try {
             ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
@@ -1465,6 +1456,94 @@ public class MainActivity extends Activity {
         TextView vt = Ui.tv(this, t(R.string.version_line, ver), 12, Ui.text2, false);
         vt.setGravity(Gravity.CENTER);
         Ui.add(root, vt, 16);
+    }
+
+    /** Explains what logging out does and asks for confirmation. */
+    private void confirmLogout() {
+        boolean host = Prefs.MODE_HOST.equals(prefs.mode());
+        int msg = host ? R.string.logout_msg_box
+                : (prefs.fbSignedIn() ? R.string.logout_msg_phone_acct : R.string.logout_msg_phone_local);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(t(R.string.logout_title))
+                .setMessage(t(msg))
+                .setNegativeButton(t(R.string.logout_cancel), null)
+                .setPositiveButton(t(R.string.logout_go), new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        wipeThisDevice();
+                    }
+                })
+                .show();
+    }
+
+    /** Explains what deleting the account does (it cannot be undone) and asks for confirmation. */
+    private void confirmDeleteAccount() {
+        boolean host = Prefs.MODE_HOST.equals(prefs.mode());
+        String msg = t(host ? R.string.del_msg_box : R.string.del_msg_phone);
+        if (prefs.fbSignedIn()) msg = msg + "\n\n" + t(R.string.del_msg_online);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(t(R.string.del_title))
+                .setMessage(msg)
+                .setNegativeButton(t(R.string.logout_cancel), null)
+                .setPositiveButton(t(R.string.del_go), new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        doDeleteAccount();
+                    }
+                })
+                .show();
+    }
+
+    private void doDeleteAccount() {
+        if (!prefs.fbSignedIn()) {
+            wipeThisDevice();
+            toast(t(R.string.del_ok));
+            return;
+        }
+        toast(t(R.string.del_working));
+        final Context app = getApplicationContext();
+        new Thread(new Runnable() {
+            public void run() {
+                final Fb.Res r = Fb.deleteAccount(app, prefs);
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (r.ok) {
+                            wipeThisDevice();
+                            toast(t(R.string.del_ok));
+                            return;
+                        }
+                        String why;
+                        if ("CREDENTIAL_TOO_OLD_LOGIN_AGAIN".equals(r.error) || "TOKEN_EXPIRED".equals(r.error)) why = t(R.string.del_fail_login);
+                        else if ("NETWORK".equals(r.error)) why = t(R.string.del_fail_net);
+                        else why = t(R.string.del_fail_other) + "\n" + r.error;
+                        new android.app.AlertDialog.Builder(MainActivity.this)
+                                .setTitle(t(R.string.del_fail_title))
+                                .setMessage(why)
+                                .setPositiveButton(android.R.string.ok, null)
+                                .show();
+                    }
+                });
+            }
+        }).start();
+    }
+
+    /** Forgets everything on this device (account sign-in, box link, computers, history) and goes back to the start. */
+    private void wipeThisDevice() {
+        Watchdog.cancel(this);
+        if (Build.VERSION.SDK_INT >= 21) MonitorJob.cancel(this);
+        stopService(new Intent(this, HostService.class));
+        Stealth.setHidden(this, false);
+        prefs.logout();
+        prefs.fbSignOut();
+        History.clear(this);
+        pcEdit = -1;
+        lastResult = "";
+        lastTitle = "";
+        linkBox = 0;
+        linkPc = 0;
+        for (int i = 0; i < 4; i++) { stepState[i] = 0; stepNote[i] = ""; }
+        boxState = BOX_UNKNOWN;
+        boxCheckedAt = 0;
+        screen = SCREEN_HOME;
+        render();
     }
 
     // ---------------- log ----------------

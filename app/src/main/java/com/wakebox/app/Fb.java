@@ -77,7 +77,7 @@ public class Fb {
         return st.length() > 0 ? st : "ERROR";
     }
 
-    /** method: GET, POST or PATCH (PATCH is sent as POST + override header: old Android cannot send PATCH). */
+    /** method: GET, POST, PATCH or DELETE (PATCH and DELETE are sent as POST + override header: old Android cannot send them). */
     private static Res call(Context c, String method, String url, String bearer, String body, String type) {
         Res r = new Res();
         HttpURLConnection con = null;
@@ -86,7 +86,7 @@ public class Fb {
             con.setConnectTimeout(12000);
             con.setReadTimeout(15000);
             con.setRequestMethod("GET".equals(method) ? "GET" : "POST");
-            if ("PATCH".equals(method)) con.setRequestProperty("X-HTTP-Method-Override", "PATCH");
+            if ("PATCH".equals(method) || "DELETE".equals(method)) con.setRequestProperty("X-HTTP-Method-Override", method);
             if (bearer != null) con.setRequestProperty("Authorization", "Bearer " + bearer);
             if (body != null) {
                 byte[] b = body.getBytes("UTF-8");
@@ -391,6 +391,35 @@ public class Fb {
                 }
             }
             return r;
+        } catch (Exception e) {
+            return bad;
+        }
+    }
+
+    // ---------------- delete the whole online account ----------------
+
+    /**
+     * Permanently deletes the online account: the sign-in account first (it is the step that can ask for a recent
+     * login, so nothing is lost if it fails), then the saved data (users/uid) and the username (usernames/name),
+     * using the token we already hold. error = CREDENTIAL_TOO_OLD_LOGIN_AGAIN when a fresh login is needed,
+     * NETWORK when there is no connection.
+     */
+    public static Res deleteAccount(Context c, Prefs p) {
+        Res bad = new Res();
+        bad.error = "NETWORK";
+        String tok = token(c, p);
+        if (tok == null) return bad;
+        String name = p.fbUser();
+        String uid = p.fbUid();
+        try {
+            Res r = callJson(c, "POST", AUTH + "accounts:delete?key=" + API_KEY, null, new JSONObject().put("idToken", tok));
+            if (!r.ok && !"USER_NOT_FOUND".equals(r.error)) return r;
+            if (name.length() > 0) call(c, "DELETE", DOCS + "usernames/" + name, tok, "", "application/json; charset=UTF-8");
+            if (uid.length() > 0) call(c, "DELETE", DOCS + "users/" + uid, tok, "", "application/json; charset=UTF-8");
+            Res done = new Res();
+            done.ok = true;
+            done.code = 200;
+            return done;
         } catch (Exception e) {
             return bad;
         }

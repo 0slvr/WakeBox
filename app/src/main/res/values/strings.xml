@@ -390,4 +390,22 @@
     <string name="change_box_msg">Link this phone to a different home box? Your online account and your computers stay. You will scan the new box’s QR code.</string>
     <string name="change_box_go">Change</string>
     <string name="acct_btn_out">Sign out of the account</string>
+    <string name="logout_title">Log out of this phone?</string>
+    <string name="logout_msg_phone_acct">This only affects this phone. It forgets the home box link, your computers and the history, so you cannot wake your PC from here until you log in again.\n\nYour online account is not deleted. Log in again with the same username and password and everything comes back.\n\nThe home box and your other phones are not affected.</string>
+    <string name="logout_msg_phone_local">This phone is not signed in to an online account, so logging out deletes the home box link, your computers and the history from this phone. To link it again you will need the home box code or its QR code.\n\nThe home box and your other phones are not affected.</string>
+    <string name="logout_msg_box">This is the home box. Logging out stops it from listening, so no phone can wake your PC until you log in again on this device.\n\nYour phones stay linked and your online account is not deleted.</string>
+    <string name="logout_go">Log out</string>
+    <string name="logout_cancel">Cancel</string>
+    <string name="btn_delete_account">Delete account</string>
+    <string name="del_title">Delete account?</string>
+    <string name="del_msg_phone">This removes the home box link, your computers and the history from this phone and signs it out. The home box and your other phones are not affected.</string>
+    <string name="del_msg_box">This is the home box. Deleting stops it from listening, so no phone can wake your PC until you set this box up again.</string>
+    <string name="del_msg_online">Your online account (username, saved home box link and computers) will also be permanently deleted from the server. This cannot be undone, and you will not be able to log in with this username again.</string>
+    <string name="del_go">Delete forever</string>
+    <string name="del_working">Deleting the account…</string>
+    <string name="del_ok">Account deleted</string>
+    <string name="del_fail_title">Could not delete the account</string>
+    <string name="del_fail_login">For security, deleting an account needs a recent login. Sign out of the account in the Account section, log in again, then delete it right away. Nothing was deleted.</string>
+    <string name="del_fail_net">No internet connection, so nothing was deleted. Try again when you are online.</string>
+    <string name="del_fail_other">Something went wrong and nothing was deleted on this phone.</string>
 </resources>
