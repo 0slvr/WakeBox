@@ -386,5 +386,8 @@
     <string name="acct_no_email_line">No email linked. A forgotten password cannot be reset.</string>
     <string name="acct_btn_link_email">Link an email</string>
     <string name="acct_email_linked">Email linked ✓</string>
+    <string name="btn_change_box">Change home box</string>
+    <string name="change_box_msg">Link this phone to a different home box? Your online account and your computers stay. You will scan the new box’s QR code.</string>
+    <string name="change_box_go">Change</string>
     <string name="acct_btn_out">Sign out of the account</string>
 </resources>

@@ -231,6 +231,13 @@ public class Prefs {
     public String boxCode() { return sp.getString("boxcode", ""); }
     public void setBoxCode(String c) { sp.edit().putString("boxcode", c).commit(); }
 
+    /** Unlink the home box only: the computers, the online account, language and theme stay. */
+    public void unlinkBox() {
+        AccountSafe.forget(appCtx);   // otherwise the safety copy would bring the old box back
+        sp.edit().remove("user").remove("topic").remove("mode").remove("key").remove("paircode").remove("boxcode")
+                .remove("boxseen").remove("activesrv").remove("activeat").commit();
+    }
+
     /** Forget the account but keep language and theme. */
     public void logout() {
         AccountSafe.forget(appCtx);   // a real logout: the safety copy must go too

@@ -380,5 +380,8 @@
     <string name="acct_no_email_line">ماكو إيميل مربوط. إذا نسيت كلمة السر ما تنسترجع.</string>
     <string name="acct_btn_link_email">ربط إيميل</string>
     <string name="acct_email_linked">انربط الإيميل ✓</string>
+    <string name="btn_change_box">تغيير صندوق البيت</string>
+    <string name="change_box_msg">تربط هذا الجوال بصندوق ثاني؟ حسابك الأونلاين وحاسباتك تبقى. تمسح باركود الصندوق الجديد.</string>
+    <string name="change_box_go">تغيير</string>
     <string name="acct_btn_out">تسجيل الخروج من الحساب</string>
 </resources>

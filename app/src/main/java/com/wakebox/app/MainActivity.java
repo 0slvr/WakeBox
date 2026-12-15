@@ -1223,6 +1223,32 @@ public class MainActivity extends Activity {
         });
         Ui.add(acc, lg, 12);
         if (!Prefs.MODE_HOST.equals(prefs.mode())) {
+            Button cb = Ui.button(this, t(R.string.btn_change_box), 1);
+            cb.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    new android.app.AlertDialog.Builder(MainActivity.this)
+                            .setTitle(t(R.string.btn_change_box))
+                            .setMessage(t(R.string.change_box_msg))
+                            .setNegativeButton(t(R.string.pair_back), null)
+                            .setPositiveButton(t(R.string.change_box_go), new android.content.DialogInterface.OnClickListener() {
+                                public void onClick(android.content.DialogInterface d, int w) {
+                                    prefs.unlinkBox();
+                                    boxState = BOX_UNKNOWN;
+                                    boxCheckedAt = 0;
+                                    linkBox = 0;
+                                    for (int i = 0; i < 4; i++) { stepState[i] = 0; stepNote[i] = ""; }
+                                    lastResult = "";
+                                    lastTitle = "";
+                                    pairCode = "";
+                                    pairStep = 2;   // straight to "scan the new box's QR code"
+                                    screen = SCREEN_HOME;
+                                    render();
+                                }
+                            })
+                            .show();
+                }
+            });
+            Ui.add(acc, cb, 10);
             Ui.add(acc, Ui.tv(this, t(R.string.acct_sec), 13, Ui.text2, true), 18);
             if (prefs.fbSignedIn()) {
                 final boolean noMail = Fb.isNoMail(prefs.fbEmail());
