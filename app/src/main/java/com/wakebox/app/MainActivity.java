@@ -1469,6 +1469,14 @@ public class MainActivity extends Activity {
     }
 
     private void doDeleteAccount() {
+        runDelete(null);
+    }
+
+    /**
+     * Deletes the account. If relogPass is given, the password is first used to sign in again (a fresh login is
+     * what the server asks for before it deletes an account), so the user never has to leave this flow.
+     */
+    private void runDelete(final String relogPass) {
         if (!prefs.fbSignedIn()) {
             wipeThisDevice();
             toast(t(R.string.del_ok));
@@ -1478,18 +1486,34 @@ public class MainActivity extends Activity {
         final Context app = getApplicationContext();
         new Thread(new Runnable() {
             public void run() {
-                final Fb.Res r = Fb.deleteAccount(app, prefs);
+                Fb.Res r;
+                if (relogPass != null) {
+                    String name = prefs.fbUser();                       // signIn clears it, and delete needs it
+                    Fb.Res s = Fb.signIn(app, prefs, prefs.fbEmail(), relogPass);
+                    if (name.length() > 0) prefs.fbSetUser(name);
+                    r = s.ok ? Fb.deleteAccount(app, prefs) : s;
+                } else {
+                    r = Fb.deleteAccount(app, prefs);
+                }
+                final Fb.Res res = r;
+                final boolean retried = relogPass != null;
                 ui.post(new Runnable() {
                     public void run() {
-                        if (r.ok) {
+                        if (res.ok) {
                             wipeThisDevice();
                             toast(t(R.string.del_ok));
                             return;
                         }
+                        boolean tooOld = "CREDENTIAL_TOO_OLD_LOGIN_AGAIN".equals(res.error) || "TOKEN_EXPIRED".equals(res.error);
+                        if (tooOld && !retried) {
+                            askPasswordThenDelete();
+                            return;
+                        }
                         String why;
-                        if ("CREDENTIAL_TOO_OLD_LOGIN_AGAIN".equals(r.error) || "TOKEN_EXPIRED".equals(r.error)) why = t(R.string.del_fail_login);
-                        else if ("NETWORK".equals(r.error)) why = t(R.string.del_fail_net);
-                        else why = t(R.string.del_fail_other) + "\n" + r.error;
+                        if (tooOld) why = t(R.string.del_fail_login);
+                        else if ("NETWORK".equals(res.error)) why = t(R.string.del_fail_net);
+                        else if (retried && !tooOld && isLoginError(res.error)) why = acctError(res.error);
+                        else why = t(R.string.del_fail_other) + "\n" + res.error;
                         new android.app.AlertDialog.Builder(MainActivity.this)
                                 .setTitle(t(R.string.del_fail_title))
                                 .setMessage(why)
@@ -1499,6 +1523,36 @@ public class MainActivity extends Activity {
                 });
             }
         }).start();
+    }
+
+    private boolean isLoginError(String e) {
+        return e != null && (e.contains("PASSWORD") || e.contains("CREDENTIALS") || e.contains("EMAIL") || e.contains("TOO_MANY"));
+    }
+
+    /** The server wants a fresh login before deleting: ask for the password here and carry on with the delete. */
+    private void askPasswordThenDelete() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(this, 20);
+        box.setPadding(pad, pad / 2, pad, 0);
+        Ui.add(box, body(t(R.string.del_relogin_msg, prefs.fbEmail())), 8);
+        final EditText pw = Ui.input(this, t(R.string.hint_password), true);
+        Ui.add(box, pw, 10);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(t(R.string.del_relogin_title))
+                .setView(box)
+                .setNegativeButton(t(R.string.del_cancel), null)
+                .setPositiveButton(t(R.string.del_relogin_go), new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        String pass = pw.getText().toString();
+                        if (pass.length() == 0) {
+                            toast(t(R.string.err_credentials));
+                            return;
+                        }
+                        runDelete(pass);
+                    }
+                })
+                .show();
     }
 
     /** Forgets everything on this device (account sign-in, box link, computers, history) and goes back to the start. */

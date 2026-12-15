@@ -400,6 +400,9 @@
     <string name="del_ok">Account deleted</string>
     <string name="del_fail_title">Could not delete the account</string>
     <string name="del_fail_login">For security, deleting an account needs a recent login. Sign out of the account in the Account section, log in again, then delete it right away. Nothing was deleted.</string>
+    <string name="del_relogin_title">Confirm it’s you</string>
+    <string name="del_relogin_msg">For security, deleting an account needs a fresh login. Enter the password of %1$s to confirm and delete the account.</string>
+    <string name="del_relogin_go">Confirm and delete</string>
     <string name="del_fail_net">No internet connection, so nothing was deleted. Try again when you are online.</string>
     <string name="del_fail_other">Something went wrong and nothing was deleted on this phone.</string>
 </resources>

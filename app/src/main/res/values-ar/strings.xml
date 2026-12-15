@@ -394,6 +394,9 @@
     <string name="del_ok">انحذف الحساب</string>
     <string name="del_fail_title">ما قدرنا نحذف الحساب</string>
     <string name="del_fail_login">لأسباب أمنية، حذف الحساب يحتاج تسجيل دخول حديث. اطلع من الحساب في قسم الحساب، سجّل دخول مرة ثانية، وبعدها احذفه مباشرة. ما انحذف شي.</string>
+    <string name="del_relogin_title">تأكيد الهوية</string>
+    <string name="del_relogin_msg">لأسباب أمنية، حذف الحساب يحتاج تسجيل دخول جديد. اكتب كلمة سر %1$s للتأكيد وحذف الحساب.</string>
+    <string name="del_relogin_go">تأكيد واحذف</string>
     <string name="del_fail_net">ما فيه إنترنت، فما انحذف شي. جرّب مرة ثانية وأنت أونلاين.</string>
     <string name="del_fail_other">صار خطأ وما انحذف شي من هذا الجوال.</string>
 </resources>
