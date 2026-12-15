@@ -121,7 +121,6 @@
     <string name="about_title">How it works</string>
     <string name="about_text">Your phone sends a private message over the internet to a small device that stays on at home — the home box. The home box then wakes your PC with Wake-on-LAN inside your home network.\n\nThat is why you don’t need a public or private IP address, port forwarding or a VPN. You only need the home box running 24/7.</string>
     <string name="account_title">Account</string>
-    <string name="btn_logout">Log out</string>
     <string name="version_line">Version %1$s</string>
 
     <!-- Home test -->
@@ -165,7 +164,7 @@
     <string name="btn_show_icon">Show app icon</string>
     <string name="icon_hidden">Icon hidden. The app keeps running.</string>
     <string name="icon_shown">Icon shown again.</string>
-    <string name="hide_hint">With the icon hidden you can still open the app by tapping its small notification (pull down the notification shade). Logging out shows the icon again. The app starts by itself after every restart or power cut, as long as the box has no screen lock.</string>
+    <string name="hide_hint">With the icon hidden you can still open the app by tapping its small notification (pull down the notification shade). Deleting the account shows the icon again. The app starts by itself after every restart or power cut, as long as the box has no screen lock.</string>
 
     <!-- Detailed status -->
     <string name="title_ok">Wake signal sent</string>
@@ -224,18 +223,18 @@
 
     <!-- Secure mode -->
     <string name="title_auth">The home box refused the command</string>
-    <string name="res_auth">The home box answered, but rejected the security signature. Log out and log in again on this phone and on the home box, using the same username and password.</string>
+    <string name="res_auth">The home box answered, but rejected the security signature. On this phone and on the home box, tap Delete account at the bottom of Settings, then set both up again with the same username and password.</string>
     <string name="title_time">This phone’s clock is wrong</string>
     <string name="res_time">The home box rejected the command because this phone’s date and time differ from the real time by more than 2 minutes. Turn on automatic date &amp; time in the phone settings.</string>
     <string name="step_send_auth">Rejected (security signature)</string>
     <string name="step_send_time">Rejected (phone clock is off)</string>
     <string name="box_denied">Home box: online, but refuses commands</string>
-    <string name="box_denied_auth">The home box answered but rejected the security signature. Log out and log in again on this phone and on the home box with the same username and password.</string>
+    <string name="box_denied_auth">The home box answered but rejected the security signature. On this phone and on the home box, tap Delete account at the bottom of Settings, then set both up again with the same username and password.</string>
     <string name="box_denied_time">The home box rejected the command because this phone’s clock is wrong. Turn on automatic date &amp; time.</string>
-    <string name="mac_auth_fail">Saved on this phone only. The home box refused the command (security) — log out and log in again on this phone.</string>
-    <string name="sec_off_phone">Secure mode is off on this phone, so a home box that has it on will refuse your commands. Log out and log in again to turn it on.</string>
+    <string name="mac_auth_fail">Saved on this phone only. The home box refused the command (security) — tap Delete account at the bottom of Settings and set this phone up again.</string>
+    <string name="sec_off_phone">Secure mode is off on this phone, so a home box that has it on will refuse your commands. Tap Delete account at the bottom of Settings and set this phone up again to turn it on.</string>
     <string name="sec_on_box">Secure mode: on — only commands signed with your password are accepted.</string>
-    <string name="sec_off_box">Secure mode: off — anyone who knows the channel name could send commands. Log out and log in again on this box to turn it on.</string>
+    <string name="sec_off_box">Secure mode: off — anyone who knows the channel name could send commands. Tap Delete account at the bottom of Settings on this box and set it up again to turn it on.</string>
 
     <!-- Activity list -->
     <string name="log_tab_activity">Activity</string>
@@ -390,18 +389,13 @@
     <string name="change_box_msg">Link this phone to a different home box? Your online account and your computers stay. You will scan the new box’s QR code.</string>
     <string name="change_box_go">Change</string>
     <string name="acct_btn_out">Sign out of the account</string>
-    <string name="logout_title">Log out of this phone?</string>
-    <string name="logout_msg_phone_acct">This only affects this phone. It forgets the home box link, your computers and the history, so you cannot wake your PC from here until you log in again.\n\nYour online account is not deleted. Log in again with the same username and password and everything comes back.\n\nThe home box and your other phones are not affected.</string>
-    <string name="logout_msg_phone_local">This phone is not signed in to an online account, so logging out deletes the home box link, your computers and the history from this phone. To link it again you will need the home box code or its QR code.\n\nThe home box and your other phones are not affected.</string>
-    <string name="logout_msg_box">This is the home box. Logging out stops it from listening, so no phone can wake your PC until you log in again on this device.\n\nYour phones stay linked and your online account is not deleted.</string>
-    <string name="logout_go">Log out</string>
-    <string name="logout_cancel">Cancel</string>
     <string name="btn_delete_account">Delete account</string>
     <string name="del_title">Delete account?</string>
     <string name="del_msg_phone">This removes the home box link, your computers and the history from this phone and signs it out. The home box and your other phones are not affected.</string>
     <string name="del_msg_box">This is the home box. Deleting stops it from listening, so no phone can wake your PC until you set this box up again.</string>
     <string name="del_msg_online">Your online account (username, saved home box link and computers) will also be permanently deleted from the server. This cannot be undone, and you will not be able to log in with this username again.</string>
     <string name="del_go">Delete forever</string>
+    <string name="del_cancel">Cancel</string>
     <string name="del_working">Deleting the account…</string>
     <string name="del_ok">Account deleted</string>
     <string name="del_fail_title">Could not delete the account</string>

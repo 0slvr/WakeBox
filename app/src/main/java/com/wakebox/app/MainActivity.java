@@ -1433,13 +1433,6 @@ public class MainActivity extends Activity {
         Ui.add(about, body(t(R.string.about_text)), 8);
         Ui.add(root, about, 12);
 
-        Button out = Ui.button(this, t(R.string.btn_logout), 1);
-        out.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                confirmLogout();
-            }
-        });
-        Ui.add(root, out, 12);
         Button del = Ui.button(this, t(R.string.btn_delete_account), 2);
         del.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -1458,23 +1451,6 @@ public class MainActivity extends Activity {
         Ui.add(root, vt, 16);
     }
 
-    /** Explains what logging out does and asks for confirmation. */
-    private void confirmLogout() {
-        boolean host = Prefs.MODE_HOST.equals(prefs.mode());
-        int msg = host ? R.string.logout_msg_box
-                : (prefs.fbSignedIn() ? R.string.logout_msg_phone_acct : R.string.logout_msg_phone_local);
-        new android.app.AlertDialog.Builder(this)
-                .setTitle(t(R.string.logout_title))
-                .setMessage(t(msg))
-                .setNegativeButton(t(R.string.logout_cancel), null)
-                .setPositiveButton(t(R.string.logout_go), new android.content.DialogInterface.OnClickListener() {
-                    public void onClick(android.content.DialogInterface d, int w) {
-                        wipeThisDevice();
-                    }
-                })
-                .show();
-    }
-
     /** Explains what deleting the account does (it cannot be undone) and asks for confirmation. */
     private void confirmDeleteAccount() {
         boolean host = Prefs.MODE_HOST.equals(prefs.mode());
@@ -1483,7 +1459,7 @@ public class MainActivity extends Activity {
         new android.app.AlertDialog.Builder(this)
                 .setTitle(t(R.string.del_title))
                 .setMessage(msg)
-                .setNegativeButton(t(R.string.logout_cancel), null)
+                .setNegativeButton(t(R.string.del_cancel), null)
                 .setPositiveButton(t(R.string.del_go), new android.content.DialogInterface.OnClickListener() {
                     public void onClick(android.content.DialogInterface d, int w) {
                         doDeleteAccount();

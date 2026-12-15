@@ -173,7 +173,7 @@ public class HostService extends Service {
             Prefs p = new Prefs(this);
             if (p.key().length() == 0 && !legacyLogged) {
                 legacyLogged = true;
-                AppLog.add(this, "secure mode is OFF (logged in before it existed) - log out and log in again to turn it on");
+                AppLog.add(this, "secure mode is OFF (logged in before it existed) - tap Delete account in Settings and set it up again to turn it on");
             }
             int auth = Auth.verify(p.key(), msg, o.optLong("time", 0));
             if (auth != Auth.OK) {
