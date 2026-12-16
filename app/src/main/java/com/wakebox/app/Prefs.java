@@ -60,11 +60,11 @@ public class Prefs {
     public String user() { return sp.getString("user", ""); }
     public String topic() { return sp.getString("topic", ""); }
     public String mode() { return sp.getString("mode", MODE_CONTROLLER); }
-    public String server() { return sp.getString("server", "https://ntfy.sh"); }
+    public String server() { return sp.getString("server", Rtdb.URL); }
 
     // ---- backup server (used when the main one is down; the home box listens on both) ----
 
-    public String backupServer() { return sp.getString("backupserver", ""); }
+    public String backupServer() { return sp.getString("backupserver", "https://ntfy.sh"); }
     public void setBackupServer(String s) { sp.edit().putString("backupserver", s).commit(); }
 
     /** The server that worked last ("" = the main one) and since when we have been using it. */

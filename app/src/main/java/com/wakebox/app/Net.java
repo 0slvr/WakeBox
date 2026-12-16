@@ -109,6 +109,7 @@ public class Net {
     }
 
     public static Res publish(Context c, String server, String topic, String body) {
+        if (Rtdb.is(server)) return Rtdb.publish(c, server, topic, body);
         Res r = new Res();
         HttpURLConnection con = null;
         try {
@@ -211,10 +212,10 @@ public class Net {
         HttpURLConnection con = null;
         long end = System.currentTimeMillis() + seconds * 1000L;
         try {
-            con = open(c, server + "/" + topic + "/json?since=" + since);
+            con = listenOpen(c, server, topic, since, false);
             con.setConnectTimeout(8000);
             con.setReadTimeout(seconds * 1000 + 2000);
-            BufferedReader r = new BufferedReader(new InputStreamReader(con.getInputStream(), "UTF-8"));
+            BufferedReader r = listenRead(con, server, since, false);
             String line = null;
             while (System.currentTimeMillis() < end && (line = r.readLine()) != null) {
                 try {
@@ -236,6 +237,22 @@ public class Net {
             if (con != null) con.disconnect();
         }
         return null;
+    }
+
+    /** Opens a connection that listens on a channel. since: null = only new messages. */
+    public static HttpURLConnection listenOpen(Context c, String server, String topic, String since, boolean poll) throws IOException {
+        if (Rtdb.is(server)) {
+            HttpURLConnection con = open(c, Rtdb.listenUrl(server, topic, since));
+            if (!poll) con.setRequestProperty("Accept", "text/event-stream");
+            return con;
+        }
+        String q = poll ? "?poll=1&since=" + since : (since != null ? "?since=" + since : "");
+        return open(c, server + "/" + topic + "/json" + q);
+    }
+
+    public static BufferedReader listenRead(HttpURLConnection con, String server, String since, boolean poll) throws IOException {
+        if (Rtdb.is(server)) return Rtdb.reader(con, since, poll);
+        return new BufferedReader(new InputStreamReader(con.getInputStream(), "UTF-8"));
     }
 
     /** Waits for a message that starts with prefix on one explicit channel (used for pairing invites). */
@@ -261,10 +278,10 @@ public class Net {
     private static String pollOnce(Context c, String server, String topic, String since, String prefix) {
         HttpURLConnection con = null;
         try {
-            con = open(c, server + "/" + topic + "/json?poll=1&since=" + since);
+            con = listenOpen(c, server, topic, since, true);
             con.setConnectTimeout(8000);
             con.setReadTimeout(8000);
-            BufferedReader r = new BufferedReader(new InputStreamReader(con.getInputStream(), "UTF-8"));
+            BufferedReader r = listenRead(con, server, since, true);
             String line;
             while ((line = r.readLine()) != null) {
                 try {
@@ -294,29 +311,8 @@ public class Net {
         if (sm != null) return sm;
         if (!failed[0]) return null;
         while (System.currentTimeMillis() < end) {
-            HttpURLConnection con = null;
-            try {
-                con = open(c, p.server() + "/" + p.topic() + "/json?poll=1&since=" + since);
-                con.setConnectTimeout(8000);
-                con.setReadTimeout(8000);
-                BufferedReader r = new BufferedReader(new InputStreamReader(con.getInputStream(), "UTF-8"));
-                String line;
-                while ((line = r.readLine()) != null) {
-                    try {
-                        JSONObject o = new JSONObject(line);
-                        if ("message".equals(o.optString("event"))) {
-                            String m = o.optString("message");
-                            if (m.startsWith(prefix)) return m;
-                        }
-                    } catch (Exception e) {
-                        // skip a line that is not JSON
-                    }
-                }
-            } catch (Exception e) {
-                // try again until the time is over
-            } finally {
-                if (con != null) con.disconnect();
-            }
+            String m = pollOnce(c, p.server(), p.topic(), since, prefix);
+            if (m != null) return m;
             try {
                 Thread.sleep(pollMs);
             } catch (InterruptedException e) {

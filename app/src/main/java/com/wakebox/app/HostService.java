@@ -113,13 +113,13 @@ public class HostService extends Service {
         while (running) {
             HttpURLConnection con = null;
             try {
-                con = Net.open(this, server + "/" + p.topic() + "/json");
+                con = Net.listenOpen(this, server, p.topic(), null, false);
                 con.setConnectTimeout(15000);
                 con.setReadTimeout(100000);
                 synchronized (conns) {
                     conns.add(con);
                 }
-                BufferedReader r = new BufferedReader(new InputStreamReader(con.getInputStream(), "UTF-8"));
+                BufferedReader r = Net.listenRead(con, server, null, false);
                 String line;
                 while (running && (line = r.readLine()) != null) {
                     backoff = 2000;

@@ -156,11 +156,11 @@ public class Invite {
         try {
             long left = s.expires - System.currentTimeMillis();
             if (left <= 0 || s.cancelled) return;
-            con = Net.open(c, srv + "/" + s.topic + "/json?since=all");
+            con = Net.listenOpen(c, srv, s.topic, "all", false);
             con.setConnectTimeout(8000);
             con.setReadTimeout((int) left + 2000);
             s.track(con);
-            BufferedReader r = new BufferedReader(new InputStreamReader(con.getInputStream(), "UTF-8"));
+            BufferedReader r = Net.listenRead(con, srv, "all", false);
             String line;
             while (!s.cancelled && !joined.get() && System.currentTimeMillis() < s.expires && (line = r.readLine()) != null) {
                 JSONObject o;
