@@ -103,7 +103,8 @@ public class MainActivity extends Activity {
     private TextView boxDot;
     private TextView boxText;
     private TextView boxSub;
-    private TextView headSub, retryLink;
+    private TextView headSub, retryLink, stopLink;
+    private int wakeGen;
     private View boxCard;
     private final java.util.Set<String> openSections = new java.util.HashSet<String>();
     private final Runnable autoCheck = new Runnable() {
@@ -407,6 +408,7 @@ public class MainActivity extends Activity {
         boxSub = null;
         headSub = null;
         retryLink = null;
+        stopLink = null;
         boxCard = null;
         updStatus = null;
         updBar = null;
@@ -1140,6 +1142,7 @@ public class MainActivity extends Activity {
             for (int i = 0; i < 4; i++) if (stepState[i] != 0) show = true;
             detailBox.setVisibility(show ? View.VISIBLE : View.GONE);
         }
+        if (stopLink != null) stopLink.setVisibility(sending && stepState[3] == 1 ? View.VISIBLE : View.GONE);
         if (retryLink != null) retryLink.setVisibility(!sending && (linkPc == 3 || linkBox == 3) ? View.VISIBLE : View.GONE);
         if (guideLink != null) guideLink.setVisibility(!sending && linkPc == 3 ? View.VISIBLE : View.GONE);
     }
@@ -1429,6 +1432,19 @@ public class MainActivity extends Activity {
         });
         retryLink.setGravity(Gravity.CENTER);
         Ui.add(detailBox, retryLink, 6);
+        stopLink = Ui.link(this, t(R.string.btn_stop_wait), new View.OnClickListener() {
+            public void onClick(View v) {
+                wakeGen++;
+                sending = false;
+                linkPc = 0;
+                lastTitle = "";
+                lastResult = "";
+                for (int i = 0; i < 4; i++) { stepState[i] = 0; stepNote[i] = ""; }
+                refreshHero();
+            }
+        });
+        stopLink.setGravity(Gravity.CENTER);
+        Ui.add(detailBox, stopLink, 6);
         Ui.add(root, hero, 12);
         Ui.add(root, detailBox, 12);
         refreshHero();
@@ -2267,7 +2283,6 @@ public class MainActivity extends Activity {
 
         // delete account is not shown straight away: it sits behind "More options"
         final Button del = Ui.button(this, t(R.string.btn_delete_account), 2);
-        del.setVisibility(View.GONE);
         del.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 confirmDeleteAccount();
@@ -2279,12 +2294,6 @@ public class MainActivity extends Activity {
         moreRow.addView(Ui.link(this, t(R.string.adv_title), new View.OnClickListener() {
             public void onClick(View v) {
                 advBox.setVisibility(advBox.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
-            }
-        }));
-        moreRow.addView(Ui.link(this, t(R.string.btn_more_options), new View.OnClickListener() {
-            public void onClick(View v) {
-                del.setVisibility(View.VISIBLE);
-                v.setVisibility(View.GONE);
             }
         }));
         Ui.add(root, moreRow, 8);
@@ -2972,6 +2981,7 @@ public class MainActivity extends Activity {
         if (sending) return;
         final Context app = getApplicationContext();
         sending = true;
+        final int gen = ++wakeGen;
         linkBox = 1;
         linkPc = 0;
         lastResult = "";
@@ -2987,7 +2997,7 @@ public class MainActivity extends Activity {
                         final String n0 = live.noteNet, n1 = live.noteBox, n2 = live.noteSend, n3 = live.notePc;
                         ui.post(new Runnable() {
                             public void run() {
-                                if (!sending) return;
+                                if (!sending || gen != wakeGen) return;
                                 linkBox = a;
                                 linkPc = b;
                                 stepState[0] = s0; stepState[1] = s1; stepState[2] = s2; stepState[3] = s3;
@@ -2999,6 +3009,7 @@ public class MainActivity extends Activity {
                 });
                 ui.post(new Runnable() {
                     public void run() {
+                        if (gen != wakeGen) return;
                         sending = false;
                         if (o.stepPc == 2) {
                             pcUp.put(prefs.mac(), Integer.valueOf(1));

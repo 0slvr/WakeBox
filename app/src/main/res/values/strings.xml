@@ -145,7 +145,7 @@
     <string name="t_sending">Sending the wake signal straight from the phone…</string>
     <string name="t_sent">Sent %1$d packets to %2$d broadcast addresses (%3$s)</string>
     <string name="t_send_fail">The phone couldn’t send the signal (the network blocks broadcasts).</string>
-    <string name="t_waiting">Waiting for the PC to start (up to 90 seconds)…</string>
+    <string name="t_waiting">Waiting for the PC to start…</string>
     <string name="t_success">The PC started after %1$d seconds. The MAC address and wake settings are correct.</string>
     <string name="t_not_detected">Couldn’t detect the startup automatically (the PC’s firewall may be blocking the check).</string>
     <string name="t_wait_minute">Wait about a minute and watch the PC.</string>
@@ -216,17 +216,17 @@
 
     <!-- PC check, alerts -->
     <string name="step_pc">PC started</string>
-    <string name="step_pc_wait">Waiting for the PC to start (up to 90 s)…</string>
+    <string name="step_pc_wait">Waiting for the PC to start…</string>
     <string name="step_pc_up">Started after %1$s s</string>
     <string name="step_pc_already">Was already on</string>
-    <string name="step_pc_down">Not detected after 90 s</string>
+    <string name="step_pc_down">Not detected yet</string>
     <string name="step_pc_noip">Enter the PC IP address below to confirm startup</string>
     <string name="title_pc_up">The PC is on</string>
     <string name="title_pc_already">The PC was already on</string>
     <string name="title_pc_down">Signal sent, but the PC didn’t start</string>
     <string name="res_pc_up">The home box confirmed that the PC started. Everything works.</string>
     <string name="res_pc_already">The PC was already answering on the home network before the signal was sent, so it was probably on or awake. To test the wake, shut it down completely and try again.</string>
-    <string name="res_pc_down">The home box sent the signal, but the PC didn’t answer on the network for 90 seconds. Possible reasons: the PC didn’t wake up (BIOS or network card settings — try “Test at home”), its IP address changed, or its firewall blocks the check.</string>
+    <string name="res_pc_down">The signal was sent, but the PC hasn’t appeared on the network. It may still be starting, or its BIOS or network card settings need checking.</string>
     <string name="hero_waiting_pc">Waiting for the PC to start…</string>
     <string name="hint_pc_ip_main">PC IP address (optional — lets the home box confirm the PC started)</string>
     <string name="err_ip_invalid">Invalid IP address</string>
@@ -274,7 +274,7 @@
     <string name="hist_in_badmac">Rejected: invalid MAC address</string>
     <string name="hist_pc_up">PC started after %1$s s</string>
     <string name="hist_pc_already">PC was already on</string>
-    <string name="hist_pc_down">PC didn’t answer for 90 s</string>
+    <string name="hist_pc_down">PC didn’t answer</string>
     <string name="hist_sec">Rejected a command: %1$s</string>
     <string name="hist_sec_unsigned">not signed</string>
     <string name="hist_sec_badsig">wrong signature</string>
@@ -547,4 +547,5 @@
     <string name="day_today">Today</string>
     <string name="day_yesterday">Yesterday</string>
     <string name="btn_retry">Try again</string>
+    <string name="btn_stop_wait">Stop waiting</string>
 </resources>

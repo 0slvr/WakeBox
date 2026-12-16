@@ -139,7 +139,7 @@
     <string name="t_sending">جاري إرسال إشارة التشغيل من الجوال مباشرة…</string>
     <string name="t_sent">أُرسلت %1$d حزمة إلى %2$d عنوان بث (%3$s)</string>
     <string name="t_send_fail">فشل إرسال الإشارة من الجوال (الشبكة تمنع البث).</string>
-    <string name="t_waiting">بانتظار اشتغال الحاسبة (حتى 90 ثانية)…</string>
+    <string name="t_waiting">بانتظار تشغيل الحاسبة…</string>
     <string name="t_success">اشتغلت الحاسبة بعد %1$d ثانية. عنوان MAC وإعدادات التشغيل سليمة.</string>
     <string name="t_not_detected">لم أكتشف اشتغالها تلقائياً (قد يكون جدار حماية الحاسبة يمنع الفحص).</string>
     <string name="t_wait_minute">انتظر نحو دقيقة وراقب الحاسبة.</string>
@@ -210,17 +210,17 @@
 
     <!-- PC check, alerts -->
     <string name="step_pc">اشتغال الحاسبة</string>
-    <string name="step_pc_wait">بانتظار اشتغال الحاسبة (حتى 90 ثانية)…</string>
+    <string name="step_pc_wait">بانتظار تشغيل الحاسبة…</string>
     <string name="step_pc_up">اشتغلت بعد %1$s ثانية</string>
     <string name="step_pc_already">كانت شغّالة من قبل</string>
-    <string name="step_pc_down">لم تُكتشف بعد 90 ثانية</string>
+    <string name="step_pc_down">لم تظهر الحاسبة بعد</string>
     <string name="step_pc_noip">اكتب عنوان IP للحاسبة بالأسفل لتأكيد الاشتغال</string>
     <string name="title_pc_up">الحاسبة شغّالة</string>
     <string name="title_pc_already">الحاسبة كانت شغّالة</string>
     <string name="title_pc_down">أُرسلت الإشارة لكن الحاسبة لم تشتغل</string>
     <string name="res_pc_up">أكّد صندوق البيت أن الحاسبة اشتغلت. كل شي يعمل.</string>
     <string name="res_pc_already">كانت الحاسبة ترد على شبكة البيت قبل إرسال الإشارة، أي أنها غالباً شغّالة أو بوضع السكون. لتجربة التشغيل أطفئها تماماً وحاول مرة ثانية.</string>
-    <string name="res_pc_down">أرسل صندوق البيت الإشارة لكن الحاسبة لم ترد على الشبكة خلال 90 ثانية. الأسباب المحتملة: الحاسبة لم تستيقظ (إعدادات BIOS أو كرت الشبكة — جرّب «فحص التشغيل»)، أو تغيّر عنوان IP الخاص بها، أو الجدار الناري عندها يمنع الفحص.</string>
+    <string name="res_pc_down">تم إرسال الإشارة لكن الحاسبة لم تظهر على الشبكة. قد تكون ما زالت تقلع، أو تحتاج مراجعة إعدادات BIOS أو كارت الشبكة.</string>
     <string name="hero_waiting_pc">بانتظار اشتغال الحاسبة…</string>
     <string name="hint_pc_ip_main">عنوان IP للحاسبة (اختياري — يخلّي صندوق البيت يتأكد أنها اشتغلت)</string>
     <string name="err_ip_invalid">عنوان IP غير صحيح</string>
@@ -268,7 +268,7 @@
     <string name="hist_in_badmac">مرفوض: عنوان MAC غير صحيح</string>
     <string name="hist_pc_up">الحاسبة اشتغلت بعد %1$s ثانية</string>
     <string name="hist_pc_already">الحاسبة كانت شغّالة</string>
-    <string name="hist_pc_down">الحاسبة لم ترد لمدة 90 ثانية</string>
+    <string name="hist_pc_down">الحاسبة لم تستجب</string>
     <string name="hist_sec">تم رفض أمر: %1$s</string>
     <string name="hist_sec_unsigned">بدون توقيع</string>
     <string name="hist_sec_badsig">توقيع خاطئ</string>
@@ -541,4 +541,5 @@
     <string name="day_today">اليوم</string>
     <string name="day_yesterday">أمس</string>
     <string name="btn_retry">أعد المحاولة</string>
+    <string name="btn_stop_wait">إيقاف الانتظار</string>
 </resources>

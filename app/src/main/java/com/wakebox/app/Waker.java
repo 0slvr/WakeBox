@@ -169,7 +169,7 @@ public class Waker {
                 o.stepPc = 1;
                 o.notePc = Lang.str(c, R.string.step_pc_wait);
                 push(pr, o);
-                String pc = Net.waitFor(c, p, r, "PC|" + id + "|", 100, 4000);
+                String pc = Net.waitFor(c, p, r, "PC|" + id + "|", 310, 4000);
                 String[] b = pc == null ? new String[0] : pc.split("\\|");
                 String kind = b.length >= 3 ? b[2] : "";
                 if ("up".equals(kind)) {
@@ -275,7 +275,7 @@ public class Waker {
             push(pr, d);
             long t0 = System.currentTimeMillis();
             boolean up = false;
-            while (System.currentTimeMillis() - t0 < 100000) {
+            while (System.currentTimeMillis() - t0 < 300000) {
                 try {
                     Thread.sleep(2500);
                 } catch (InterruptedException e) {

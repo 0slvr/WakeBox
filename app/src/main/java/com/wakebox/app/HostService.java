@@ -314,7 +314,7 @@ public class HostService extends Service {
         }
     }
 
-    /** After the wake signal: watch the PC on the home network (up to 90 s) and tell the phone what happened (unless quiet). */
+    /** After the wake signal: watch the PC on the home network (up to 5 min) and tell the phone what happened (unless quiet). */
     private void checkPcAsync(final Prefs p, final String id, final String ip, final boolean already, final boolean quiet) {
         final String via = srv.get();
         new Thread(new Runnable() {
@@ -327,7 +327,7 @@ public class HostService extends Service {
                     return;
                 }
                 long t0 = System.currentTimeMillis();
-                while (running && System.currentTimeMillis() - t0 < 90000) {
+                while (running && System.currentTimeMillis() - t0 < 300000) {
                     try {
                         Thread.sleep(3000);
                     } catch (InterruptedException e) {
@@ -341,7 +341,7 @@ public class HostService extends Service {
                         return;
                     }
                 }
-                AppLog.add(HostService.this, "wake " + id + ": the PC (" + ip + ") did not answer for 90 s");
+                AppLog.add(HostService.this, "wake " + id + ": the PC (" + ip + ") did not answer for 5 min");
                 History.add(HostService.this, "pc", History.FAIL, "", Lang.str(HostService.this, R.string.hist_pc_down));
                 if (!quiet) reply(p, "PC|" + id + "|down");
             }
