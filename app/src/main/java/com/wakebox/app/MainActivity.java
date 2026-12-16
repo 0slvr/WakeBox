@@ -107,7 +107,6 @@ public class MainActivity extends Activity {
     private int wakeGen;
     private View boxCard;
     private static int settingsPick = -1;   // page picked in the side menu; 0 = advanced, -1 = none
-    private final java.util.Set<String> openSections = new java.util.HashSet<String>();
     private final Runnable autoCheck = new Runnable() {
         public void run() {
             if (isControllerHome()) checkBox(false);
@@ -365,6 +364,11 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (screen == SCREEN_SETTINGS && settingsPick >= 0) {
+            settingsPick = -1;
+            render();
+            return;
+        }
         if (boxPairing) {
             cancelBoxPairing();
         } else if (!prefs.loggedIn() && pairStep != 0) {
@@ -467,18 +471,20 @@ public class MainActivity extends Activity {
             b.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
             b.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    screen = SCREEN_HOME;
+                    if (screen == SCREEN_SETTINGS && settingsPick >= 0) settingsPick = -1;
+                    else screen = SCREEN_HOME;
                     render();
                 }
             });
             row.addView(b);
         } else if (withSettings) {
-            TextView b = Ui.tv(this, "\u2630", 24, Ui.accent, true);
-            b.setContentDescription(t(R.string.settings));
-            b.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8));
+            TextView b = Ui.tv(this, t(R.string.settings), 15, Ui.accent, true);
+            b.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
             b.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    showSideMenu();
+                    settingsPick = -1;
+                    screen = SCREEN_SETTINGS;
+                    render();
                 }
             });
             row.addView(b);
@@ -507,83 +513,52 @@ public class MainActivity extends Activity {
         return v;
     }
 
-    private void showSideMenu() {
-        final android.app.Dialog d = new android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar);
-        LinearLayout shade = new LinearLayout(this);
-        shade.setBackgroundColor(0x99000000);
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackgroundColor(Ui.card);
-        panel.setClickable(true);
-        panel.setPadding(Ui.dp(this, 20), Ui.dp(this, 48), Ui.dp(this, 20), Ui.dp(this, 20));
-        panel.addView(Ui.tv(this, t(R.string.settings), 22, Ui.text, true));
-        boolean full = Prefs.MODE_CONTROLLER.equals(prefs.mode()) && !prefs.guest();
-        int[] ids = {R.string.sec_account, full ? R.string.sec_alerts : 0, full ? R.string.sec_wake : 0,
-                R.string.sec_appearance, R.string.sec_updates, R.string.adv_title};
-        for (final int id : ids) {
-            if (id == 0) continue;
-            View line = new View(this);
-            line.setBackgroundColor(Ui.stroke);
-            panel.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 1)));
-            TextView item = Ui.tv(this, t(id), 16, Ui.text, false);
-            item.setPadding(0, Ui.dp(this, 16), 0, Ui.dp(this, 16));
-            item.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    d.dismiss();
-                    settingsPick = id == R.string.adv_title ? 0 : id;
-                    screen = SCREEN_SETTINGS;
-                    render();
+    /** Settings is one card of rows; a row opens that section as its own page. */
+    private void foldSections() {
+        boolean list = settingsPick < 0, more = settingsPick == 0;
+        String picked = settingsPick > 0 ? t(settingsPick).toUpperCase(java.util.Locale.getDefault()) : "";
+        LinearLayout menu = Ui.card(this);
+        for (int i = 1; i < root.getChildCount(); i++) {
+            View child = root.getChildAt(i);
+            if ("section".equals(child.getTag()) && i + 1 < root.getChildCount()) {
+                final String name = ((TextView) child).getText().toString();
+                for (int id : new int[]{R.string.sec_account, R.string.sec_alerts, R.string.sec_wake,
+                        R.string.sec_appearance, R.string.sec_updates}) {
+                    if (name.equals(t(id).toUpperCase(java.util.Locale.getDefault()))) addMenuRow(menu, id, id);
                 }
-            });
-            panel.addView(item);
-        }
-        shade.addView(panel, new LinearLayout.LayoutParams(Ui.dp(this, 270), ViewGroup.LayoutParams.MATCH_PARENT));
-        shade.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                d.dismiss();
+                boolean mine = name.equals(picked);
+                child.setVisibility(View.GONE);
+                root.getChildAt(++i).setVisibility(mine ? View.VISIBLE : View.GONE);
+            } else if ("logout".equals(child.getTag())) {
+                child.setVisibility(list ? View.VISIBLE : View.GONE);
+            } else if ("more".equals(child.getTag()) || !more) {
+                child.setVisibility(View.GONE);
             }
-        });
-        d.setContentView(shade);
-        d.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-        d.show();
+        }
+        if (list) {
+            addMenuRow(menu, R.string.adv_title, 0);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = Ui.dp(this, 16);
+            root.addView(menu, 1, lp);
+        }
     }
 
-    /** Settings sections fold under their titles; only the tapped ones stay open. */
-    private void foldSections() {
-        if (settingsPick >= 0) {
-            boolean more = settingsPick == 0;
-            String picked = more ? "" : t(settingsPick).toUpperCase(java.util.Locale.getDefault());
-            for (int i = 1; i < root.getChildCount(); i++) {
-                View child = root.getChildAt(i);
-                if ("section".equals(child.getTag()) && i + 1 < root.getChildCount()) {
-                    boolean mine = ((TextView) child).getText().toString().equals(picked);
-                    child.setVisibility(mine ? View.VISIBLE : View.GONE);
-                    root.getChildAt(++i).setVisibility(mine ? View.VISIBLE : View.GONE);
-                } else if (!more) {
-                    child.setVisibility(View.GONE);
-                }
+    private void addMenuRow(LinearLayout menu, int label, final int page) {
+        if (menu.getChildCount() > 0) {
+            View line = new View(this);
+            line.setBackgroundColor(Ui.stroke);
+            menu.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 1)));
+        }
+        TextView item = Ui.tv(this, t(label), 16, Ui.text, false);
+        item.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 14));
+        item.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                settingsPick = page;
+                render();
             }
-            return;
-        }
-        for (int i = 0; i + 1 < root.getChildCount(); i++) {
-            if (!"section".equals(root.getChildAt(i).getTag())) continue;
-            final TextView title = (TextView) root.getChildAt(i);
-            final View body = root.getChildAt(i + 1);
-            final String name = title.getText().toString();
-            boolean open = openSections.contains(name);
-            body.setVisibility(open ? View.VISIBLE : View.GONE);
-            title.setText(name + (open ? "  −" : "  +"));
-            title.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
-            title.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    boolean show = body.getVisibility() != View.VISIBLE;
-                    if (show) openSections.add(name);
-                    else openSections.remove(name);
-                    body.setVisibility(show ? View.VISIBLE : View.GONE);
-                    title.setText(name + (show ? "  −" : "  +"));
-                }
-            });
-        }
+        });
+        menu.addView(item);
     }
 
     private void toast(String s) {
@@ -2337,6 +2312,7 @@ public class MainActivity extends Activity {
                 confirmLogout();
             }
         });
+        out.setTag("logout");
         Ui.add(root, out, 26);
 
         // delete account is not shown straight away: it sits behind "More options"
@@ -2354,6 +2330,7 @@ public class MainActivity extends Activity {
                 advBox.setVisibility(advBox.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
             }
         }));
+        moreRow.setTag("more");
         Ui.add(root, moreRow, 8);
         Ui.add(root, advBox, 8);
         Ui.add(advBox, del, 12);
