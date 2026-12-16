@@ -83,7 +83,7 @@
     <string name="mac_linking">جاري ربط عنوان MAC بحسابك…</string>
     <string name="mac_linked">تم الحفظ وربطه بحسابك. لن تحتاج كتابته على أجهزة أخرى.</string>
     <string name="mac_local_only">حُفظ على هذا الجوال فقط. صندوق البيت لم يرد، شغّله وأعد الحفظ حتى يُربط بالحساب.</string>
-    <string name="btn_save">حفظ</string>
+    <string name="btn_save">💾 حفظ</string>
     <string name="btn_test">فحص التشغيل</string>
     <string name="btn_shortcut">إضافة اختصار</string>
     <string name="sc_hint">بضغطة واحدة بدون فتح التطبيق: أضف اختصاراً للشاشة الرئيسية أو ويدجت WakeBox.</string>
@@ -105,8 +105,8 @@
     <string name="notif_last">آخر أمر تشغيل: %1$s</string>
     <string name="notif_last_fail">آخر أمر تشغيل: %1$s (فشل الإرسال)</string>
 
-    <string name="btn_log">السجل</string>
-    <string name="log_title">السجل</string>
+    <string name="btn_log">📋 السجل</string>
+    <string name="log_title">📋 السجل</string>
     <string name="log_empty">السجل فارغ.</string>
     <string name="btn_copy">نسخ السجل</string>
     <string name="btn_clear">مسح السجل</string>
@@ -114,9 +114,9 @@
     <string name="copy_fail">تعذّر النسخ، اضغط مطولاً على النص لنسخه.</string>
     <string name="btn_back">رجوع</string>
 
-    <string name="settings">الإعدادات</string>
-    <string name="lang_title">اللغة</string>
-    <string name="theme_title">المظهر</string>
+    <string name="settings">⚙️ الإعدادات</string>
+    <string name="lang_title">🌐 اللغة</string>
+    <string name="theme_title">🌓 المظهر</string>
     <string name="theme_dark">داكن</string>
     <string name="theme_light">فاتح</string>
     <string name="theme_system">النظام</string>
@@ -225,7 +225,7 @@
     <string name="hint_pc_ip_main">عنوان IP للحاسبة (اختياري — يخلّي صندوق البيت يتأكد أنها اشتغلت)</string>
     <string name="err_ip_invalid">عنوان IP غير صحيح</string>
     <string name="alert_title">التنبيهات</string>
-    <string name="alert_desc">يفحص صندوق البيت بالخلفية كل 30 دقيقة تقريباً وينبهك إذا انقطع أو رجع.</string>
+    <string name="alert_desc">ينبهك إذا انقطع صندوق البيت أو رجع.</string>
     <string name="alert_on">تشغيل</string>
     <string name="alert_off">إيقاف</string>
     <string name="alert_enabled">تم تشغيل التنبيهات</string>
@@ -254,7 +254,7 @@
     <!-- Activity list -->
     <string name="log_tab_activity">النشاط</string>
     <string name="log_tab_tech">تقني</string>
-    <string name="btn_clear_activity">مسح النشاط</string>
+    <string name="btn_clear_activity">🗑️ مسح النشاط</string>
     <string name="hist_empty">لا يوجد شي بعد. طلبات التشغيل وتغيّرات صندوق البيت تظهر هنا.</string>
     <string name="hist_k_wake">طلب تشغيل</string>
     <string name="hist_k_in">وصل للصندوق</string>
@@ -275,7 +275,7 @@
     <string name="hist_sec_time">ساعة الجوال غلط</string>
 
     <!-- Several computers -->
-    <string name="pcs_title">الحاسبات</string>
+    <string name="pcs_title">🖥️ الحاسبات</string>
     <string name="hint_pc_name">الاسم (مثلاً: حاسبة المكتب)</string>
     <string name="btn_pc_edit">تعديل</string>
     <string name="btn_pc_add">إضافة حاسبة</string>
@@ -306,7 +306,7 @@
     <!-- التحديثات -->
     <string name="upd_title">التحديثات</string>
     <string name="upd_current">الإصدار المثبّت: %1$s (بناء %2$d)</string>
-    <string name="upd_safe">التحديث يُثبَّت فوق التطبيق الحالي. حسابك وحاسباتك وإعداداتك تبقى كما هي تماماً.</string>
+    <string name="upd_safe">التحديث يُثبَّت فوق التطبيق وبياناتك تبقى كما هي.</string>
     <string name="upd_btn_check">ابحث عن تحديث</string>
     <string name="upd_btn_download">نزّل وثبّت</string>
     <string name="upd_btn_install">ثبّت الآن</string>
@@ -342,10 +342,10 @@
     <string name="ago_min">قبل %1$d دقيقة</string>
     <string name="ago_hour">قبل %1$d ساعة</string>
     <string name="ago_day">قبل %1$d يوم</string>
-    <string name="sec_account">الحساب</string>
-    <string name="sec_updates">التحديثات</string>
-    <string name="sec_alerts">التنبيهات</string>
-    <string name="sec_appearance">المظهر</string>
+    <string name="sec_account">👤 الحساب</string>
+    <string name="sec_updates">🔄 التحديثات</string>
+    <string name="sec_alerts">🔔 التنبيهات</string>
+    <string name="sec_appearance">🎨 المظهر</string>
     <string name="sec_more">المزيد</string>
     <string name="adv_title">متقدم</string>
     <string name="pair_or">أو</string>
@@ -401,11 +401,11 @@
     <string name="acct_no_email_line">ماكو إيميل مربوط. إذا نسيت كلمة السر ما تنسترجع.</string>
     <string name="acct_btn_link_email">ربط إيميل</string>
     <string name="acct_email_linked">انربط الإيميل ✓</string>
-    <string name="btn_change_box">تغيير صندوق البيت</string>
+    <string name="btn_change_box">🔁 تغيير صندوق البيت</string>
     <string name="change_box_msg">تربط هذا الجوال بصندوق ثاني؟ حسابك الأونلاين وحاسباتك تبقى. تمسح باركود الصندوق الجديد.</string>
     <string name="change_box_go">تغيير</string>
     <string name="acct_btn_out">تسجيل الخروج من الحساب</string>
-    <string name="btn_logout">تسجيل الخروج</string>
+    <string name="btn_logout">🚪 تسجيل الخروج</string>
     <string name="btn_more_options">خيارات إضافية</string>
     <string name="logout_title">تسجيل الخروج؟</string>
     <string name="logout_msg_phone">راح ترجع لصفحة البداية وتحتاج تسجّل دخول من جديد (بالحساب الأونلاين أو كود الربط). ما ينحذف شي من السيرفر.</string>
@@ -429,13 +429,13 @@
     <string name="del_fail_other">صار خطأ وما انحذف شي من هذا الجوال.</string>
     <string name="btn_pc_add_short">إضافة</string>
     <string name="btn_pcs_sync_short">مزامنة</string>
-    <string name="accent_title">لون التطبيق</string>
+    <string name="accent_title">🎨 لون التطبيق</string>
     <string name="step_direct_net">نفس الواي فاي: ما يحتاج إنترنت</string>
     <string name="step_direct_box">مو لازم: انرسلت مباشرة من الجوال</string>
-    <string name="sec_wake">التشغيل</string>
-    <string name="direct_title">إرسال مباشر بالبيت</string>
-    <string name="direct_desc">إذا الجوال على نفس الواي فاي مال الجهاز، إشارة التشغيل تروح له مباشرة. أسرع، وتشتغل حتى لو الإنترنت واقع.</string>
-    <string name="btn_scan">ابحث عن الأجهزة بالشبكة</string>
+    <string name="sec_wake">⚡ التشغيل</string>
+    <string name="direct_title">🏠 إرسال مباشر بالبيت</string>
+    <string name="direct_desc">على نفس الواي فاي تروح الإشارة مباشرة للجهاز. أسرع وتشتغل بدون إنترنت.</string>
+    <string name="btn_scan">🔍 ابحث عن الأجهزة بالشبكة</string>
     <string name="scan_running">جاري البحث…</string>
     <string name="scan_title">اختار جهازك</string>
     <string name="scan_no_lan">اربط الجوال بالواي فاي مال البيت أول.</string>
@@ -482,16 +482,16 @@
     <string name="guide_no_browser">ما كدرت أفتح المتصفح.</string>
 
     <!-- Scheduled wake -->
-    <string name="sched_title">جدولة التشغيل</string>
+    <string name="sched_title">⏰ جدولة التشغيل</string>
     <string name="sched_sub">محفوظة على صندوق البيت</string>
-    <string name="sched_btn">جدولة التشغيل</string>
-    <string name="sched_desc">شغّل الجهاز تلقائياً بوقت تحدده. الجدول يتخزن على صندوق البيت، فيشتغل حتى لو الجوال مطفّى أو ماكو إنترنت بالجوال.</string>
+    <string name="sched_btn">⏰ جدولة التشغيل</string>
+    <string name="sched_desc">شغّل الجهاز بوقت محدد، حتى لو جوالك مطفّى.</string>
     <string name="sched_loading">جاري التحميل من صندوق البيت…</string>
     <string name="sched_saving">جاري الحفظ على صندوق البيت…</string>
     <string name="sched_fail">صندوق البيت ما رد. تأكد إنه شغّال ومحدَّث لهذا الإصدار من WakeBox، وبعدها جرّب مرة ثانية.</string>
     <string name="sched_retry">جرّب مرة ثانية</string>
     <string name="sched_empty">ماكو جداول للحين. ضيف واحد وصندوق البيت يشغّل الجهاز بذاك الوقت.</string>
-    <string name="sched_add">إضافة جدول</string>
+    <string name="sched_add">➕ إضافة جدول</string>
     <string name="sched_boxtime">ساعة صندوق البيت: %1$s. الجداول تمشي على هاي الساعة.</string>
     <string name="sched_note">إذا صندوق البيت مطفّى (أو يعيد التشغيل) وقت الجدول، هذا التشغيل ينتخطى.</string>
     <string name="sched_every_day">كل يوم</string>
@@ -531,9 +531,9 @@
     <string name="tile_sending">جاري الإرسال…</string>
     <string name="tile_ok">انرسل</string>
     <string name="tile_fail">فشل</string>
-    <string name="tile_title">زر الإعدادات السريعة</string>
-    <string name="tile_desc">ضغطة وحدة من لوحة السحب تشغّل جهازك، حتى وإنت داخل تطبيق ثاني.</string>
+    <string name="tile_title">📲 زر الإعدادات السريعة</string>
+    <string name="tile_desc">شغّل جهازك من لوحة السحب، من أي تطبيق.</string>
     <string name="tile_hint">لإضافته: اسحب الشاشة من فوق، اضغط على القلم (تعديل)، واسحب «تشغيل الحاسبة» للوحة.</string>
-    <string name="tile_add">إضافة للإعدادات السريعة</string>
+    <string name="tile_add">➕ إضافة للإعدادات السريعة</string>
     <string name="tile_added">انضاف الزر للوحة السحب</string>
 </resources>

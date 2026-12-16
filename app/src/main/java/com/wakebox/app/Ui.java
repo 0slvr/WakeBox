@@ -145,6 +145,52 @@ public class Ui {
         return box;
     }
 
+    /** An emoji that older phones cannot draw (they show an empty box) is swapped for a plain symbol there. */
+    public static String glyph(String emoji, String fallback, int minSdk) {
+        return Build.VERSION.SDK_INT >= minSdk ? emoji : fallback;
+    }
+
+    /** Round toolbar button with one emoji or symbol (44 dp touch target: use {@link #square}). */
+    public static TextView iconButton(Context c, String glyph, String desc, View.OnClickListener l) {
+        TextView t = new TextView(c);
+        t.setText(glyph);
+        t.setTextSize(18);
+        t.setGravity(Gravity.CENTER);
+        t.setTextColor(text);
+        t.setContentDescription(desc);
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setColor(card2);
+        setBg(t, g);
+        t.setOnClickListener(l);
+        return t;
+    }
+
+    /** Layout params for a square view of the given size, with a margin on its start side. */
+    public static LinearLayout.LayoutParams square(Context c, int sizeDp, int startMarginDp) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(c, sizeDp), dp(c, sizeDp));
+        lp.leftMargin = dp(c, startMarginDp);
+        if (Build.VERSION.SDK_INT >= 17) lp.setMarginStart(dp(c, startMarginDp));
+        return lp;
+    }
+
+    /** A card-sized shortcut: a big emoji with a short label under it. */
+    public static LinearLayout tile(Context c, String emoji, String label, View.OnClickListener l) {
+        LinearLayout t = new LinearLayout(c);
+        t.setOrientation(LinearLayout.VERTICAL);
+        t.setGravity(Gravity.CENTER_HORIZONTAL);
+        t.setPadding(dp(c, 6), dp(c, 14), dp(c, 6), dp(c, 14));
+        setBg(t, rounded(c, card, 16, stroke, dark ? 0 : 1));
+        TextView e = tv(c, emoji, 26, text, false);
+        e.setGravity(Gravity.CENTER);
+        t.addView(e);
+        TextView s = tv(c, label, 12, text2, true);
+        s.setGravity(Gravity.CENTER);
+        add(t, s, 6);
+        t.setOnClickListener(l);
+        return t;
+    }
+
     /** Quiet text action: no box around it. */
     public static TextView link(Context c, String s, View.OnClickListener l) {
         TextView t = tv(c, s, 14, accent, true);
