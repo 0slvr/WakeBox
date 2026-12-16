@@ -44,6 +44,8 @@ public class MainActivity extends Activity {
     private int logTab = 0;   // 0 = activity list, 1 = technical log
     private static final int SCREEN_TEST = 2;
     private static final int SCREEN_SETTINGS = 3;
+    private static final int SCREEN_GUIDE = 12;    // Wake-on-LAN setup guide / troubleshooting checklist
+    private static final int SCREEN_SCAN = 11;     // find computers on the Wi-Fi network
     private static final int SCREEN_INVITE = 10;   // home box: show a fresh pairing code for a new phone
 
     private Prefs prefs;
@@ -57,11 +59,14 @@ public class MainActivity extends Activity {
     private String lastResult = "";
     private int linkBox = 0;
     private int linkPc = 0;
-    private LinearLayout detailBox;
     private PowerButton power;
     private ChainView chain;
     private TextView hintView;
     private TextView resultView;
+    private TextView guideLink;                    // "why did it not start?" under a wake result
+    private int lastReason = Waker.R_OK;
+    private final boolean[] guideDone = new boolean[8];
+    private final TextView[] guideTitles = new TextView[8];
     private TextView titleView;
     private String lastTitle = "";
     // checklist of the last wake attempt: 0 idle, 1 working, 2 ok, 3 failed
@@ -124,6 +129,31 @@ public class MainActivity extends Activity {
             ui.postDelayed(this, 1000);
         }
     };
+    // is each computer on? (green / red dot in the list)
+    private final java.util.Map<String, Boolean> pcUp = new java.util.HashMap<String, Boolean>();
+    private boolean pcChecking = false;
+    private final List<TextView> pcDotViews = new ArrayList<TextView>();
+    private final List<TextView> pcSubViews = new ArrayList<TextView>();
+    private final List<String> pcBases = new ArrayList<String>();
+    private final List<String> pcIps = new ArrayList<String>();
+    private TextView pcLink;
+    private final Runnable pcAuto = new Runnable() {
+        public void run() {
+            if (isControllerHome()) refreshPcStatus(false);
+            ui.postDelayed(this, 30000);
+        }
+    };
+    // "find computers on my network"
+    private LanScan.Handle scanHandle;
+    private final List<LanScan.Host> scanFound = new ArrayList<LanScan.Host>();
+    private boolean scanRunning = false;
+    private boolean scanFinished = false;
+    private boolean scanNoNet = false;
+    private int scanDone = 0;
+    private int scanTotal = 0;
+    private LinearLayout scanListBox;
+    private TextView scanStatus;
+    private Pc pendingPc = null;   // a computer picked in the scan, waiting in the add form
     private boolean boxPairing = false;        // the box already listens while its pairing code is still on screen
     private boolean boxEarlyStarting = false;
 
@@ -165,6 +195,10 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (inviteShown) startInvites();
+        if (isControllerHome()) {
+            ui.removeCallbacks(pcAuto);
+            ui.post(pcAuto);
+        }
         if (prefs.loggedIn() && Prefs.MODE_HOST.equals(prefs.mode())) {
             HostService.start(this);
         }
@@ -195,7 +229,9 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         ui.removeCallbacks(autoCheck);
+        ui.removeCallbacks(pcAuto);
         stopInvites();
+        cancelScan();
         Updater.setListener(null);
         prefs.snapshot();   // keep the private safety copy of the account up to date
     }
@@ -246,6 +282,12 @@ public class MainActivity extends Activity {
 
     private void render() {
         root.removeAllViews();
+        pcDotViews.clear();
+        pcSubViews.clear();
+        pcBases.clear();
+        pcIps.clear();
+        pcLink = null;
+        guideLink = null;
         inviteShown = false;
         inviteQr = null;
         inviteCodeView = null;
@@ -256,7 +298,6 @@ public class MainActivity extends Activity {
         resultView = null;
         titleView = null;
         stepsBox = null;
-        detailBox = null;
         boxDot = null;
         boxText = null;
         boxSub = null;
@@ -269,8 +310,11 @@ public class MainActivity extends Activity {
         else if (screen == SCREEN_SETTINGS) showSettings();
         else if (screen == SCREEN_ACCOUNT) showAccount();
         else if (screen == SCREEN_INVITE) showInviteScreen();
+        else if (screen == SCREEN_SCAN) showScanScreen();
+        else if (screen == SCREEN_GUIDE) showGuideScreen();
         else showHome();
         if (!inviteShown) stopInvites();
+        if (screen != SCREEN_SCAN) cancelScan();
     }
 
     // ---------------- shared pieces ----------------
@@ -696,6 +740,284 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** 0 no PC has an IP, 1 at least one is on this network (checked directly), 2 away from home, 3 away and no home box. */
+    private int pcStatusMode() {
+        boolean anyIp = false;
+        boolean lan = false;
+        List<Pc> l = prefs.pcs();
+        for (int i = 0; i < l.size(); i++) {
+            String ip = l.get(i).ip;
+            if (!NetTest.isIp(ip)) continue;
+            anyIp = true;
+            if (Wol.onSameLan(ip)) lan = true;
+        }
+        if (!anyIp) return 0;
+        if (lan) return 1;
+        return prefs.guest() ? 3 : 2;
+    }
+
+    /**
+     * At home the phone asks the computers itself (nothing is sent over the internet). Away from home it only
+     * asks the home box when the user taps the link, because that uses two messages of the free server's allowance.
+     */
+    private void refreshPcStatus(final boolean manual) {
+        if (pcChecking) return;
+        final List<String> lan = new ArrayList<String>();
+        final List<String> far = new ArrayList<String>();
+        List<Pc> l = prefs.pcs();
+        for (int i = 0; i < l.size(); i++) {
+            String ip = l.get(i).ip;
+            if (!NetTest.isIp(ip) || lan.contains(ip) || far.contains(ip)) continue;
+            if (Wol.onSameLan(ip)) lan.add(ip);
+            else far.add(ip);
+        }
+        final boolean viaBox = manual && !far.isEmpty() && !prefs.guest();
+        if (lan.isEmpty() && !viaBox) return;
+        pcChecking = true;
+        applyPcStatus();
+        final Context app = getApplicationContext();
+        new Thread(new Runnable() {
+            public void run() {
+                final java.util.Map<String, Boolean> res = new java.util.HashMap<String, Boolean>();
+                Thread[] ts = new Thread[lan.size()];
+                for (int i = 0; i < ts.length; i++) {
+                    final String ip = lan.get(i);
+                    ts[i] = new Thread(new Runnable() {
+                        public void run() {
+                            boolean up = NetTest.alive(ip);
+                            synchronized (res) {
+                                res.put(ip, up);
+                            }
+                        }
+                    });
+                    ts[i].start();
+                }
+                for (int i = 0; i < ts.length; i++) {
+                    try {
+                        ts[i].join();
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                }
+                boolean boxFailed = false;
+                if (viaBox) {
+                    java.util.Map<String, Boolean> m = Waker.pcStatus(app, prefs, far);
+                    if (m == null) boxFailed = true;
+                    else synchronized (res) {
+                        res.putAll(m);
+                    }
+                }
+                final boolean failed = boxFailed;
+                ui.post(new Runnable() {
+                    public void run() {
+                        synchronized (res) {
+                            pcUp.putAll(res);
+                        }
+                        pcChecking = false;
+                        applyPcStatus();
+                        if (failed) toast(t(R.string.pcstat_fail));
+                    }
+                });
+            }
+        }).start();
+    }
+
+    /** Colours the dots and writes On / Off under each computer, without rebuilding the screen. */
+    private void applyPcStatus() {
+        for (int i = 0; i < pcDotViews.size(); i++) {
+            String ip = pcIps.get(i);
+            Boolean up = NetTest.isIp(ip) ? pcUp.get(ip) : null;
+            pcDotViews.get(i).setTextColor(up == null ? Ui.text2 : (up ? Ui.ok : Ui.danger));
+            pcSubViews.get(i).setText(pcBases.get(i) + (up == null ? "" : "  ·  " + t(up ? R.string.pc_state_on : R.string.pc_state_off)));
+        }
+        if (pcLink != null) {
+            int mode = pcStatusMode();
+            if (pcChecking) pcLink.setText(t(R.string.pcs_checking));
+            else if (mode == 0) pcLink.setText(t(R.string.pcs_needip));
+            else if (mode == 1) pcLink.setText(t(R.string.pcs_refresh));
+            else if (mode == 2) pcLink.setText(t(R.string.pcs_via_box));
+            else pcLink.setText(t(R.string.pcs_away_guest));
+            pcLink.setEnabled(mode == 1 || mode == 2);
+            pcLink.setAlpha(mode == 1 || mode == 2 ? 1f : 0.6f);
+        }
+    }
+
+    private void openGuide() {
+        screen = SCREEN_GUIDE;
+        render();
+    }
+
+    private static final int[] GUIDE_TITLES = {R.string.guide_1_t, R.string.guide_2_t, R.string.guide_3_t, R.string.guide_4_t,
+            R.string.guide_5_t, R.string.guide_6_t, R.string.guide_7_t, R.string.guide_8_t};
+    private static final int[] GUIDE_BODIES = {R.string.guide_1_b, R.string.guide_2_b, R.string.guide_3_b, R.string.guide_4_b,
+            R.string.guide_5_b, R.string.guide_6_b, R.string.guide_7_b, R.string.guide_8_b};
+
+    /** A tick-off checklist for the usual reasons a PC does not wake up. */
+    private void showGuideScreen() {
+        header(t(R.string.guide_title), null, true, false);
+        LinearLayout intro = Ui.card(this);
+        Ui.add(intro, body(t(R.string.guide_intro)), 0);
+        Ui.add(root, intro, 16);
+        for (int i = 0; i < GUIDE_TITLES.length; i++) {
+            final int at = i;
+            LinearLayout card = Ui.card(this);
+            guideTitles[i] = Ui.tv(this, guideMark(i) + t(GUIDE_TITLES[i]), 16, Ui.text, true);
+            card.addView(guideTitles[i]);
+            Ui.add(card, body(t(GUIDE_BODIES[i])), 6);
+            card.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    guideDone[at] = !guideDone[at];
+                    guideTitles[at].setText(guideMark(at) + t(GUIDE_TITLES[at]));
+                }
+            });
+            Ui.add(root, card, 10);
+        }
+        Ui.add(root, body(t(R.string.guide_footer)), 14);
+    }
+
+    private String guideMark(int i) {
+        return (guideDone[i] ? "☑  " : "☐  ") + (i + 1) + ". ";
+    }
+
+    private Button scanButton() {
+        Button b = Ui.button(this, t(R.string.btn_scan), 1);
+        b.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                scanFinished = false;
+                screen = SCREEN_SCAN;
+                render();
+            }
+        });
+        return b;
+    }
+
+    private void showScanScreen() {
+        header(t(R.string.scan_title), null, true, false);
+        LinearLayout card = Ui.card(this);
+        Ui.add(card, body(t(R.string.scan_desc)), 4);
+        scanStatus = Ui.tv(this, "", 14, Ui.accent, true);
+        Ui.add(card, scanStatus, 12);
+        Button again = Ui.button(this, t(R.string.scan_again), 1);
+        again.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                startScan();
+            }
+        });
+        Ui.add(card, again, 10);
+        scanListBox = new LinearLayout(this);
+        scanListBox.setOrientation(LinearLayout.VERTICAL);
+        Ui.add(card, scanListBox, 8);
+        Ui.add(card, body(t(R.string.scan_note)), 12);
+        Ui.add(root, card, 16);
+        for (int i = 0; i < scanFound.size(); i++) addScanRow(scanFound.get(i));
+        updateScanStatus();
+        if (!scanRunning && !scanFinished) startScan();
+    }
+
+    private void startScan() {
+        cancelScan();
+        scanFound.clear();
+        scanDone = 0;
+        scanTotal = 0;
+        scanFinished = false;
+        scanNoNet = false;
+        scanRunning = true;
+        if (scanListBox != null) scanListBox.removeAllViews();
+        final LanScan.Handle h = new LanScan.Handle();
+        scanHandle = h;
+        updateScanStatus();
+        new Thread(new Runnable() {
+            public void run() {
+                final List<LanScan.Host> res = LanScan.scan(h, new LanScan.Listener() {
+                    public void onFound(final LanScan.Host x) {
+                        ui.post(new Runnable() {
+                            public void run() {
+                                if (scanHandle != h) return;
+                                scanFound.add(x);
+                                addScanRow(x);
+                                updateScanStatus();
+                            }
+                        });
+                    }
+
+                    public void onProgress(final int d, final int tot) {
+                        ui.post(new Runnable() {
+                            public void run() {
+                                if (scanHandle != h) return;
+                                scanDone = d;
+                                scanTotal = tot;
+                                updateScanStatus();
+                            }
+                        });
+                    }
+                });
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (scanHandle != h) return;
+                        scanRunning = false;
+                        scanNoNet = res == null;
+                        scanFinished = !h.isCancelled();
+                        updateScanStatus();
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void cancelScan() {
+        if (scanHandle != null) scanHandle.cancel();
+        scanRunning = false;
+    }
+
+    private void updateScanStatus() {
+        if (scanStatus == null) return;
+        String st;
+        if (scanNoNet) st = t(R.string.scan_nonet);
+        else if (scanRunning) st = scanTotal == 0 ? t(R.string.scan_starting) : t(R.string.scan_progress, scanDone, scanTotal);
+        else if (scanFound.isEmpty()) st = t(R.string.scan_none);
+        else st = t(R.string.scan_done, scanFound.size());
+        scanStatus.setText(st);
+    }
+
+    private boolean alreadySaved(LanScan.Host x) {
+        List<Pc> l = prefs.pcs();
+        for (int i = 0; i < l.size(); i++) {
+            Pc p = l.get(i);
+            if ((x.mac.length() > 0 && p.mac.equalsIgnoreCase(x.mac)) || (p.ip.length() > 0 && p.ip.equals(x.ip))) return true;
+        }
+        return false;
+    }
+
+    private void addScanRow(final LanScan.Host x) {
+        if (scanListBox == null) return;
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.addView(Ui.tv(this, x.name.length() > 0 ? x.name : t(R.string.scan_unknown), 16, Ui.text, true));
+        col.addView(Ui.tv(this, x.ip + "  ·  " + (x.mac.length() > 0 ? x.mac : t(R.string.scan_nomac)), 12, Ui.text2, false));
+        row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        if (alreadySaved(x)) {
+            row.addView(Ui.tv(this, t(R.string.scan_added), 13, Ui.text2, true));
+        } else {
+            Button add = Ui.button(this, t(R.string.scan_add), 0);
+            add.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    String nm = Pc.cleanName(x.name);
+                    pendingPc = new Pc(nm.length() > 0 ? nm : "PC", x.mac, x.ip);
+                    pcEdit = -2;
+                    screen = SCREEN_HOME;
+                    if (x.mac.length() == 0) toast(t(R.string.scan_mac_hint));
+                    render();
+                }
+            });
+            row.addView(add, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        scanListBox.addView(row);
+    }
+
     /** From Settings on the home box: a fresh code to add another phone. */
     private void showInviteScreen() {
         header(t(R.string.invite_title), null, true, false);
@@ -935,10 +1257,13 @@ public class MainActivity extends Activity {
             titleView.setTextColor(heroColor());
             titleView.setVisibility(lastTitle.length() == 0 ? View.GONE : View.VISIBLE);
         }
-        boolean allOk = linkBox == 2 && linkPc == 2;
         if (resultView != null) {
             resultView.setText(lastResult);
-            resultView.setVisibility(lastResult.length() == 0 || allOk ? View.GONE : View.VISIBLE);
+            resultView.setVisibility(lastResult.length() == 0 ? View.GONE : View.VISIBLE);
+            if (guideLink != null) {
+                boolean failed = lastReason == Waker.R_PC_DOWN || lastReason == Waker.R_SEND_FAIL || lastReason == Waker.R_BAD_MAC;
+                guideLink.setVisibility(lastResult.length() > 0 && (failed || prefs.guest()) ? View.VISIBLE : View.GONE);
+            }
         }
         if (stepsBox != null) {
             boolean any = false;
@@ -953,11 +1278,6 @@ public class MainActivity extends Activity {
                 stepNoteView[i].setVisibility(stepNote[i].length() == 0 ? View.GONE : View.VISIBLE);
             }
             stepsBox.setVisibility(any ? View.VISIBLE : View.GONE);
-        }
-        if (detailBox != null) {
-            boolean show = sending || lastResult.length() > 0 || lastTitle.length() > 0;
-            for (int i = 0; i < 4; i++) if (stepState[i] != 0) show = true;
-            detailBox.setVisibility(show ? View.VISIBLE : View.GONE);
         }
     }
 
@@ -1185,12 +1505,8 @@ public class MainActivity extends Activity {
         Ui.add(sc, boxSub, 6);
         if (!guest) Ui.add(root, sc, 16);
 
-        LinearLayout hero = new LinearLayout(this);
-        hero.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout hero = Ui.card(this);
         hero.setGravity(Gravity.CENTER_HORIZONTAL);
-        hero.setPadding(0, Ui.dp(this, 10), 0, 0);
-        detailBox = Ui.card(this);
-        detailBox.setGravity(Gravity.CENTER_HORIZONTAL);
 
         power = new PowerButton(this);
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
@@ -1211,11 +1527,11 @@ public class MainActivity extends Activity {
         chain = new ChainView(this);
         chain.setLabels(t(R.string.chain_phone), t(R.string.chain_box), t(R.string.chain_pc),
                 t(R.string.chain_net), t(R.string.chain_lan));
-        if (!guest) Ui.add(detailBox, chain, 0);
+        if (!guest) Ui.add(hero, chain, 12);
 
         titleView = Ui.tv(this, "", 16, Ui.accent, true);
         titleView.setGravity(Gravity.CENTER);
-        Ui.add(detailBox, titleView, 6);
+        Ui.add(hero, titleView, 12);
 
         stepsBox = new LinearLayout(this);
         stepsBox.setOrientation(LinearLayout.VERTICAL);
@@ -1223,24 +1539,26 @@ public class MainActivity extends Activity {
         Ui.add(stepsBox, stepRow(1, R.string.step_box), 6);
         Ui.add(stepsBox, stepRow(2, R.string.step_send), 6);
         Ui.add(stepsBox, stepRow(3, R.string.step_pc), 6);
-        Ui.add(detailBox, stepsBox, 10);
+        Ui.add(hero, stepsBox, 10);
 
         resultView = Ui.tv(this, "", 13, Ui.text2, false);
         resultView.setLineSpacing(0, 1.15f);
-        Ui.add(detailBox, resultView, 10);
-        Ui.add(root, hero, 12);
-        Ui.add(root, detailBox, 12);
+        Ui.add(hero, resultView, 10);
+        guideLink = Ui.tv(this, t(R.string.guide_link), 14, Ui.accent, true);
+        guideLink.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 4));
+        guideLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                openGuide();
+            }
+        });
+        Ui.add(hero, guideLink, 4);
+        Ui.add(root, hero, 16);
         refreshHero();
 
         // computers
         final List<Pc> pcList = prefs.pcs();
-        final LinearLayout pcHead = new LinearLayout(this);
-        pcHead.setOrientation(LinearLayout.HORIZONTAL);
-        pcHead.setGravity(Gravity.CENTER_VERTICAL);
-        pcHead.addView(sectionTitle(t(R.string.pcs_title)),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        Ui.add(root, pcHead, 22);
         LinearLayout mc = Ui.card(this);
+        mc.addView(Ui.tv(this, t(R.string.pcs_title), 13, Ui.text2, true));
         int selIdx = prefs.pcSel();
         for (int i = 0; i < pcList.size(); i++) {
             final int idx = i;
@@ -1254,8 +1572,21 @@ public class MainActivity extends Activity {
                     new LinearLayout.LayoutParams(Ui.dp(this, 30), ViewGroup.LayoutParams.WRAP_CONTENT));
             LinearLayout pcol = new LinearLayout(this);
             pcol.setOrientation(LinearLayout.VERTICAL);
-            pcol.addView(Ui.tv(this, pcx.name, 16, on ? Ui.accent : Ui.text, true));
-            pcol.addView(Ui.tv(this, pcx.mac + (pcx.ip.length() > 0 ? "  ·  " + pcx.ip : ""), 12, Ui.text2, false));
+            LinearLayout nameRow = new LinearLayout(this);
+            nameRow.setOrientation(LinearLayout.HORIZONTAL);
+            nameRow.setGravity(Gravity.CENTER_VERTICAL);
+            TextView dot = Ui.tv(this, "●", 12, Ui.text2, false);
+            dot.setPadding(0, 0, Ui.dp(this, 6), 0);
+            nameRow.addView(dot);
+            nameRow.addView(Ui.tv(this, pcx.name, 16, on ? Ui.accent : Ui.text, true));
+            pcol.addView(nameRow);
+            String baseLine = pcx.mac + (pcx.ip.length() > 0 ? "  ·  " + pcx.ip : "");
+            TextView subLine = Ui.tv(this, baseLine, 12, Ui.text2, false);
+            pcol.addView(subLine);
+            pcDotViews.add(dot);
+            pcSubViews.add(subLine);
+            pcBases.add(baseLine);
+            pcIps.add(pcx.ip);
             prow.addView(pcol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             prow.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
@@ -1266,21 +1597,43 @@ public class MainActivity extends Activity {
                     render();
                 }
             });
-            Ui.add(mc, prow, 0);
+            Ui.add(mc, prow, i == 0 ? 6 : 0);
         }
+        if (!pcList.isEmpty() && pcEdit == -1) {
+            pcLink = Ui.tv(this, "", 13, Ui.accent, true);
+            pcLink.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
+            pcLink.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    refreshPcStatus(true);
+                }
+            });
+            Ui.add(mc, pcLink, 4);
+        }
+        applyPcStatus();
         if (pcList.isEmpty()) {
             Ui.add(mc, body(fetching ? t(R.string.mac_fetching) : t(R.string.mac_none)), 8);
         }
         if (pcEdit != -1 || pcList.isEmpty()) {
             final boolean isNew = pcEdit < 0 || pcEdit >= pcList.size();
             final int editAt = pcEdit;
-            Pc cur = isNew ? null : pcList.get(editAt);
+            Pc cur = isNew ? pendingPc : pcList.get(editAt);   // a scan result pre-fills a new entry
             final EditText nameIn = Ui.input(this, t(R.string.hint_pc_name), false);
             nameIn.setText(cur == null ? "" : cur.name);
             final EditText mac = Ui.input(this, "AA:BB:CC:DD:EE:FF", false);
             mac.setText(cur == null ? "" : cur.mac);
             final EditText pcIp = Ui.input(this, t(R.string.hint_pc_ip_main), false);
             pcIp.setText(cur == null ? "" : cur.ip);
+            if (isNew && pendingPc == null) Ui.add(mc, scanButton(), 10);
+            if (isNew) {
+                TextView firstTime = Ui.tv(this, t(R.string.guide_first_time), 13, Ui.accent, true);
+                firstTime.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 4));
+                firstTime.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        openGuide();
+                    }
+                });
+                Ui.add(mc, firstTime, 4);
+            }
             Ui.add(mc, nameIn, 10);
             Ui.add(mc, mac, 8);
             Ui.add(mc, pcIp, 8);
@@ -1315,6 +1668,7 @@ public class MainActivity extends Activity {
                     }
                     prefs.savePcs(l);
                     pcEdit = -1;
+                    pendingPc = null;
                     resetResult();
                     pushPcs();
                     render();
@@ -1326,6 +1680,7 @@ public class MainActivity extends Activity {
                 cancel.setOnClickListener(new View.OnClickListener() {
                     public void onClick(View v) {
                         pcEdit = -1;
+                        pendingPc = null;
                         render();
                     }
                 });
@@ -1352,52 +1707,55 @@ public class MainActivity extends Activity {
                 }
             }
         } else {
-            pcHead.addView(Ui.link(this, t(R.string.btn_pc_edit), new View.OnClickListener() {
+            Button ed = Ui.button(this, t(R.string.btn_pc_edit), 1);
+            ed.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     pcEdit = prefs.pcSel();
                     render();
                 }
-            }));
-            pcHead.addView(Ui.link(this, t(R.string.btn_pc_add_short), new View.OnClickListener() {
+            });
+            Button ad = Ui.button(this, t(R.string.btn_pc_add), 1);
+            ad.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     pcEdit = -2;
                     render();
                 }
-            }));
-            if (!guest) {
-                pcHead.addView(Ui.link(this, t(R.string.btn_pcs_sync_short), new View.OnClickListener() {
-                    public void onClick(View v) {
-                        fetchPcsFromHost();
-                    }
-                }));
-            }
+            });
+            Ui.add(mc, row2(ed, ad), 10);
+            Ui.add(mc, scanButton(), 8);
+            Button sy = Ui.button(this, t(R.string.btn_pcs_sync), 1);
+            sy.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    fetchPcsFromHost();
+                }
+            });
+            if (!guest) Ui.add(mc, sy, 8);
         }
-        Ui.add(root, mc, 8);
+        Ui.add(root, mc, 12);
 
         // quick actions
-        LinearLayout qa = new LinearLayout(this);
-        qa.setOrientation(LinearLayout.HORIZONTAL);
-        qa.setGravity(Gravity.CENTER);
-        qa.addView(Ui.link(this, t(R.string.btn_test), new View.OnClickListener() {
+        Button tst = Ui.button(this, t(R.string.btn_test), 1);
+        tst.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 screen = SCREEN_TEST;
                 render();
             }
-        }));
-        qa.addView(Ui.tv(this, "\u00B7", 14, Ui.text2, false));
-        qa.addView(Ui.link(this, t(R.string.btn_shortcut), new View.OnClickListener() {
+        });
+        Button scBtn = Ui.button(this, t(R.string.btn_shortcut), 1);
+        scBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 boolean ok = ShortcutHelper.pin(MainActivity.this);
                 toast(ok ? t(R.string.sc_ok) : t(R.string.sc_unsupported));
             }
-        }));
-        Ui.add(root, qa, 16);
+        });
+        Ui.add(root, row2(tst, scBtn), 12);
         TextView hint = Ui.tv(this, t(R.string.sc_hint), 12, Ui.text2, false);
-        hint.setGravity(Gravity.CENTER);
         hint.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), 0);
-        Ui.add(root, hint, 2);
+        Ui.add(root, hint, 8);
 
         refreshBox();
+        ui.removeCallbacks(pcAuto);
+        ui.post(pcAuto);
         if (!guest) {
             checkBox(false);
             ui.removeCallbacks(autoCheck);
@@ -1553,18 +1911,21 @@ public class MainActivity extends Activity {
         if (Prefs.MODE_CONTROLLER.equals(prefs.mode()) && !prefs.guest()) {
             Ui.add(root, sectionTitle(t(R.string.sec_alerts)), 22);
             LinearLayout al = Ui.card(this);
-            al.addView(Ui.switchRow(this, t(R.string.alert_title), t(R.string.alert_desc), prefs.monitor(), new Toggle.OnChange() {
-                public void on(boolean v) {
-                    prefs.setMonitor(v);
-                    if (v) {
-                        if (Build.VERSION.SDK_INT >= 33) askNotificationPermission();
-                        if (Build.VERSION.SDK_INT >= 21) MonitorJob.schedule(MainActivity.this);
-                    } else if (Build.VERSION.SDK_INT >= 21) {
-                        MonitorJob.cancel(MainActivity.this);
-                    }
-                    toast(t(v ? R.string.alert_enabled : R.string.alert_disabled));
-                }
-            }));
+            al.addView(Ui.tv(this, t(R.string.alert_title), 13, Ui.text2, true));
+            Ui.add(al, body(t(R.string.alert_desc)), 6);
+            Ui.add(al, Ui.segmented(this, new String[]{t(R.string.alert_on), t(R.string.alert_off)},
+                    prefs.monitor() ? 0 : 1, new Ui.Pick() {
+                        public void on(int i) {
+                            prefs.setMonitor(i == 0);
+                            if (i == 0) {
+                                if (Build.VERSION.SDK_INT >= 33) askNotificationPermission();
+                                if (Build.VERSION.SDK_INT >= 21) MonitorJob.schedule(MainActivity.this);
+                            } else if (Build.VERSION.SDK_INT >= 21) {
+                                MonitorJob.cancel(MainActivity.this);
+                            }
+                            toast(t(i == 0 ? R.string.alert_enabled : R.string.alert_disabled));
+                        }
+                    }), 8);
             Ui.add(root, al, 8);
         }
 
@@ -1590,14 +1951,6 @@ public class MainActivity extends Activity {
                     }
                 }), 8);
 
-        Ui.add(lang, Ui.tv(this, t(R.string.accent_title), 13, Ui.text2, true), 16);
-        Ui.add(lang, Ui.swatches(this, prefs.accent(), new Ui.Pick() {
-            public void on(int i) {
-                prefs.setAccent(i);
-                recreate();
-            }
-        }), 4);
-
         Ui.add(root, lang, 8);
 
         Ui.add(root, sectionTitle(t(R.string.sec_updates)), 22);
@@ -1620,11 +1973,13 @@ public class MainActivity extends Activity {
         });
         Ui.add(up, updBtn, 10);
         if (Updater.configured(this)) {
-            Ui.add(up, Ui.switchRow(this, t(R.string.upd_auto_title), null, prefs.autoUpdate(), new Toggle.OnChange() {
-                public void on(boolean v) {
-                    prefs.setAutoUpdate(v);
-                }
-            }), 18);
+            Ui.add(up, Ui.tv(this, t(R.string.upd_auto_title), 13, Ui.text2, true), 14);
+            Ui.add(up, Ui.segmented(this, new String[]{t(R.string.alert_on), t(R.string.alert_off)},
+                    prefs.autoUpdate() ? 0 : 1, new Ui.Pick() {
+                        public void on(int i) {
+                            prefs.setAutoUpdate(i == 0);
+                        }
+                    }), 8);
         }
         Ui.add(root, up, 8);
         refreshUpdateViews();
@@ -1684,19 +2039,49 @@ public class MainActivity extends Activity {
             }
         });
         Ui.add(advBox, lgBtn, 0);
+        if (!Prefs.MODE_HOST.equals(prefs.mode())) {
+            Button gd = Ui.button(this, t(R.string.guide_title), 1);
+            gd.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    openGuide();
+                }
+            });
+            Ui.add(advBox, gd, 12);
+        }
+        if (!Prefs.MODE_HOST.equals(prefs.mode()) && !prefs.guest()) {
+            LinearLayout dh = Ui.card(this);
+            dh.addView(Ui.tv(this, t(R.string.direct_title), 16, Ui.text, true));
+            Ui.add(dh, body(t(R.string.direct_desc)), 6);
+            Ui.add(dh, Ui.segmented(this, new String[]{t(R.string.alert_on), t(R.string.alert_off)},
+                    prefs.directHome() ? 0 : 1, new Ui.Pick() {
+                        public void on(int i) {
+                            prefs.setDirectHome(i == 0);
+                        }
+                    }), 10);
+            Ui.add(advBox, dh, 12);
+        }
         LinearLayout about = Ui.card(this);
         about.addView(Ui.tv(this, t(R.string.about_title), 16, Ui.text, true));
         Ui.add(about, body(t(R.string.about_text)), 8);
         Ui.add(advBox, about, 12);
         Ui.add(advBox, bk, 12);
         advBox.setVisibility(prefs.backupServer().length() > 0 ? View.VISIBLE : View.GONE);
+        final Button adv = Ui.button(this, t(R.string.adv_title), 1);
+        adv.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                advBox.setVisibility(advBox.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+            }
+        });
+        Ui.add(root, adv, 22);
+        Ui.add(root, advBox, 8);
+
         Button out = Ui.button(this, t(R.string.btn_logout), 1);
         out.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 confirmLogout();
             }
         });
-        Ui.add(root, out, 26);
+        Ui.add(root, out, 12);
 
         // delete account is not shown straight away: it sits behind "More options"
         final Button del = Ui.button(this, t(R.string.btn_delete_account), 2);
@@ -1706,22 +2091,15 @@ public class MainActivity extends Activity {
                 confirmDeleteAccount();
             }
         });
-        LinearLayout moreRow = new LinearLayout(this);
-        moreRow.setOrientation(LinearLayout.HORIZONTAL);
-        moreRow.setGravity(Gravity.CENTER);
-        moreRow.addView(Ui.link(this, t(R.string.adv_title), new View.OnClickListener() {
+        final Button more = Ui.button(this, t(R.string.btn_more_options), 1);
+        more.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                advBox.setVisibility(advBox.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+                boolean show = del.getVisibility() != View.VISIBLE;
+                del.setVisibility(show ? View.VISIBLE : View.GONE);
+                more.setVisibility(show ? View.GONE : View.VISIBLE);
             }
-        }));
-        moreRow.addView(Ui.link(this, t(R.string.btn_more_options), new View.OnClickListener() {
-            public void onClick(View v) {
-                del.setVisibility(View.VISIBLE);
-                v.setVisibility(View.GONE);
-            }
-        }));
-        Ui.add(root, moreRow, 8);
-        Ui.add(root, advBox, 8);
+        });
+        Ui.add(root, more, 12);
         Ui.add(root, del, 12);
         String ver = "";
         try {
@@ -2199,9 +2577,15 @@ public class MainActivity extends Activity {
                         applyOutcome(o);
                         lastTitle = o.title;
                         lastResult = o.msg;
+                        lastReason = o.reason;
+                        if (NetTest.isIp(prefs.pcIp())) {
+                            if (o.stepPc == 2) pcUp.put(prefs.pcIp(), true);
+                            else if (o.reason == Waker.R_PC_DOWN) pcUp.put(prefs.pcIp(), false);
+                            applyPcStatus();
+                        }
                         // what we just learned about the home box
-                        if (prefs.guest()) {
-                            refreshBox();
+                        if (prefs.guest() || o.direct) {
+                            refreshBox();   // the home box was not involved, so nothing new to learn about it
                             return;
                         }
                         rememberBox(o.stepBox == 2 ? Waker.PING_ONLINE : (o.reason == Waker.R_BOX_NO_REPLY ? Waker.PING_OFFLINE : 0));
@@ -2260,6 +2644,7 @@ public class MainActivity extends Activity {
 
     /** Clears the last wake result (used when another computer is picked or the list changes). */
     private void resetResult() {
+        lastReason = Waker.R_OK;
         lastResult = "";
         lastTitle = "";
         for (int i = 0; i < 4; i++) { stepState[i] = 0; stepNote[i] = ""; }
