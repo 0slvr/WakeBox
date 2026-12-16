@@ -433,4 +433,7 @@
     <string name="del_relogin_go">Confirm and delete</string>
     <string name="del_fail_net">No internet connection, so nothing was deleted. Try again when you are online.</string>
     <string name="del_fail_other">Something went wrong and nothing was deleted on this phone.</string>
+    <string name="btn_pc_add_short">Add</string>
+    <string name="btn_pcs_sync_short">Sync</string>
+    <string name="accent_title">Accent color</string>
 </resources>

@@ -427,4 +427,7 @@
     <string name="del_relogin_go">تأكيد واحذف</string>
     <string name="del_fail_net">ما فيه إنترنت، فما انحذف شي. جرّب مرة ثانية وأنت أونلاين.</string>
     <string name="del_fail_other">صار خطأ وما انحذف شي من هذا الجوال.</string>
+    <string name="btn_pc_add_short">إضافة</string>
+    <string name="btn_pcs_sync_short">مزامنة</string>
+    <string name="accent_title">لون التطبيق</string>
 </resources>

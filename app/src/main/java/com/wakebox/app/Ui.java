@@ -14,12 +14,14 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /** Colours and small view factories for the modern look (dark by default). */
 public class Ui {
     public static boolean dark = true;
+    public static final int[] ACCENTS = {0xFF2DD4BF, 0xFF60A5FA, 0xFFA78BFA, 0xFFF472B6, 0xFFFB923C, 0xFFFACC15, 0xFF4ADE80, 0xFFF87171};
     public static int bg, card, card2, text, text2, accent, accentText, danger, warn, ok, stroke;
 
     public interface Pick {
@@ -47,6 +49,11 @@ public class Ui {
             accent = 0xFF0F9F8A; accentText = 0xFFFFFFFF;
             danger = 0xFFD93F3F; warn = 0xFFC77700; ok = 0xFF1E9E52; stroke = 0xFFDDE2EA;
         }
+        int ai = new Prefs(c).accent();
+        if (ai < 0 || ai >= ACCENTS.length) ai = 0;
+        accent = dark ? ACCENTS[ai] : shade(ACCENTS[ai], 0.72f);
+        double lum = (0.299 * Color.red(accent) + 0.587 * Color.green(accent) + 0.114 * Color.blue(accent)) / 255.0;
+        accentText = lum > 0.55 ? 0xFF10141A : 0xFFFFFFFF;
     }
 
     public static int dp(Context c, float v) {
@@ -83,9 +90,9 @@ public class Ui {
     public static LinearLayout card(Context c) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
-        int p = dp(c, 16);
+        int p = dp(c, 18);
         l.setPadding(p, p, p, p);
-        setBg(l, rounded(c, card, 20, stroke, 1));
+        setBg(l, rounded(c, card, 20, stroke, dark ? 0 : 1));
         return l;
     }
 
@@ -96,6 +103,78 @@ public class Ui {
         t.setTextColor(color);
         if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
         return t;
+    }
+
+    /** Rows of round colour choices; the selected one has a ring and a tick. */
+    public static LinearLayout swatches(Context c, int selected, final Pick cb) {
+        LinearLayout box = new LinearLayout(c);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int perRow = 4;
+        for (int r = 0; r * perRow < ACCENTS.length; r++) {
+            LinearLayout row = new LinearLayout(c);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            for (int k = 0; k < perRow; k++) {
+                final int idx = r * perRow + k;
+                FrameLayout cell = new FrameLayout(c);
+                if (idx < ACCENTS.length) {
+                    int col = dark ? ACCENTS[idx] : shade(ACCENTS[idx], 0.72f);
+                    TextView d = new TextView(c);
+                    d.setGravity(Gravity.CENTER);
+                    d.setTextSize(18);
+                    d.setTypeface(Typeface.DEFAULT_BOLD);
+                    d.setTextColor((0.299 * Color.red(col) + 0.587 * Color.green(col) + 0.114 * Color.blue(col)) / 255.0 > 0.55 ? 0xFF10141A : 0xFFFFFFFF);
+                    boolean on = idx == selected;
+                    d.setText(on ? "\u2713" : "");
+                    GradientDrawable g = new GradientDrawable();
+                    g.setShape(GradientDrawable.OVAL);
+                    g.setColor(col);
+                    if (on) g.setStroke(dp(c, 3), text);
+                    d.setBackground(g);
+                    d.setOnClickListener(new View.OnClickListener() {
+                        public void onClick(View v) {
+                            if (cb != null) cb.on(idx);
+                        }
+                    });
+                    cell.addView(d, new FrameLayout.LayoutParams(dp(c, 46), dp(c, 46), Gravity.CENTER));
+                }
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(c, 58), 1f);
+                row.addView(cell, lp);
+            }
+            box.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        return box;
+    }
+
+    /** Quiet text action: no box around it. */
+    public static TextView link(Context c, String s, View.OnClickListener l) {
+        TextView t = tv(c, s, 14, accent, true);
+        t.setPadding(dp(c, 10), dp(c, 8), dp(c, 10), dp(c, 8));
+        t.setOnClickListener(l);
+        return t;
+    }
+
+    /** A row with a title (and optional description) on one side and an on/off switch on the other. */
+    public static LinearLayout switchRow(Context c, String title, String desc, boolean on, Toggle.OnChange cb) {
+        LinearLayout row = new LinearLayout(c);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout col = new LinearLayout(c);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.addView(tv(c, title, 15, text, true));
+        if (desc != null && desc.length() > 0) {
+            TextView d = tv(c, desc, 13, text2, false);
+            d.setLineSpacing(0, 1.15f);
+            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            dl.topMargin = dp(c, 4);
+            col.addView(d, dl);
+        }
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        cl.rightMargin = dp(c, 14);
+        if (Build.VERSION.SDK_INT >= 17) cl.setMarginEnd(dp(c, 14));
+        row.addView(col, cl);
+        row.addView(new Toggle(c, on, cb));
+        return row;
     }
 
     /** style: 0 = primary, 1 = tonal, 2 = danger outline. */

@@ -57,6 +57,7 @@ public class MainActivity extends Activity {
     private String lastResult = "";
     private int linkBox = 0;
     private int linkPc = 0;
+    private LinearLayout detailBox;
     private PowerButton power;
     private ChainView chain;
     private TextView hintView;
@@ -255,6 +256,7 @@ public class MainActivity extends Activity {
         resultView = null;
         titleView = null;
         stepsBox = null;
+        detailBox = null;
         boxDot = null;
         boxText = null;
         boxSub = null;
@@ -933,9 +935,10 @@ public class MainActivity extends Activity {
             titleView.setTextColor(heroColor());
             titleView.setVisibility(lastTitle.length() == 0 ? View.GONE : View.VISIBLE);
         }
+        boolean allOk = linkBox == 2 && linkPc == 2;
         if (resultView != null) {
             resultView.setText(lastResult);
-            resultView.setVisibility(lastResult.length() == 0 ? View.GONE : View.VISIBLE);
+            resultView.setVisibility(lastResult.length() == 0 || allOk ? View.GONE : View.VISIBLE);
         }
         if (stepsBox != null) {
             boolean any = false;
@@ -950,6 +953,11 @@ public class MainActivity extends Activity {
                 stepNoteView[i].setVisibility(stepNote[i].length() == 0 ? View.GONE : View.VISIBLE);
             }
             stepsBox.setVisibility(any ? View.VISIBLE : View.GONE);
+        }
+        if (detailBox != null) {
+            boolean show = sending || lastResult.length() > 0 || lastTitle.length() > 0;
+            for (int i = 0; i < 4; i++) if (stepState[i] != 0) show = true;
+            detailBox.setVisibility(show ? View.VISIBLE : View.GONE);
         }
     }
 
@@ -1177,8 +1185,12 @@ public class MainActivity extends Activity {
         Ui.add(sc, boxSub, 6);
         if (!guest) Ui.add(root, sc, 16);
 
-        LinearLayout hero = Ui.card(this);
+        LinearLayout hero = new LinearLayout(this);
+        hero.setOrientation(LinearLayout.VERTICAL);
         hero.setGravity(Gravity.CENTER_HORIZONTAL);
+        hero.setPadding(0, Ui.dp(this, 10), 0, 0);
+        detailBox = Ui.card(this);
+        detailBox.setGravity(Gravity.CENTER_HORIZONTAL);
 
         power = new PowerButton(this);
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
@@ -1199,11 +1211,11 @@ public class MainActivity extends Activity {
         chain = new ChainView(this);
         chain.setLabels(t(R.string.chain_phone), t(R.string.chain_box), t(R.string.chain_pc),
                 t(R.string.chain_net), t(R.string.chain_lan));
-        if (!guest) Ui.add(hero, chain, 12);
+        if (!guest) Ui.add(detailBox, chain, 0);
 
         titleView = Ui.tv(this, "", 16, Ui.accent, true);
         titleView.setGravity(Gravity.CENTER);
-        Ui.add(hero, titleView, 12);
+        Ui.add(detailBox, titleView, 6);
 
         stepsBox = new LinearLayout(this);
         stepsBox.setOrientation(LinearLayout.VERTICAL);
@@ -1211,18 +1223,24 @@ public class MainActivity extends Activity {
         Ui.add(stepsBox, stepRow(1, R.string.step_box), 6);
         Ui.add(stepsBox, stepRow(2, R.string.step_send), 6);
         Ui.add(stepsBox, stepRow(3, R.string.step_pc), 6);
-        Ui.add(hero, stepsBox, 10);
+        Ui.add(detailBox, stepsBox, 10);
 
         resultView = Ui.tv(this, "", 13, Ui.text2, false);
         resultView.setLineSpacing(0, 1.15f);
-        Ui.add(hero, resultView, 10);
-        Ui.add(root, hero, 16);
+        Ui.add(detailBox, resultView, 10);
+        Ui.add(root, hero, 12);
+        Ui.add(root, detailBox, 12);
         refreshHero();
 
         // computers
         final List<Pc> pcList = prefs.pcs();
+        final LinearLayout pcHead = new LinearLayout(this);
+        pcHead.setOrientation(LinearLayout.HORIZONTAL);
+        pcHead.setGravity(Gravity.CENTER_VERTICAL);
+        pcHead.addView(sectionTitle(t(R.string.pcs_title)),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Ui.add(root, pcHead, 22);
         LinearLayout mc = Ui.card(this);
-        mc.addView(Ui.tv(this, t(R.string.pcs_title), 13, Ui.text2, true));
         int selIdx = prefs.pcSel();
         for (int i = 0; i < pcList.size(); i++) {
             final int idx = i;
@@ -1248,7 +1266,7 @@ public class MainActivity extends Activity {
                     render();
                 }
             });
-            Ui.add(mc, prow, i == 0 ? 6 : 0);
+            Ui.add(mc, prow, 0);
         }
         if (pcList.isEmpty()) {
             Ui.add(mc, body(fetching ? t(R.string.mac_fetching) : t(R.string.mac_none)), 8);
@@ -1334,50 +1352,50 @@ public class MainActivity extends Activity {
                 }
             }
         } else {
-            Button ed = Ui.button(this, t(R.string.btn_pc_edit), 1);
-            ed.setOnClickListener(new View.OnClickListener() {
+            pcHead.addView(Ui.link(this, t(R.string.btn_pc_edit), new View.OnClickListener() {
                 public void onClick(View v) {
                     pcEdit = prefs.pcSel();
                     render();
                 }
-            });
-            Button ad = Ui.button(this, t(R.string.btn_pc_add), 1);
-            ad.setOnClickListener(new View.OnClickListener() {
+            }));
+            pcHead.addView(Ui.link(this, t(R.string.btn_pc_add_short), new View.OnClickListener() {
                 public void onClick(View v) {
                     pcEdit = -2;
                     render();
                 }
-            });
-            Ui.add(mc, row2(ed, ad), 10);
-            Button sy = Ui.button(this, t(R.string.btn_pcs_sync), 1);
-            sy.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    fetchPcsFromHost();
-                }
-            });
-            if (!guest) Ui.add(mc, sy, 8);
+            }));
+            if (!guest) {
+                pcHead.addView(Ui.link(this, t(R.string.btn_pcs_sync_short), new View.OnClickListener() {
+                    public void onClick(View v) {
+                        fetchPcsFromHost();
+                    }
+                }));
+            }
         }
-        Ui.add(root, mc, 12);
+        Ui.add(root, mc, 8);
 
         // quick actions
-        Button tst = Ui.button(this, t(R.string.btn_test), 1);
-        tst.setOnClickListener(new View.OnClickListener() {
+        LinearLayout qa = new LinearLayout(this);
+        qa.setOrientation(LinearLayout.HORIZONTAL);
+        qa.setGravity(Gravity.CENTER);
+        qa.addView(Ui.link(this, t(R.string.btn_test), new View.OnClickListener() {
             public void onClick(View v) {
                 screen = SCREEN_TEST;
                 render();
             }
-        });
-        Button scBtn = Ui.button(this, t(R.string.btn_shortcut), 1);
-        scBtn.setOnClickListener(new View.OnClickListener() {
+        }));
+        qa.addView(Ui.tv(this, "\u00B7", 14, Ui.text2, false));
+        qa.addView(Ui.link(this, t(R.string.btn_shortcut), new View.OnClickListener() {
             public void onClick(View v) {
                 boolean ok = ShortcutHelper.pin(MainActivity.this);
                 toast(ok ? t(R.string.sc_ok) : t(R.string.sc_unsupported));
             }
-        });
-        Ui.add(root, row2(tst, scBtn), 12);
+        }));
+        Ui.add(root, qa, 16);
         TextView hint = Ui.tv(this, t(R.string.sc_hint), 12, Ui.text2, false);
+        hint.setGravity(Gravity.CENTER);
         hint.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), 0);
-        Ui.add(root, hint, 8);
+        Ui.add(root, hint, 2);
 
         refreshBox();
         if (!guest) {
@@ -1535,21 +1553,18 @@ public class MainActivity extends Activity {
         if (Prefs.MODE_CONTROLLER.equals(prefs.mode()) && !prefs.guest()) {
             Ui.add(root, sectionTitle(t(R.string.sec_alerts)), 22);
             LinearLayout al = Ui.card(this);
-            al.addView(Ui.tv(this, t(R.string.alert_title), 13, Ui.text2, true));
-            Ui.add(al, body(t(R.string.alert_desc)), 6);
-            Ui.add(al, Ui.segmented(this, new String[]{t(R.string.alert_on), t(R.string.alert_off)},
-                    prefs.monitor() ? 0 : 1, new Ui.Pick() {
-                        public void on(int i) {
-                            prefs.setMonitor(i == 0);
-                            if (i == 0) {
-                                if (Build.VERSION.SDK_INT >= 33) askNotificationPermission();
-                                if (Build.VERSION.SDK_INT >= 21) MonitorJob.schedule(MainActivity.this);
-                            } else if (Build.VERSION.SDK_INT >= 21) {
-                                MonitorJob.cancel(MainActivity.this);
-                            }
-                            toast(t(i == 0 ? R.string.alert_enabled : R.string.alert_disabled));
-                        }
-                    }), 8);
+            al.addView(Ui.switchRow(this, t(R.string.alert_title), t(R.string.alert_desc), prefs.monitor(), new Toggle.OnChange() {
+                public void on(boolean v) {
+                    prefs.setMonitor(v);
+                    if (v) {
+                        if (Build.VERSION.SDK_INT >= 33) askNotificationPermission();
+                        if (Build.VERSION.SDK_INT >= 21) MonitorJob.schedule(MainActivity.this);
+                    } else if (Build.VERSION.SDK_INT >= 21) {
+                        MonitorJob.cancel(MainActivity.this);
+                    }
+                    toast(t(v ? R.string.alert_enabled : R.string.alert_disabled));
+                }
+            }));
             Ui.add(root, al, 8);
         }
 
@@ -1575,6 +1590,14 @@ public class MainActivity extends Activity {
                     }
                 }), 8);
 
+        Ui.add(lang, Ui.tv(this, t(R.string.accent_title), 13, Ui.text2, true), 16);
+        Ui.add(lang, Ui.swatches(this, prefs.accent(), new Ui.Pick() {
+            public void on(int i) {
+                prefs.setAccent(i);
+                recreate();
+            }
+        }), 4);
+
         Ui.add(root, lang, 8);
 
         Ui.add(root, sectionTitle(t(R.string.sec_updates)), 22);
@@ -1597,13 +1620,11 @@ public class MainActivity extends Activity {
         });
         Ui.add(up, updBtn, 10);
         if (Updater.configured(this)) {
-            Ui.add(up, Ui.tv(this, t(R.string.upd_auto_title), 13, Ui.text2, true), 14);
-            Ui.add(up, Ui.segmented(this, new String[]{t(R.string.alert_on), t(R.string.alert_off)},
-                    prefs.autoUpdate() ? 0 : 1, new Ui.Pick() {
-                        public void on(int i) {
-                            prefs.setAutoUpdate(i == 0);
-                        }
-                    }), 8);
+            Ui.add(up, Ui.switchRow(this, t(R.string.upd_auto_title), null, prefs.autoUpdate(), new Toggle.OnChange() {
+                public void on(boolean v) {
+                    prefs.setAutoUpdate(v);
+                }
+            }), 18);
         }
         Ui.add(root, up, 8);
         refreshUpdateViews();
@@ -1669,22 +1690,13 @@ public class MainActivity extends Activity {
         Ui.add(advBox, about, 12);
         Ui.add(advBox, bk, 12);
         advBox.setVisibility(prefs.backupServer().length() > 0 ? View.VISIBLE : View.GONE);
-        final Button adv = Ui.button(this, t(R.string.adv_title), 1);
-        adv.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                advBox.setVisibility(advBox.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
-            }
-        });
-        Ui.add(root, adv, 22);
-        Ui.add(root, advBox, 8);
-
         Button out = Ui.button(this, t(R.string.btn_logout), 1);
         out.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 confirmLogout();
             }
         });
-        Ui.add(root, out, 12);
+        Ui.add(root, out, 26);
 
         // delete account is not shown straight away: it sits behind "More options"
         final Button del = Ui.button(this, t(R.string.btn_delete_account), 2);
@@ -1694,15 +1706,22 @@ public class MainActivity extends Activity {
                 confirmDeleteAccount();
             }
         });
-        final Button more = Ui.button(this, t(R.string.btn_more_options), 1);
-        more.setOnClickListener(new View.OnClickListener() {
+        LinearLayout moreRow = new LinearLayout(this);
+        moreRow.setOrientation(LinearLayout.HORIZONTAL);
+        moreRow.setGravity(Gravity.CENTER);
+        moreRow.addView(Ui.link(this, t(R.string.adv_title), new View.OnClickListener() {
             public void onClick(View v) {
-                boolean show = del.getVisibility() != View.VISIBLE;
-                del.setVisibility(show ? View.VISIBLE : View.GONE);
-                more.setVisibility(show ? View.GONE : View.VISIBLE);
+                advBox.setVisibility(advBox.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
             }
-        });
-        Ui.add(root, more, 12);
+        }));
+        moreRow.addView(Ui.link(this, t(R.string.btn_more_options), new View.OnClickListener() {
+            public void onClick(View v) {
+                del.setVisibility(View.VISIBLE);
+                v.setVisibility(View.GONE);
+            }
+        }));
+        Ui.add(root, moreRow, 8);
+        Ui.add(root, advBox, 8);
         Ui.add(root, del, 12);
         String ver = "";
         try {

@@ -116,6 +116,8 @@ public class Prefs {
     public void setNotifAsked() { sp.edit().putBoolean("notifasked", true).commit(); }
 
     public void setTheme(String t) { sp.edit().putString("theme", t).commit(); }
+    public int accent() { return sp.getInt("accent", 0); }
+    public void setAccent(int i) { sp.edit().putInt("accent", i).commit(); }
 
     // ---- computers (phone side). The one that is selected is the one the button, widget and shortcut wake. ----
 
