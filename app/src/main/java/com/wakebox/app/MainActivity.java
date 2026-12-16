@@ -225,7 +225,7 @@ public class MainActivity extends Activity {
         }
         boolean on = s.intValue() == 1;
         v.setTextColor(on ? Ui.ok : Ui.text2);
-        v.setText((on ? Ui.glyph("\uD83D\uDFE2", "\u25CF", 29) : "\u26AA") + " " + t(on ? R.string.pc_online : R.string.pc_offline));
+        v.setText("\u25CF " + t(on ? R.string.pc_online : R.string.pc_offline));
     }
 
     private void updatePcDots() {
@@ -433,46 +433,43 @@ public class MainActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
 
-        if (back) {
-            // the arrow points the way "back" goes: right in Arabic (right-to-left), left otherwise
-            row.addView(Ui.iconButton(this, "ar".equals(Lang.code(this)) ? "\u2192" : "\u2190", t(R.string.btn_back),
-                    new View.OnClickListener() {
-                        public void onClick(View v) {
-                            screen = SCREEN_HOME;
-                            render();
-                        }
-                    }), Ui.square(this, 44, 0));
-        } else {
+        if (!back) {
             ImageView logo = new ImageView(this);
             logo.setImageResource(R.drawable.logo);
-            row.addView(logo, Ui.square(this, 42, 0));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 42));
+            lp.rightMargin = Ui.dp(this, 12);
+            if (Build.VERSION.SDK_INT >= 17) lp.setMarginEnd(Ui.dp(this, 12));
+            row.addView(logo, lp);
         }
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
         titles.addView(Ui.tv(this, title, 22, Ui.text, true));
         if (subtitle != null) titles.addView(Ui.tv(this, subtitle, 13, Ui.text2, false));
-        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        tl.leftMargin = Ui.dp(this, 12);
-        if (Build.VERSION.SDK_INT >= 17) tl.setMarginStart(Ui.dp(this, 12));
-        row.addView(titles, tl);
+        row.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        if (!back && withSettings) {
-            row.addView(Ui.iconButton(this, "\u2699\uFE0F", t(R.string.settings), new View.OnClickListener() {
+        if (back) {
+            TextView b = Ui.tv(this, t(R.string.btn_back), 15, Ui.accent, true);
+            b.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+            b.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    screen = SCREEN_HOME;
+                    render();
+                }
+            });
+            row.addView(b);
+        } else if (withSettings) {
+            TextView b = Ui.tv(this, t(R.string.settings), 15, Ui.accent, true);
+            b.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+            b.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     screen = SCREEN_SETTINGS;
                     render();
                 }
-            }), Ui.square(this, 44, 8));
+            });
+            row.addView(b);
         }
         Ui.add(root, row, 0);
-    }
-
-    private void addQuick(LinearLayout row, String emoji, String label, View.OnClickListener l) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
-        int mg = Ui.dp(this, 4);
-        lp.setMargins(mg, 0, mg, 0);
-        row.addView(Ui.tile(this, emoji, label, l), lp);
     }
 
     private LinearLayout row2(View a, View b) {
@@ -490,7 +487,9 @@ public class MainActivity extends Activity {
 
     /** Small heading that groups the cards of a long screen. */
     private TextView sectionTitle(String s) {
-        return Ui.tv(this, s, 14, Ui.text2, true);
+        TextView v = Ui.tv(this, s.toUpperCase(java.util.Locale.getDefault()), 12, Ui.accent, true);
+        if (Build.VERSION.SDK_INT >= 21) v.setLetterSpacing(0.08f);
+        return v;
     }
 
     private void toast(String s) {
@@ -1064,7 +1063,10 @@ public class MainActivity extends Activity {
             power.setStyle(heroColor(), Ui.accentText);
             power.setBusy(sending);
         }
-        if (chain != null) chain.setStates(linkBox, linkPc);
+        if (chain != null) {
+            chain.setStates(linkBox, linkPc);
+            chain.setVisibility(!sending && linkBox == 2 && linkPc == 2 ? View.GONE : View.VISIBLE);
+        }
         if (hintView != null) {
             String h;
             if (sending) h = stepState[3] == 1 ? t(R.string.hero_waiting_pc) : t(R.string.hero_sending);
@@ -1089,14 +1091,14 @@ public class MainActivity extends Activity {
             for (int i = 0; i < 4; i++) {
                 if (stepState[i] != 0) any = true;
                 int st = stepState[i];
-                String icon = st == 2 ? "\u2705" : (st == 3 ? "\u274C" : (st == 1 ? "\u23F3" : "\u26AA"));
+                String icon = st == 2 ? "✓" : (st == 3 ? "✗" : (st == 1 ? "…" : "○"));
                 int col = st == 2 ? Ui.ok : (st == 3 ? Ui.danger : (st == 1 ? Ui.warn : Ui.text2));
                 stepIcon[i].setText(icon);
                 stepIcon[i].setTextColor(col);
                 stepNoteView[i].setText(stepNote[i]);
                 stepNoteView[i].setVisibility(stepNote[i].length() == 0 ? View.GONE : View.VISIBLE);
             }
-            stepsBox.setVisibility(any ? View.VISIBLE : View.GONE);
+            stepsBox.setVisibility(any && (sending || !allOk) ? View.VISIBLE : View.GONE);
         }
         if (detailBox != null) {
             boolean show = sending || lastResult.length() > 0 || lastTitle.length() > 0;
@@ -1138,7 +1140,7 @@ public class MainActivity extends Activity {
     private void showHome() {
         final boolean host = Prefs.MODE_HOST.equals(prefs.mode());
         header(t(R.string.app_name),
-                host ? "\uD83C\uDFE0 " + t(R.string.mode_box) : (prefs.guest() ? "\uD83D\uDC64 " + t(R.string.guest_label) : null),
+                (prefs.guest() ? t(R.string.guest_label) : t(R.string.account_line, prefs.user())) + "  ·  " + (host ? t(R.string.mode_box) : t(R.string.mode_phone)),
                 false, true);
         showUpdateBanner();
         if (host) showHostHome(); else showControllerHome();
@@ -1311,26 +1313,24 @@ public class MainActivity extends Activity {
         LinearLayout srow = new LinearLayout(this);
         srow.setOrientation(LinearLayout.HORIZONTAL);
         srow.setGravity(Gravity.CENTER_VERTICAL);
-        boxDot = Ui.tv(this, "\u26AA", 22, Ui.text2, false);
+        boxDot = Ui.tv(this, "●", 18, Ui.text2, false);
         srow.addView(boxDot);
-        LinearLayout bcol = new LinearLayout(this);
-        bcol.setOrientation(LinearLayout.VERTICAL);
-        bcol.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 8), 0);
         boxText = Ui.tv(this, "", 16, Ui.text, true);
-        bcol.addView(boxText);
-        boxSub = Ui.tv(this, "", 12, Ui.text2, false);
-        boxSub.setLineSpacing(0, 1.15f);
-        bcol.addView(boxSub);
-        srow.addView(bcol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        srow.addView(Ui.tv(this, "\uD83D\uDD04", 20, Ui.text2, false));
-        sc.addView(srow);
-        sc.setContentDescription(t(R.string.btn_check));
-        sc.setOnClickListener(new View.OnClickListener() {
+        boxText.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), 0);
+        srow.addView(boxText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView chk = Ui.tv(this, t(R.string.btn_check), 14, Ui.accent, true);
+        chk.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
+        chk.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 checkBox(true);
                 refreshPcStatus(true);
             }
         });
+        srow.addView(chk);
+        sc.addView(srow);
+        boxSub = Ui.tv(this, "", 12, Ui.text2, false);
+        boxSub.setLineSpacing(0, 1.15f);
+        Ui.add(sc, boxSub, 6);
         if (!guest) Ui.add(root, sc, 16);
 
         LinearLayout hero = new LinearLayout(this);
@@ -1404,14 +1404,12 @@ public class MainActivity extends Activity {
             LinearLayout prow = new LinearLayout(this);
             prow.setOrientation(LinearLayout.HORIZONTAL);
             prow.setGravity(Gravity.CENTER_VERTICAL);
-            prow.setPadding(Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10));
-            if (on) Ui.setBg(prow, Ui.rounded(this, (Ui.accent & 0x00FFFFFF) | 0x26000000, 14, 0, 0));
-            prow.addView(Ui.tv(this, on ? "\uD83D\uDD18" : "\u26AA", 18, Ui.text, false),
-                    new LinearLayout.LayoutParams(Ui.dp(this, 34), ViewGroup.LayoutParams.WRAP_CONTENT));
+            prow.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
+            prow.addView(Ui.tv(this, on ? "◉" : "○", 18, on ? Ui.accent : Ui.text2, false),
+                    new LinearLayout.LayoutParams(Ui.dp(this, 30), ViewGroup.LayoutParams.WRAP_CONTENT));
             LinearLayout pcol = new LinearLayout(this);
             pcol.setOrientation(LinearLayout.VERTICAL);
-            pcol.addView(Ui.tv(this, "\uD83D\uDDA5\uFE0F " + pcx.name, 16, on ? Ui.accent : Ui.text, true));
-            pcol.addView(Ui.tv(this, pcx.mac + (pcx.ip.length() > 0 ? "  ·  " + pcx.ip : ""), 12, Ui.text2, false));
+            pcol.addView(Ui.tv(this, pcx.name, 16, on ? Ui.accent : Ui.text, true));
             prow.addView(pcol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             TextView pst = Ui.tv(this, "", 12, Ui.text2, true);
             pcDots.put(pcx.mac, pst);
@@ -1426,7 +1424,7 @@ public class MainActivity extends Activity {
                     render();
                 }
             });
-            Ui.add(mc, prow, i == 0 ? 0 : 2);
+            Ui.add(mc, prow, 0);
         }
         if (pcList.isEmpty()) {
             Ui.add(mc, body(fetching ? t(R.string.mac_fetching) : t(R.string.mac_none)), 8);
@@ -1488,6 +1486,13 @@ public class MainActivity extends Activity {
                 }
             });
             Ui.add(mc, save, 10);
+            if (!guest) {
+                Ui.add(mc, Ui.link(this, t(R.string.btn_pcs_sync_short), new View.OnClickListener() {
+                    public void onClick(View v) {
+                        fetchPcsFromHost();
+                    }
+                }), 6);
+            }
             if (!pcList.isEmpty()) {
                 Button cancel = Ui.button(this, t(R.string.btn_pc_cancel), 1);
                 cancel.setOnClickListener(new View.OnClickListener() {
@@ -1519,49 +1524,28 @@ public class MainActivity extends Activity {
                 }
             }
         } else {
-            pcHead.addView(Ui.iconButton(this, "\u270F\uFE0F", t(R.string.btn_pc_edit), new View.OnClickListener() {
+            pcHead.addView(Ui.link(this, t(R.string.btn_pc_edit), new View.OnClickListener() {
                 public void onClick(View v) {
                     pcEdit = prefs.pcSel();
                     render();
                 }
-            }), Ui.square(this, 40, 6));
-            pcHead.addView(Ui.iconButton(this, "\u2795", t(R.string.btn_pc_add_short), new View.OnClickListener() {
+            }));
+            pcHead.addView(Ui.link(this, t(R.string.btn_pc_add_short), new View.OnClickListener() {
                 public void onClick(View v) {
                     pcEdit = -2;
                     render();
                 }
-            }), Ui.square(this, 40, 6));
-            if (!guest) {
-                pcHead.addView(Ui.iconButton(this, "\uD83D\uDD04", t(R.string.btn_pcs_sync_short), new View.OnClickListener() {
-                    public void onClick(View v) {
-                        fetchPcsFromHost();
-                    }
-                }), Ui.square(this, 40, 6));
-            }
+            }));
         }
         Ui.add(root, mc, 8);
 
-        // quick actions: three tiles instead of a line of small links
-        LinearLayout qa = new LinearLayout(this);
-        qa.setOrientation(LinearLayout.HORIZONTAL);
-        addQuick(qa, Ui.glyph("\uD83E\uDDEA", "\u2697\uFE0F", 28), t(R.string.btn_test), new View.OnClickListener() {
-            public void onClick(View v) {
-                screen = SCREEN_TEST;
-                render();
-            }
-        });
-        addQuick(qa, "\uD83D\uDCD6", t(R.string.btn_guide), new View.OnClickListener() {
+        TextView help = Ui.link(this, t(R.string.btn_guide), new View.OnClickListener() {
             public void onClick(View v) {
                 openGuide();
             }
         });
-        addQuick(qa, "\uD83D\uDCCC", t(R.string.btn_shortcut), new View.OnClickListener() {
-            public void onClick(View v) {
-                boolean ok = ShortcutHelper.pin(MainActivity.this);
-                toast(ok ? t(R.string.sc_ok) : t(R.string.sc_unsupported));
-            }
-        });
-        Ui.add(root, qa, 18);
+        help.setGravity(Gravity.CENTER);
+        Ui.add(root, help, 16);
         refreshPcStatus(false);
 
         refreshBox();
@@ -1776,11 +1760,7 @@ public class MainActivity extends Activity {
         if (schedBoxTime.length() > 0) Ui.add(root, body(t(R.string.sched_boxtime, schedBoxTime)), 14);
         if (schedList.isEmpty()) {
             LinearLayout empty = Ui.card(this);
-            empty.setGravity(Gravity.CENTER_HORIZONTAL);
-            empty.addView(Ui.tv(this, "\u23F0", 40, Ui.text, false));
-            TextView emptyText = body(t(R.string.sched_empty));
-            emptyText.setGravity(Gravity.CENTER);
-            Ui.add(empty, emptyText, 8);
+            empty.addView(body(t(R.string.sched_empty)));
             Ui.add(root, empty, 12);
         }
         for (int i = 0; i < schedList.size(); i++) {
@@ -1792,7 +1772,7 @@ public class MainActivity extends Activity {
             LinearLayout col = new LinearLayout(this);
             col.setOrientation(LinearLayout.VERTICAL);
             col.addView(Ui.tv(this, s.timeStr(), 28, s.on ? Ui.text : Ui.text2, true));
-            col.addView(Ui.tv(this, "\uD83D\uDDA5\uFE0F " + pcLabel(s.mac) + "  \u00B7  " + "\uD83D\uDDD3\uFE0F " + daysLabel(s.days), 13, Ui.text2, false));
+            col.addView(Ui.tv(this, pcLabel(s.mac) + "  ·  " + daysLabel(s.days), 13, Ui.text2, false));
             col.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     scheduleMenu(s);
@@ -1934,9 +1914,8 @@ public class MainActivity extends Activity {
 
         Ui.add(root, sectionTitle(t(R.string.sec_account)), 22);
         LinearLayout acc = Ui.card(this);
-        acc.addView(Ui.tv(this, prefs.guest() ? "\uD83D\uDC64 " + t(R.string.guest_label)
-                : (Prefs.MODE_HOST.equals(prefs.mode()) ? "\uD83C\uDFE0 " + t(R.string.mode_box) : "\uD83D\uDCF1 " + t(R.string.mode_phone)),
-                16, Ui.text, true));
+        acc.addView(Ui.tv(this, (prefs.guest() ? t(R.string.guest_label) : t(R.string.account_line, prefs.user())) + "  ·  "
+                + (Prefs.MODE_HOST.equals(prefs.mode()) ? t(R.string.mode_box) : t(R.string.mode_phone)), 15, Ui.text, false));
         if (Prefs.MODE_HOST.equals(prefs.mode()) && prefs.pairCode().length() == 12) {
             Button addPhone = Ui.button(this, t(R.string.btn_add_phone), 0);
             addPhone.setOnClickListener(new View.OnClickListener() {
@@ -2046,7 +2025,6 @@ public class MainActivity extends Activity {
                     prefs.setDirect(v);
                 }
             }));
-            Ui.add(dr, body(t(R.string.sched_desc)), 16);
             Button schedBtn = Ui.button(this, t(R.string.sched_btn), 1);
             schedBtn.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
@@ -2056,7 +2034,6 @@ public class MainActivity extends Activity {
             Ui.add(dr, schedBtn, 10);
             if (Build.VERSION.SDK_INT >= 24) {   // Quick Settings tiles exist from Android 7
                 Ui.add(dr, Ui.tv(this, t(R.string.tile_title), 15, Ui.text, true), 18);
-                Ui.add(dr, body(t(R.string.tile_desc)), 6);
                 if (Build.VERSION.SDK_INT >= 33) {
                     Button tileBtn = Ui.button(this, t(R.string.tile_add), 1);
                     tileBtn.setOnClickListener(new View.OnClickListener() {
@@ -2069,7 +2046,42 @@ public class MainActivity extends Activity {
                     Ui.add(dr, body(t(R.string.tile_hint)), 6);
                 }
             }
+            Button testBtn = Ui.button(this, t(R.string.btn_test), 1);
+            testBtn.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    screen = SCREEN_TEST;
+                    render();
+                }
+            });
+            Ui.add(dr, testBtn, 10);
+            Button pinBtn = Ui.button(this, t(R.string.btn_shortcut), 1);
+            pinBtn.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    boolean ok = ShortcutHelper.pin(MainActivity.this);
+                    toast(ok ? t(R.string.sc_ok) : t(R.string.sc_unsupported));
+                }
+            });
+            Ui.add(dr, pinBtn, 10);
             Ui.add(root, dr, 8);
+        } else if (prefs.guest()) {
+            LinearLayout tools = Ui.card(this);
+            Button gTest = Ui.button(this, t(R.string.btn_test), 1);
+            gTest.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    screen = SCREEN_TEST;
+                    render();
+                }
+            });
+            tools.addView(gTest);
+            Button gPin = Ui.button(this, t(R.string.btn_shortcut), 1);
+            gPin.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    boolean ok = ShortcutHelper.pin(MainActivity.this);
+                    toast(ok ? t(R.string.sc_ok) : t(R.string.sc_unsupported));
+                }
+            });
+            Ui.add(tools, gPin, 10);
+            Ui.add(root, tools, 22);
         }
 
         Ui.add(root, sectionTitle(t(R.string.sec_appearance)), 22);
@@ -2108,7 +2120,6 @@ public class MainActivity extends Activity {
         // updates: look for a new version and install it over the current one - the account is kept
         LinearLayout up = Ui.card(this);
         up.addView(Ui.tv(this, t(R.string.upd_current, Updater.installedName(this), Updater.installedCode(this)), 15, Ui.text, false));
-        Ui.add(up, body(t(R.string.upd_safe)), 6);
         updStatus = body("");
         Ui.add(up, updStatus, 12);
         updBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
@@ -2414,7 +2425,7 @@ public class MainActivity extends Activity {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             int col = e.level == History.OK ? Ui.ok : (e.level == History.WARN ? Ui.warn : Ui.danger);
-            TextView ic = Ui.tv(this, e.level == History.OK ? "\u2705" : (e.level == History.WARN ? "\u26A0\uFE0F" : "\u274C"), 18, col, true);
+            TextView ic = Ui.tv(this, e.level == History.OK ? "✓" : (e.level == History.WARN ? "!" : "✗"), 18, col, true);
             ic.setGravity(Gravity.CENTER);
             row.addView(ic, new LinearLayout.LayoutParams(Ui.dp(this, 28), ViewGroup.LayoutParams.WRAP_CONTENT));
             LinearLayout colv = new LinearLayout(this);
@@ -2439,12 +2450,12 @@ public class MainActivity extends Activity {
     }
 
     private String kindLabel(String kind) {
-        if ("wake".equals(kind)) return "\u26A1 " + t(R.string.hist_k_wake);
-        if ("in".equals(kind)) return "\uD83D\uDCE5 " + t(R.string.hist_k_in);
-        if ("box".equals(kind)) return "\uD83C\uDFE0 " + t(R.string.hist_k_box);
-        if ("pc".equals(kind)) return "\uD83D\uDDA5\uFE0F " + t(R.string.hist_k_pc);
-        if ("sec".equals(kind)) return "\uD83D\uDD12 " + t(R.string.hist_k_sec);
-        if ("sched".equals(kind)) return "\u23F0 " + t(R.string.hist_k_sched);
+        if ("wake".equals(kind)) return t(R.string.hist_k_wake);
+        if ("in".equals(kind)) return t(R.string.hist_k_in);
+        if ("box".equals(kind)) return t(R.string.hist_k_box);
+        if ("pc".equals(kind)) return t(R.string.hist_k_pc);
+        if ("sec".equals(kind)) return t(R.string.hist_k_sec);
+        if ("sched".equals(kind)) return t(R.string.hist_k_sched);
         return kind;
     }
 
@@ -2859,13 +2870,12 @@ public class MainActivity extends Activity {
             if (boxCheckedAt > 0 && boxState != BOX_CHECKING && boxState != BOX_UNKNOWN) {
                 String when = new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date(boxCheckedAt));
                 String line = t(R.string.box_checked_at, when);
-                sub = sub.length() > 0 ? sub + "  \u00B7  " + line : line;
+                sub = sub.length() > 0 ? sub + "\n" + line : line;
             }
             boxDot.setTextColor(color);
-            boxDot.setText(color == Ui.ok ? Ui.glyph("\uD83D\uDFE2", "\u25CF", 29) : (color == Ui.danger ? "\uD83D\uDD34" : (color == Ui.warn ? Ui.glyph("\uD83D\uDFE0", "\u25CF", 29) : "\u26AA")));
             boxText.setText(text);
             boxSub.setText(sub);
-            boxSub.setVisibility(sub.length() == 0 ? View.GONE : View.VISIBLE);
+            boxSub.setVisibility(sub.length() == 0 || boxState == Waker.PING_ONLINE ? View.GONE : View.VISIBLE);
         }
         refreshHero();
     }
