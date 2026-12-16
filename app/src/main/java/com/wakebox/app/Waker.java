@@ -77,6 +77,11 @@ public class Waker {
     }
 
     /** Send the wake command and wait for the home box to confirm. Blocking (up to ~15 s, or ~2 min with waitPc). */
+    /** For the widget, shortcut and tile: report once the signal is sent, without watching the PC start. */
+    public static Outcome wakeQuick(Context c, Prefs p) {
+        return wake(c, p, null, false);
+    }
+
     private static Outcome wake(Context c, Prefs p, Progress pr, boolean waitPc) {
         String who = p.pcCount() > 1 ? p.pcName() + ": " : "";   // which computer, when there are several
         Outcome o = wakeRun(c, p, pr, waitPc);

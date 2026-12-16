@@ -40,7 +40,7 @@ public class WakeActivity extends Activity {
         toast(app, Lang.str(app, R.string.toast_sending));
         new Thread(new Runnable() {
             public void run() {
-                Waker.Outcome o = Waker.wake(app, p);
+                Waker.Outcome o = Waker.wakeQuick(app, p);
                 toast(app, o.title.length() > 0 ? o.title + "\n" + o.msg : o.msg);
             }
         }).start();

@@ -106,6 +106,7 @@ public class MainActivity extends Activity {
     private TextView headSub, retryLink, stopLink;
     private int wakeGen;
     private View boxCard;
+    private static int settingsPick = -1;   // page picked in the side menu; 0 = advanced, -1 = none
     private final java.util.Set<String> openSections = new java.util.HashSet<String>();
     private final Runnable autoCheck = new Runnable() {
         public void run() {
@@ -472,12 +473,12 @@ public class MainActivity extends Activity {
             });
             row.addView(b);
         } else if (withSettings) {
-            TextView b = Ui.tv(this, t(R.string.settings), 15, Ui.accent, true);
-            b.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+            TextView b = Ui.tv(this, "\u2630", 24, Ui.accent, true);
+            b.setContentDescription(t(R.string.settings));
+            b.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8));
             b.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    screen = SCREEN_SETTINGS;
-                    render();
+                    showSideMenu();
                 }
             });
             row.addView(b);
@@ -506,8 +507,64 @@ public class MainActivity extends Activity {
         return v;
     }
 
+    private void showSideMenu() {
+        final android.app.Dialog d = new android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar);
+        LinearLayout shade = new LinearLayout(this);
+        shade.setBackgroundColor(0x99000000);
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setBackgroundColor(Ui.card);
+        panel.setClickable(true);
+        panel.setPadding(Ui.dp(this, 20), Ui.dp(this, 48), Ui.dp(this, 20), Ui.dp(this, 20));
+        panel.addView(Ui.tv(this, t(R.string.settings), 22, Ui.text, true));
+        boolean full = Prefs.MODE_CONTROLLER.equals(prefs.mode()) && !prefs.guest();
+        int[] ids = {R.string.sec_account, full ? R.string.sec_alerts : 0, full ? R.string.sec_wake : 0,
+                R.string.sec_appearance, R.string.sec_updates, R.string.adv_title};
+        for (final int id : ids) {
+            if (id == 0) continue;
+            View line = new View(this);
+            line.setBackgroundColor(Ui.stroke);
+            panel.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 1)));
+            TextView item = Ui.tv(this, t(id), 16, Ui.text, false);
+            item.setPadding(0, Ui.dp(this, 16), 0, Ui.dp(this, 16));
+            item.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    d.dismiss();
+                    settingsPick = id == R.string.adv_title ? 0 : id;
+                    screen = SCREEN_SETTINGS;
+                    render();
+                }
+            });
+            panel.addView(item);
+        }
+        shade.addView(panel, new LinearLayout.LayoutParams(Ui.dp(this, 270), ViewGroup.LayoutParams.MATCH_PARENT));
+        shade.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                d.dismiss();
+            }
+        });
+        d.setContentView(shade);
+        d.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        d.show();
+    }
+
     /** Settings sections fold under their titles; only the tapped ones stay open. */
     private void foldSections() {
+        if (settingsPick >= 0) {
+            boolean more = settingsPick == 0;
+            String picked = more ? "" : t(settingsPick).toUpperCase(java.util.Locale.getDefault());
+            for (int i = 1; i < root.getChildCount(); i++) {
+                View child = root.getChildAt(i);
+                if ("section".equals(child.getTag()) && i + 1 < root.getChildCount()) {
+                    boolean mine = ((TextView) child).getText().toString().equals(picked);
+                    child.setVisibility(mine ? View.VISIBLE : View.GONE);
+                    root.getChildAt(++i).setVisibility(mine ? View.VISIBLE : View.GONE);
+                } else if (!more) {
+                    child.setVisibility(View.GONE);
+                }
+            }
+            return;
+        }
         for (int i = 0; i + 1 < root.getChildCount(); i++) {
             if (!"section".equals(root.getChildAt(i).getTag())) continue;
             final TextView title = (TextView) root.getChildAt(i);
@@ -1197,6 +1254,7 @@ public class MainActivity extends Activity {
         Button go = Ui.button(this, t(R.string.upd_banner_btn), 1);
         go.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                settingsPick = R.string.sec_updates;
                 screen = SCREEN_SETTINGS;
                 render();
             }
@@ -2272,7 +2330,7 @@ public class MainActivity extends Activity {
         Ui.add(about, body(t(R.string.about_text)), 8);
         Ui.add(advBox, about, 12);
         Ui.add(advBox, bk, 12);
-        advBox.setVisibility(prefs.backupServer().length() > 0 ? View.VISIBLE : View.GONE);
+        advBox.setVisibility(settingsPick == 0 || prefs.backupServer().length() > 0 ? View.VISIBLE : View.GONE);
         Button out = Ui.button(this, t(R.string.btn_logout), 1);
         out.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -2953,6 +3011,7 @@ public class MainActivity extends Activity {
             if (boxCard != null && headSub != null) {
                 boolean online = boxState == Waker.PING_ONLINE;
                 boxCard.setVisibility(online ? View.GONE : View.VISIBLE);
+                headSub.setVisibility(online ? View.VISIBLE : View.GONE);
                 if (online) {
                     headSub.setText("● " + text);
                     headSub.setTextColor(Ui.ok);

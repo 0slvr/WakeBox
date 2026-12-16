@@ -70,7 +70,7 @@ public class WakeTile extends TileService {
         paint(Tile.STATE_ACTIVE, Lang.str(app, R.string.tile_sending));
         new Thread(new Runnable() {
             public void run() {
-                final Waker.Outcome o = Waker.wake(app, p);
+                final Waker.Outcome o = Waker.wakeQuick(app, p);
                 ui.post(new Runnable() {
                     public void run() {
                         paint(o.ok ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE,
