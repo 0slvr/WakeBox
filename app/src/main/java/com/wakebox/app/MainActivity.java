@@ -1627,6 +1627,26 @@ public class MainActivity extends Activity {
         Ui.add(root, body(t(R.string.hide_hint)), 8);
     }
 
+    /** Android 13+: asks the system to add the wake tile to the Quick Settings panel (the user confirms). */
+    @android.annotation.TargetApi(33)
+    private void addTile() {
+        try {
+            android.app.StatusBarManager sm = (android.app.StatusBarManager) getSystemService(Context.STATUS_BAR_SERVICE);
+            sm.requestAddTileService(new android.content.ComponentName(this, WakeTile.class), t(R.string.widget_label),
+                    android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_tile), getMainExecutor(),
+                    new java.util.function.Consumer<Integer>() {
+                        public void accept(Integer r) {
+                            if (r == android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED
+                                    || r == android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED) {
+                                toast(t(R.string.tile_added));
+                            }
+                        }
+                    });
+        } catch (Exception e) {
+            toast(t(R.string.tile_hint));
+        }
+    }
+
     // ---------------- scheduled wake ----------------
 
     private void openSchedule() {
@@ -2032,6 +2052,21 @@ public class MainActivity extends Activity {
                 }
             });
             Ui.add(dr, schedBtn, 10);
+            if (Build.VERSION.SDK_INT >= 24) {   // Quick Settings tiles exist from Android 7
+                Ui.add(dr, Ui.tv(this, t(R.string.tile_title), 15, Ui.text, true), 18);
+                Ui.add(dr, body(t(R.string.tile_desc)), 6);
+                if (Build.VERSION.SDK_INT >= 33) {
+                    Button tileBtn = Ui.button(this, t(R.string.tile_add), 1);
+                    tileBtn.setOnClickListener(new View.OnClickListener() {
+                        public void onClick(View v) {
+                            addTile();
+                        }
+                    });
+                    Ui.add(dr, tileBtn, 10);
+                } else {
+                    Ui.add(dr, body(t(R.string.tile_hint)), 6);
+                }
+            }
             Ui.add(root, dr, 8);
         }
 

@@ -532,4 +532,14 @@
     <string name="hist_sched_ok">Scheduled wake %1$s: signal sent (%2$d packets)</string>
     <string name="hist_sched_fail">Scheduled wake %1$s: couldn’t send the wake signal</string>
     <string name="host_sched">Scheduled wakes: %1$d</string>
+
+    <!-- Quick Settings tile -->
+    <string name="tile_sending">Sending…</string>
+    <string name="tile_ok">Sent</string>
+    <string name="tile_fail">Failed</string>
+    <string name="tile_title">Quick Settings tile</string>
+    <string name="tile_desc">One tap in the swipe-down panel wakes your computer, even while you are inside another app.</string>
+    <string name="tile_hint">To add it: swipe down, tap the pencil (edit) and drag “Wake PC” into the panel.</string>
+    <string name="tile_add">Add to Quick Settings</string>
+    <string name="tile_added">The tile is in your panel</string>
 </resources>

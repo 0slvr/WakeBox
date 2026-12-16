@@ -526,4 +526,14 @@
     <string name="hist_sched_ok">تشغيل مجدوَل %1$s: أُرسلت الإشارة (%2$d حزمة)</string>
     <string name="hist_sched_fail">تشغيل مجدوَل %1$s: تعذّر إرسال إشارة التشغيل</string>
     <string name="host_sched">التشغيل المجدول: %1$d</string>
+
+    <!-- Quick Settings tile -->
+    <string name="tile_sending">جاري الإرسال…</string>
+    <string name="tile_ok">انرسل</string>
+    <string name="tile_fail">فشل</string>
+    <string name="tile_title">زر الإعدادات السريعة</string>
+    <string name="tile_desc">ضغطة وحدة من لوحة السحب تشغّل جهازك، حتى وإنت داخل تطبيق ثاني.</string>
+    <string name="tile_hint">لإضافته: اسحب الشاشة من فوق، اضغط على القلم (تعديل)، واسحب «تشغيل الحاسبة» للوحة.</string>
+    <string name="tile_add">إضافة للإعدادات السريعة</string>
+    <string name="tile_added">انضاف الزر للوحة السحب</string>
 </resources>
