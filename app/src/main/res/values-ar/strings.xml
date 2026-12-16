@@ -536,4 +536,9 @@
     <string name="tile_hint">لإضافته: اسحب الشاشة من فوق، اضغط على القلم (تعديل)، واسحب «تشغيل الحاسبة» للوحة.</string>
     <string name="tile_add">إضافة للإعدادات السريعة</string>
     <string name="tile_added">انضاف الزر للوحة السحب</string>
+    <string name="hero_pc_on">الجهاز يعمل</string>
+    <string name="this_phone">هذا الهاتف</string>
+    <string name="day_today">اليوم</string>
+    <string name="day_yesterday">أمس</string>
+    <string name="btn_retry">أعد المحاولة</string>
 </resources>

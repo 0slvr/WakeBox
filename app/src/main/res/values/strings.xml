@@ -542,4 +542,9 @@
     <string name="tile_hint">To add it: swipe down, tap the pencil (edit) and drag “Wake PC” into the panel.</string>
     <string name="tile_add">Add to Quick Settings</string>
     <string name="tile_added">The tile is in your panel</string>
+    <string name="hero_pc_on">The PC is on</string>
+    <string name="this_phone">This phone</string>
+    <string name="day_today">Today</string>
+    <string name="day_yesterday">Yesterday</string>
+    <string name="btn_retry">Try again</string>
 </resources>

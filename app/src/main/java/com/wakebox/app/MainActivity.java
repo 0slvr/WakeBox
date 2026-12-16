@@ -103,6 +103,9 @@ public class MainActivity extends Activity {
     private TextView boxDot;
     private TextView boxText;
     private TextView boxSub;
+    private TextView headSub, retryLink;
+    private View boxCard;
+    private final java.util.Set<String> openSections = new java.util.HashSet<String>();
     private final Runnable autoCheck = new Runnable() {
         public void run() {
             if (isControllerHome()) checkBox(false);
@@ -229,6 +232,7 @@ public class MainActivity extends Activity {
     }
 
     private void updatePcDots() {
+        refreshHero();
         for (java.util.Map.Entry<String, TextView> e : pcDots.entrySet()) {
             applyPcStatus(e.getValue(), pcUp.get(e.getKey()));
         }
@@ -401,6 +405,9 @@ public class MainActivity extends Activity {
         boxDot = null;
         boxText = null;
         boxSub = null;
+        headSub = null;
+        retryLink = null;
+        boxCard = null;
         updStatus = null;
         updBar = null;
         updBtn = null;
@@ -445,7 +452,11 @@ public class MainActivity extends Activity {
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
         titles.addView(Ui.tv(this, title, 22, Ui.text, true));
-        if (subtitle != null) titles.addView(Ui.tv(this, subtitle, 13, Ui.text2, false));
+        if (subtitle != null) {
+            TextView st = Ui.tv(this, subtitle, 13, Ui.text2, false);
+            if (!back) headSub = st;
+            titles.addView(st);
+        }
         row.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         if (back) {
@@ -489,7 +500,31 @@ public class MainActivity extends Activity {
     private TextView sectionTitle(String s) {
         TextView v = Ui.tv(this, s.toUpperCase(java.util.Locale.getDefault()), 12, Ui.accent, true);
         if (Build.VERSION.SDK_INT >= 21) v.setLetterSpacing(0.08f);
+        v.setTag("section");
         return v;
+    }
+
+    /** Settings sections fold under their titles; only the tapped ones stay open. */
+    private void foldSections() {
+        for (int i = 0; i + 1 < root.getChildCount(); i++) {
+            if (!"section".equals(root.getChildAt(i).getTag())) continue;
+            final TextView title = (TextView) root.getChildAt(i);
+            final View body = root.getChildAt(i + 1);
+            final String name = title.getText().toString();
+            boolean open = openSections.contains(name);
+            body.setVisibility(open ? View.VISIBLE : View.GONE);
+            title.setText(name + (open ? "  −" : "  +"));
+            title.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+            title.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    boolean show = body.getVisibility() != View.VISIBLE;
+                    if (show) openSections.add(name);
+                    else openSections.remove(name);
+                    body.setVisibility(show ? View.VISIBLE : View.GONE);
+                    title.setText(name + (show ? "  −" : "  +"));
+                }
+            });
+        }
     }
 
     private void toast(String s) {
@@ -1072,6 +1107,7 @@ public class MainActivity extends Activity {
             if (sending) h = stepState[3] == 1 ? t(R.string.hero_waiting_pc) : t(R.string.hero_sending);
             else if (boxState == Waker.PING_OFFLINE) h = t(R.string.hero_hint_offline);
             else if (boxState == Waker.PING_NO_NET) h = t(R.string.hero_hint_nonet);
+            else if (pcUp.get(prefs.mac()) != null && pcUp.get(prefs.mac()) == 1) h = t(R.string.hero_pc_on);
             else if (prefs.pcCount() > 1) h = t(R.string.hero_hint_pc, prefs.pcName());
             else h = t(R.string.hero_hint);
             hintView.setText(h);
@@ -1104,6 +1140,7 @@ public class MainActivity extends Activity {
             for (int i = 0; i < 4; i++) if (stepState[i] != 0) show = true;
             detailBox.setVisibility(show ? View.VISIBLE : View.GONE);
         }
+        if (retryLink != null) retryLink.setVisibility(!sending && (linkPc == 3 || linkBox == 3) ? View.VISIBLE : View.GONE);
         if (guideLink != null) guideLink.setVisibility(!sending && linkPc == 3 ? View.VISIBLE : View.GONE);
     }
 
@@ -1330,7 +1367,10 @@ public class MainActivity extends Activity {
         boxSub = Ui.tv(this, "", 12, Ui.text2, false);
         boxSub.setLineSpacing(0, 1.15f);
         Ui.add(sc, boxSub, 6);
-        if (!guest) Ui.add(root, sc, 16);
+        if (!guest) {
+            boxCard = sc;
+            Ui.add(root, sc, 16);
+        }
 
         LinearLayout hero = new LinearLayout(this);
         hero.setOrientation(LinearLayout.VERTICAL);
@@ -1382,6 +1422,13 @@ public class MainActivity extends Activity {
         });
         guideLink.setGravity(Gravity.CENTER);
         Ui.add(detailBox, guideLink, 6);
+        retryLink = Ui.link(this, t(R.string.btn_retry), new View.OnClickListener() {
+            public void onClick(View v) {
+                sendWake();
+            }
+        });
+        retryLink.setGravity(Gravity.CENTER);
+        Ui.add(detailBox, retryLink, 6);
         Ui.add(root, hero, 12);
         Ui.add(root, detailBox, 12);
         refreshHero();
@@ -1440,6 +1487,10 @@ public class MainActivity extends Activity {
             mac.setText(cur == null ? "" : cur.mac);
             final EditText pcIp = Ui.input(this, t(R.string.hint_pc_ip_main), false);
             pcIp.setText(cur == null ? "" : cur.ip);
+            if (Build.VERSION.SDK_INT >= 17) {
+                mac.setTextDirection(View.TEXT_DIRECTION_LTR);
+                pcIp.setTextDirection(View.TEXT_DIRECTION_LTR);
+            }
             Button scan = Ui.button(this, t(R.string.btn_scan), 1);
             scan.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
@@ -2238,7 +2289,7 @@ public class MainActivity extends Activity {
         }));
         Ui.add(root, moreRow, 8);
         Ui.add(root, advBox, 8);
-        Ui.add(root, del, 12);
+        Ui.add(advBox, del, 12);
         String ver = "";
         try {
             ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
@@ -2248,6 +2299,7 @@ public class MainActivity extends Activity {
         TextView vt = Ui.tv(this, t(R.string.version_line, ver), 12, Ui.text2, false);
         vt.setGravity(Gravity.CENTER);
         Ui.add(root, vt, 16);
+        foldSections();
     }
 
     /** Explains what deleting the account does (it cannot be undone) and asks for confirmation. */
@@ -2433,10 +2485,15 @@ public class MainActivity extends Activity {
             LinearLayout colv = new LinearLayout(this);
             colv.setOrientation(LinearLayout.VERTICAL);
             colv.addView(Ui.tv(this, e.text, 15, Ui.text, true));
-            String sub = kindLabel(e.kind) + (e.who.length() > 0 ? "  ·  " + e.who : "") + "  ·  " + whenStr(e.time);
+            String sub = kindLabel(e.kind) + (e.who.length() > 0 ? "  ·  " + (e.who.equals(Build.MODEL) ? t(R.string.this_phone) : e.who) : "")
+                    + "  ·  " + new SimpleDateFormat("HH:mm", Locale.US).format(new Date(e.time));
             colv.addView(Ui.tv(this, sub, 12, Ui.text2, false));
             row.addView(colv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            Ui.add(card, row, i == 0 ? 0 : 14);
+            String day = dayLabel(e.time);
+            if (i == 0 || !day.equals(dayLabel(list.get(i - 1).time))) {
+                Ui.add(card, Ui.tv(this, day, 13, Ui.accent, true), i == 0 ? 0 : 18);
+            }
+            Ui.add(card, row, 12);
         }
         Ui.add(root, card, 12);
         if (!list.isEmpty()) {
@@ -2449,6 +2506,12 @@ public class MainActivity extends Activity {
             });
             Ui.add(root, cl, 12);
         }
+    }
+
+    private String dayLabel(long time) {
+        if (DateUtils.isToday(time)) return t(R.string.day_today);
+        if (DateUtils.isToday(time + DateUtils.DAY_IN_MILLIS)) return t(R.string.day_yesterday);
+        return new SimpleDateFormat("MM-dd", Locale.US).format(new Date(time));
     }
 
     private String kindLabel(String kind) {
@@ -2471,6 +2534,7 @@ public class MainActivity extends Activity {
         LinearLayout card = Ui.card(this);
         TextView lt = Ui.tv(this, log.length() == 0 ? t(R.string.log_empty) : log, 12, Ui.text, false);
         lt.setTypeface(Typeface.MONOSPACE);
+        if (Build.VERSION.SDK_INT >= 17) lt.setTextDirection(View.TEXT_DIRECTION_LTR);
         lt.setTextIsSelectable(true);
         card.addView(lt);
         Ui.add(root, card, 12);
@@ -2877,6 +2941,20 @@ public class MainActivity extends Activity {
                 sub = sub.length() > 0 ? sub + "\n" + line : line;
             }
             boxDot.setTextColor(color);
+            if (boxCard != null && headSub != null) {
+                boolean online = boxState == Waker.PING_ONLINE;
+                boxCard.setVisibility(online ? View.GONE : View.VISIBLE);
+                if (online) {
+                    headSub.setText("● " + text);
+                    headSub.setTextColor(Ui.ok);
+                    headSub.setOnClickListener(new View.OnClickListener() {
+                        public void onClick(View v) {
+                            checkBox(true);
+                            refreshPcStatus(true);
+                        }
+                    });
+                }
+            }
             boxText.setText(text);
             boxSub.setText(sub);
             boxSub.setVisibility(sub.length() == 0 || boxState == Waker.PING_ONLINE ? View.GONE : View.VISIBLE);
