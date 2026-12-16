@@ -121,6 +121,14 @@ public class Prefs {
     /** Wake straight from the phone when it is on the same Wi-Fi as the computer (no internet, no home box). */
     public boolean direct() { return sp.getBoolean("direct", true); }
     public void setDirect(boolean v) { sp.edit().putBoolean("direct", v).commit(); }
+    /** Which steps of the wake-on-LAN setup guide the user has ticked (ids joined by commas). */
+    public boolean guideDone(String id) { return ("," + sp.getString("guide", "") + ",").contains("," + id + ","); }
+    public void setGuideDone(String id, boolean on) {
+        String cur = ("," + sp.getString("guide", "") + ",").replace("," + id + ",", ",");
+        if (on) cur = cur + id + ",";
+        sp.edit().putString("guide", cur.replaceAll("^,+|,+$", "").replaceAll(",{2,}", ",")).commit();
+    }
+    public void resetGuide() { sp.edit().remove("guide").commit(); }
 
     // ---- computers (phone side). The one that is selected is the one the button, widget and shortcut wake. ----
 

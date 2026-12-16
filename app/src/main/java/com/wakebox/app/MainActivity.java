@@ -48,6 +48,7 @@ public class MainActivity extends Activity {
     private int pcEdit = -1;   // computers card: -1 not editing, -2 adding, >= 0 editing that entry
     private int logTab = 0;   // 0 = activity list, 1 = technical log
     private static final int SCREEN_TEST = 2;
+    private static final int SCREEN_GUIDE = 11;   // wake-on-LAN setup guide / checklist
     private static final int SCREEN_SETTINGS = 3;
     private static final int SCREEN_INVITE = 10;   // home box: show a fresh pairing code for a new phone
 
@@ -63,6 +64,7 @@ public class MainActivity extends Activity {
     private int linkBox = 0;
     private int linkPc = 0;
     private LinearLayout detailBox;
+    private TextView guideLink;
     private PowerButton power;
     private ChainView chain;
     private TextView hintView;
@@ -386,6 +388,7 @@ public class MainActivity extends Activity {
         titleView = null;
         stepsBox = null;
         detailBox = null;
+        guideLink = null;
         pcDots.clear();
         boxDot = null;
         boxText = null;
@@ -396,6 +399,7 @@ public class MainActivity extends Activity {
         if (!prefs.loggedIn() || boxPairing) showLogin();
         else if (screen == SCREEN_LOG) showLog();
         else if (screen == SCREEN_TEST) showTest();
+        else if (screen == SCREEN_GUIDE) showGuide();
         else if (screen == SCREEN_SETTINGS) showSettings();
         else if (screen == SCREEN_ACCOUNT) showAccount();
         else if (screen == SCREEN_INVITE) showInviteScreen();
@@ -1089,6 +1093,7 @@ public class MainActivity extends Activity {
             for (int i = 0; i < 4; i++) if (stepState[i] != 0) show = true;
             detailBox.setVisibility(show ? View.VISIBLE : View.GONE);
         }
+        if (guideLink != null) guideLink.setVisibility(!sending && linkPc == 3 ? View.VISIBLE : View.GONE);
     }
 
     private LinearLayout stepRow(int i, int labelRes) {
@@ -1359,6 +1364,13 @@ public class MainActivity extends Activity {
         resultView = Ui.tv(this, "", 13, Ui.text2, false);
         resultView.setLineSpacing(0, 1.15f);
         Ui.add(detailBox, resultView, 10);
+        guideLink = Ui.link(this, t(R.string.btn_guide_fail), new View.OnClickListener() {
+            public void onClick(View v) {
+                openGuide();
+            }
+        });
+        guideLink.setGravity(Gravity.CENTER);
+        Ui.add(detailBox, guideLink, 6);
         Ui.add(root, hero, 12);
         Ui.add(root, detailBox, 12);
         refreshHero();
@@ -1524,6 +1536,12 @@ public class MainActivity extends Activity {
             public void onClick(View v) {
                 screen = SCREEN_TEST;
                 render();
+            }
+        }));
+        qa.addView(Ui.tv(this, "\u00B7", 14, Ui.text2, false));
+        qa.addView(Ui.link(this, t(R.string.btn_guide), new View.OnClickListener() {
+            public void onClick(View v) {
+                openGuide();
             }
         }));
         qa.addView(Ui.tv(this, "\u00B7", 14, Ui.text2, false));
@@ -2132,6 +2150,212 @@ public class MainActivity extends Activity {
     }
 
     // ---------------- test at home ----------------
+
+    /** One row per step: section title, step title, step text, picture. */
+    private static final int[][] STEPS = {
+        {R.string.g_sec_bios, R.string.g_bios_wol_t, R.string.g_bios_wol_d, GuideArt.BIOS_WOL},
+        {R.string.g_sec_bios, R.string.g_bios_erp_t, R.string.g_bios_erp_d, GuideArt.BIOS_ERP},
+        {R.string.g_sec_win, R.string.g_win_fast_t, R.string.g_win_fast_d, GuideArt.WIN_FAST},
+        {R.string.g_sec_win, R.string.g_win_wake_t, R.string.g_win_wake_d, GuideArt.WIN_WAKE},
+        {R.string.g_sec_win, R.string.g_win_magic_t, R.string.g_win_magic_d, GuideArt.WIN_MAGIC},
+        {R.string.g_sec_net, R.string.g_net_cable_t, R.string.g_net_cable_d, GuideArt.CABLE},
+        {R.string.g_sec_net, R.string.g_net_mac_t, R.string.g_net_mac_d, GuideArt.MAC},
+        {R.string.g_sec_net, R.string.g_net_ip_t, R.string.g_net_ip_d, GuideArt.ROUTER},
+        {R.string.g_sec_test, R.string.g_test_t, R.string.g_test_d, GuideArt.TEST},
+    };
+
+    /**
+     * The "Watch a video" button of each step. A plain phrase opens a YouTube search for it;
+     * to use your own video, replace the phrase with a full link (https://...).
+     */
+    private static final String[] VIDEOS = {
+        "enable wake on lan in bios",
+        "disable ErP EuP bios wake on lan",
+        "disable fast startup windows 11",
+        "allow this device to wake the computer network adapter",
+        "wake on magic packet enabled network adapter advanced",
+        "wake on lan ethernet cable not wifi",
+        "find mac address ipconfig /all",
+        "router DHCP reservation static ip",
+        "wake on lan test android",
+    };
+
+    private int guideStep = -1;
+    private boolean guideList = false;
+
+    private void openGuide() {
+        guideStep = -1;
+        guideList = false;
+        screen = SCREEN_GUIDE;
+        render();
+    }
+
+    private void openVideo(String v) {
+        try {
+            String url = v.startsWith("http") ? v
+                    : "https://www.youtube.com/results?search_query=" + java.net.URLEncoder.encode(v, "UTF-8");
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (Exception e) {
+            toast(t(R.string.guide_no_browser));
+        }
+    }
+
+    /** The setup guide: one step per page, with a picture, short text and a video button. */
+    private void showGuide() {
+        header(t(R.string.guide_title), null, true, false);
+        final int n = STEPS.length;
+        int done = 0;
+        for (int k = 0; k < n; k++) if (prefs.guideDone("f" + k)) done++;
+        if (guideStep < 0) {
+            guideStep = 0;
+            for (int k = 0; k < n; k++) {
+                if (!prefs.guideDone("f" + k)) {
+                    guideStep = k;
+                    break;
+                }
+            }
+        }
+        if (guideList) {
+            showGuideList(done);
+            return;
+        }
+        final int i = guideStep;
+
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.addView(Ui.tv(this, t(R.string.guide_step, i + 1, n), 13, Ui.text2, true),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        top.addView(Ui.link(this, t(R.string.guide_all), new View.OnClickListener() {
+            public void onClick(View v) {
+                guideList = true;
+                render();
+            }
+        }));
+        Ui.add(root, top, 10);
+
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        for (int k = 0; k < n; k++) {
+            View seg = new View(this);
+            seg.setBackground(Ui.rounded(this, k <= i ? Ui.accent : Ui.stroke, 3, 0, 0));
+            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, Ui.dp(this, 5), 1f);
+            sl.setMargins(Ui.dp(this, 2), 0, Ui.dp(this, 2), 0);
+            bar.addView(seg, sl);
+        }
+        Ui.add(root, bar, 4);
+
+        Ui.add(root, sectionTitle(t(STEPS[i][0])), 18);
+        LinearLayout art = Ui.card(this);
+        art.addView(new GuideArt(this, STEPS[i][3]),
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        Ui.add(root, art, 8);
+
+        Ui.add(root, Ui.tv(this, t(STEPS[i][1]), 21, Ui.text, true), 16);
+        TextView d = Ui.tv(this, t(STEPS[i][2]), 15, Ui.text2, false);
+        d.setLineSpacing(0, 1.25f);
+        Ui.add(root, d, 8);
+
+        final String vid = VIDEOS[i];
+        Button video = Ui.button(this, "\u25B6   " + t(R.string.guide_video), 1);
+        video.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                openVideo(vid);
+            }
+        });
+        Ui.add(root, video, 18);
+
+        Button next = Ui.button(this, t(i < n - 1 ? R.string.guide_done_next : R.string.guide_finish), 0);
+        next.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                prefs.setGuideDone("f" + i, true);
+                if (i < n - 1) {
+                    guideStep = i + 1;
+                } else {
+                    screen = SCREEN_HOME;
+                    toast(t(R.string.guide_finished));
+                }
+                render();
+            }
+        });
+        if (i > 0) {
+            Button back = Ui.button(this, t(R.string.btn_back), 1);
+            back.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    guideStep = i - 1;
+                    render();
+                }
+            });
+            Ui.add(root, row2(back, next), 10);
+        } else {
+            Ui.add(root, next, 10);
+        }
+        if (i < n - 1) {
+            TextView skip = Ui.link(this, t(R.string.guide_skip), new View.OnClickListener() {
+                public void onClick(View v) {
+                    guideStep = i + 1;
+                    render();
+                }
+            });
+            skip.setGravity(Gravity.CENTER);
+            Ui.add(root, skip, 6);
+        }
+        TextView prog = Ui.tv(this, t(R.string.guide_progress, done, n), 12, Ui.text2, false);
+        prog.setGravity(Gravity.CENTER);
+        Ui.add(root, prog, 10);
+    }
+
+    /** "All steps": the whole list with what is done; tap one to jump to it. */
+    private void showGuideList(int done) {
+        Ui.add(root, body(t(R.string.guide_progress, done, STEPS.length)), 12);
+        int lastSec = -1;
+        LinearLayout card = null;
+        for (int k = 0; k < STEPS.length; k++) {
+            if (STEPS[k][0] != lastSec) {
+                if (card != null) Ui.add(root, card, 8);
+                lastSec = STEPS[k][0];
+                Ui.add(root, sectionTitle(t(lastSec)), 22);
+                card = Ui.card(this);
+            }
+            final int at = k;
+            boolean ok = prefs.guideDone("f" + k);
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+            row.addView(Ui.tv(this, ok ? "\u2713" : "\u25CB", 20, ok ? Ui.accent : Ui.text2, true),
+                    new LinearLayout.LayoutParams(Ui.dp(this, 32), ViewGroup.LayoutParams.WRAP_CONTENT));
+            row.addView(Ui.tv(this, t(STEPS[k][1]), 15, ok ? Ui.text2 : Ui.text, true),
+                    new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            row.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    guideStep = at;
+                    guideList = false;
+                    render();
+                }
+            });
+            Ui.add(card, row, 0);
+        }
+        if (card != null) Ui.add(root, card, 8);
+        Button cont = Ui.button(this, t(R.string.guide_continue), 0);
+        cont.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                guideList = false;
+                render();
+            }
+        });
+        Ui.add(root, cont, 22);
+        TextView reset = Ui.link(this, t(R.string.guide_reset), new View.OnClickListener() {
+            public void onClick(View v) {
+                prefs.resetGuide();
+                guideStep = 0;
+                guideList = false;
+                render();
+            }
+        });
+        reset.setGravity(Gravity.CENTER);
+        Ui.add(root, reset, 8);
+    }
 
     private void showTest() {
         final Context app = getApplicationContext();
