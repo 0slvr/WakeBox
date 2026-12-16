@@ -486,4 +486,50 @@
     <string name="guide_finished">Guide finished. Now try waking your PC.</string>
     <string name="guide_continue">Back to the guide</string>
     <string name="guide_no_browser">Could not open the browser.</string>
+
+    <!-- Scheduled wake -->
+    <string name="sched_title">Scheduled wake</string>
+    <string name="sched_sub">Kept on the home box</string>
+    <string name="sched_btn">Scheduled wake</string>
+    <string name="sched_desc">Wake a computer automatically at a set time. The schedule lives on the home box, so it runs even when your phone is off or has no internet.</string>
+    <string name="sched_loading">Loading from the home box…</string>
+    <string name="sched_saving">Saving on the home box…</string>
+    <string name="sched_fail">The home box did not answer. Make sure it is on and updated to this version of WakeBox, then try again.</string>
+    <string name="sched_retry">Try again</string>
+    <string name="sched_empty">No schedules yet. Add one and the home box will wake the computer at that time.</string>
+    <string name="sched_add">Add a schedule</string>
+    <string name="sched_boxtime">Home box clock: %1$s. Schedules follow this clock.</string>
+    <string name="sched_note">If the home box is off (or restarting) at the scheduled time, that wake is skipped.</string>
+    <string name="sched_every_day">Every day</string>
+    <string name="sched_pick_days">Which days?</string>
+    <string name="sched_pick_pc">Which computer?</string>
+    <string name="sched_edit">Edit</string>
+    <string name="sched_delete">Delete</string>
+    <string name="sched_saved">Saved on the home box</string>
+    <string name="sched_save_fail">Could not save: the home box did not confirm</string>
+    <string name="sched_need_pc">Add a computer first</string>
+    <string name="sched_no_days">Pick at least one day</string>
+    <string name="sched_limit">Up to %1$d schedules</string>
+    <string-array name="sched_days">
+        <item>Sunday</item>
+        <item>Monday</item>
+        <item>Tuesday</item>
+        <item>Wednesday</item>
+        <item>Thursday</item>
+        <item>Friday</item>
+        <item>Saturday</item>
+    </string-array>
+    <string-array name="sched_days_short">
+        <item>Sun</item>
+        <item>Mon</item>
+        <item>Tue</item>
+        <item>Wed</item>
+        <item>Thu</item>
+        <item>Fri</item>
+        <item>Sat</item>
+    </string-array>
+    <string name="hist_k_sched">Schedule</string>
+    <string name="hist_sched_ok">Scheduled wake %1$s: signal sent (%2$d packets)</string>
+    <string name="hist_sched_fail">Scheduled wake %1$s: couldn’t send the wake signal</string>
+    <string name="host_sched">Scheduled wakes: %1$d</string>
 </resources>

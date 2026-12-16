@@ -474,6 +474,64 @@ public class Waker {
         return o;
     }
 
+    /** The schedules saved on the home box (see Schedule.decode) and the box's own clock like "07:42". */
+    public static class SchedList {
+        public String list = "";
+        public String boxTime = "";
+    }
+
+    /** Why the last schedule fetch/save failed: R_BOX_NO_REPLY, R_PHONE_NET, R_AUTH or R_TIME (R_OK if it did not). */
+    public static volatile int lastSchedFail = R_OK;
+
+    /** Ask the home box for its schedules. Null if it did not answer (see lastSchedFail). Blocking (up to ~12 s). */
+    public static SchedList fetchSched(Context c, Prefs p) {
+        lastSchedFail = R_OK;
+        String id = newId();
+        Net.Res r = send(c, p, "GETSCH|" + id);
+        if (!r.ok) {
+            AppLog.add(c, "fetch schedules: failed - " + r.reasonEn());
+            lastSchedFail = R_PHONE_NET;
+            return null;
+        }
+        String rep = Net.waitFor(c, p, r, "SCH|" + id + "|", 12);
+        if (rep == null) {
+            AppLog.add(c, "fetch schedules: the home box did not answer");
+            lastSchedFail = R_BOX_NO_REPLY;
+            return null;
+        }
+        String[] a = rep.split("\\|", -1);
+        if (a.length < 3 || a[2].startsWith("!")) {
+            AppLog.add(c, "fetch schedules: the home box refused (" + rep + ")");
+            lastSchedFail = a.length >= 3 && "!time".equals(a[2]) ? R_TIME : R_AUTH;
+            return null;
+        }
+        SchedList out = new SchedList();
+        out.list = "-".equals(a[2]) ? "" : a[2];
+        out.boxTime = a.length >= 4 ? a[3] : "";
+        AppLog.add(c, "fetch schedules: loaded from the home box");
+        return out;
+    }
+
+    /** Save the schedules on the home box (replaces what is there). True only when the box confirmed. Blocking. */
+    public static boolean saveSched(Context c, Prefs p, String list) {
+        lastSchedFail = R_OK;
+        String id = newId();
+        Net.Res r = send(c, p, "SETSCH|" + (list.length() == 0 ? "-" : list) + "|" + id);
+        if (!r.ok) {
+            AppLog.add(c, "save schedules: failed - " + r.reasonEn());
+            lastSchedFail = R_PHONE_NET;
+            return false;
+        }
+        String rep = Net.waitFor(c, p, r, "ACK|" + id + "|", 12);
+        boolean ok = rep != null && rep.endsWith("|set");
+        if (rep == null) lastSchedFail = R_BOX_NO_REPLY;
+        else if (rep.endsWith("|auth")) lastSchedFail = R_AUTH;
+        else if (rep.endsWith("|time")) lastSchedFail = R_TIME;
+        else if (!ok) lastSchedFail = R_BOX_NO_REPLY;
+        AppLog.add(c, ok ? "save schedules: saved on the home box" : "save schedules: the home box did not confirm");
+        return ok;
+    }
+
     /** Ask the home box which MAC is saved for this account. Returns the MAC, or null. Blocking. */
     public static String fetchMac(Context c, Prefs p) {
         String id = newId();

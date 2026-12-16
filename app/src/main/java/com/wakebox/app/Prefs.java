@@ -214,6 +214,12 @@ public class Prefs {
     public String boxPcs() { return sp.getString("boxpcs", ""); }
     public void setBoxPcs(String v) { sp.edit().putString("boxpcs", v).commit(); }
 
+    /** Scheduled wakes kept on the home box (see Schedule.encode) and the last minute the box has already checked. */
+    public String boxSched() { return sp.getString("boxsched", ""); }
+    public void setBoxSched(String v) { sp.edit().putString("boxsched", v).commit(); }
+    public long schedLastMin() { return sp.getLong("sch_last", 0); }
+    public void setSchedLastMin(long m) { sp.edit().putLong("sch_last", m).commit(); }
+
     /** IP address known for a computer (by MAC), so a wake command can be checked against the right machine. */
     public String ipForMac(String mac) { return sp.getString("ip_" + mac, ""); }
     public void setIpForMac(String mac, String ip) { sp.edit().putString("ip_" + mac, ip).commit(); }
@@ -261,7 +267,7 @@ public class Prefs {
     public void logout() {
         AccountSafe.forget(appCtx);   // a real logout: the safety copy must go too
         sp.edit().remove("guest").remove("user").remove("topic").remove("mode").remove("mac").remove("pcip").remove("boxseen").remove("key").remove("paircode").remove("boxcode")
-                .remove("pcs").remove("pcsel").remove("boxpcs").remove("activesrv").remove("activeat").commit();
+                .remove("pcs").remove("pcsel").remove("boxpcs").remove("boxsched").remove("sch_last").remove("activesrv").remove("activeat").commit();
         for (String k : new ArrayList<String>(sp.getAll().keySet())) {
             if (k.startsWith("ip_")) sp.edit().remove(k).commit();
         }

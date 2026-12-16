@@ -88,6 +88,7 @@ public class HostService extends Service {
             running = true;
             AppLog.add(this, "home box: listening started");
             startLoop(p.server());
+            startScheduler();
             String bk = p.backupServer();
             if (bk.length() > 0 && !bk.equals(p.server())) {
                 AppLog.add(this, "also listening on the backup server " + bk);
@@ -169,7 +170,8 @@ public class HostService extends Service {
             String[] a = msg.split("\\|");
             // only commands are checked; our own replies (ACK, PONG, MAC, PC) also pass through here
             if (!("WAKE".equals(a[0]) || "PING".equals(a[0]) || "GETMAC".equals(a[0]) || "SETMAC".equals(a[0])
-                    || "GETPCS".equals(a[0]) || "SETPCS".equals(a[0]) || "PCST".equals(a[0]))) return;
+                    || "GETPCS".equals(a[0]) || "SETPCS".equals(a[0]) || "PCST".equals(a[0])
+                    || "GETSCH".equals(a[0]) || "SETSCH".equals(a[0]))) return;
             Prefs p = new Prefs(this);
             if (p.key().length() == 0 && !legacyLogged) {
                 legacyLogged = true;
@@ -203,6 +205,22 @@ public class HostService extends Service {
                 } else {
                     reply(p, "ACK|" + a[2] + "|bad");
                 }
+            } else if ("GETSCH".equals(a[0]) && a.length >= 2) {
+                // fields of the answer: SCH|id|list|box clock (older phones only read the first two)
+                String l = p.boxSched();
+                String clock = new SimpleDateFormat("HH:mm", Locale.US).format(new Date());
+                reply(p, "SCH|" + a[1] + "|" + (l.length() > 0 ? l : "-") + "|" + clock);
+                AppLog.add(this, "a phone asked for the schedules");
+            } else if ("SETSCH".equals(a[0]) && a.length >= 3) {
+                java.util.List<Schedule> list = Schedule.decode(a[1]);
+                if (list.size() > 0 || "-".equals(a[1])) {
+                    p.setBoxSched(Schedule.encode(list));
+                    p.setSchedLastMin(System.currentTimeMillis() / 60000L);   // a new schedule never fires for a minute already gone
+                    AppLog.add(this, "schedules saved on the box (" + list.size() + ")");
+                    reply(p, "ACK|" + a[2] + "|set");
+                } else {
+                    reply(p, "ACK|" + a[2] + "|bad");
+                }
             } else if ("PCST".equals(a[0]) && a.length >= 3) {
                 statusAsync(p, a[1], a[2]);
             } else if ("GETMAC".equals(a[0]) && a.length >= 2) {
@@ -231,7 +249,7 @@ public class HostService extends Service {
         lastReject = now;
         String why = auth == Auth.BADTIME ? "time" : "auth";
         String cmd = a[0];
-        boolean second = "WAKE".equals(cmd) || "SETMAC".equals(cmd) || "SETPCS".equals(cmd);
+        boolean second = "WAKE".equals(cmd) || "SETMAC".equals(cmd) || "SETPCS".equals(cmd) || "SETSCH".equals(cmd);
         int idAt = second ? 2 : 1;
         String id = a.length > idAt ? a[idAt] : "0";
         String detail = auth == Auth.UNSIGNED ? "not signed" : (auth == Auth.BADSIG ? "wrong signature" : "wrong phone clock");
@@ -240,11 +258,29 @@ public class HostService extends Service {
                 Lang.str(this, auth == Auth.UNSIGNED ? R.string.hist_sec_unsigned
                         : (auth == Auth.BADSIG ? R.string.hist_sec_badsig : R.string.hist_sec_time))));
         if ("WAKE".equals(cmd)) reply(p, "ACK|" + id + "|0|" + why);
-        else if ("SETMAC".equals(cmd) || "SETPCS".equals(cmd)) reply(p, "ACK|" + id + "|" + why);
+        else if ("SETMAC".equals(cmd) || "SETPCS".equals(cmd) || "SETSCH".equals(cmd)) reply(p, "ACK|" + id + "|" + why);
         else if ("GETPCS".equals(cmd)) reply(p, "PCS|" + id + "|!" + why);
+        else if ("GETSCH".equals(cmd)) reply(p, "SCH|" + id + "|!" + why);
         else if ("PCST".equals(cmd)) reply(p, "ST|" + id + "|!" + why);
         else if ("PING".equals(cmd)) reply(p, "PONG|" + id + "|" + why);
         else reply(p, "MAC|" + id + "|!" + why);
+    }
+
+    /**
+     * Address of a computer, to confirm afterwards that it really started: from the phone, else saved, else the
+     * network table (kept per computer, by MAC, so one PC's address is never used to check another). "" if unknown.
+     */
+    private String resolveIp(Prefs p, String mac, String ipArg) {
+        String ip = NetTest.isIp(ipArg) ? ipArg : p.ipForMac(mac);
+        if (NetTest.isIp(ipArg) && !ipArg.equals(p.ipForMac(mac))) p.setIpForMac(mac, ipArg);
+        if (!NetTest.isIp(ip)) {
+            String found = NetTest.ipFromArp(mac);
+            if (found != null) {
+                ip = found;
+                p.setIpForMac(mac, found);
+            }
+        }
+        return NetTest.isIp(ip) ? ip : "";
     }
 
     private void doWake(Prefs p, String macRaw, String id, String ipArg, String dev) {
@@ -257,18 +293,9 @@ public class HostService extends Service {
         }
         p.setMac(mac);
 
-        // PC address, to confirm afterwards that it really started: from the phone, else saved, else the network table
-        // (kept per computer, by MAC, so one PC's address is never used to check another)
-        String ip = NetTest.isIp(ipArg) ? ipArg : p.ipForMac(mac);
-        if (NetTest.isIp(ipArg) && !ipArg.equals(p.ipForMac(mac))) p.setIpForMac(mac, ipArg);
-        if (!NetTest.isIp(ip)) {
-            String found = NetTest.ipFromArp(mac);
-            if (found != null) {
-                ip = found;
-                p.setIpForMac(mac, found);
-            }
-        }
-        boolean haveIp = NetTest.isIp(ip);
+        // PC address, to confirm afterwards that it really started
+        String ip = resolveIp(p, mac, ipArg);
+        boolean haveIp = ip.length() > 0;
         boolean already = haveIp && NetTest.alive(ip);   // already answering before we send anything
 
         Wol.Result r = Wol.send(mac);
@@ -277,7 +304,7 @@ public class HostService extends Service {
                 r.sent > 0 ? Lang.str(this, R.string.hist_in_ok, r.sent) : Lang.str(this, R.string.hist_in_fail));
         boolean check = haveIp && r.sent > 0;
         reply(p, "ACK|" + id + "|" + r.sent + "|" + r.targets + (check ? "|chk" : ""));
-        if (check) checkPcAsync(p, id, ip, already);
+        if (check) checkPcAsync(p, id, ip, already, false);
         try {
             String t = new SimpleDateFormat("HH:mm", Locale.US).format(new Date());
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
@@ -287,8 +314,8 @@ public class HostService extends Service {
         }
     }
 
-    /** After the wake signal: watch the PC on the home network (up to 90 s) and tell the phone what happened. */
-    private void checkPcAsync(final Prefs p, final String id, final String ip, final boolean already) {
+    /** After the wake signal: watch the PC on the home network (up to 90 s) and tell the phone what happened (unless quiet). */
+    private void checkPcAsync(final Prefs p, final String id, final String ip, final boolean already, final boolean quiet) {
         final String via = srv.get();
         new Thread(new Runnable() {
             public void run() {
@@ -296,7 +323,7 @@ public class HostService extends Service {
                 if (already) {
                     AppLog.add(HostService.this, "wake " + id + ": the PC (" + ip + ") was already answering before the signal");
                     History.add(HostService.this, "pc", History.WARN, "", Lang.str(HostService.this, R.string.hist_pc_already));
-                    reply(p, "PC|" + id + "|already");
+                    if (!quiet) reply(p, "PC|" + id + "|already");
                     return;
                 }
                 long t0 = System.currentTimeMillis();
@@ -310,15 +337,90 @@ public class HostService extends Service {
                         int s = (int) ((System.currentTimeMillis() - t0) / 1000);
                         AppLog.add(HostService.this, "wake " + id + ": the PC (" + ip + ") started after " + s + " s");
                         History.add(HostService.this, "pc", History.OK, "", Lang.str(HostService.this, R.string.hist_pc_up, s));
-                        reply(p, "PC|" + id + "|up|" + s);
+                        if (!quiet) reply(p, "PC|" + id + "|up|" + s);
                         return;
                     }
                 }
                 AppLog.add(HostService.this, "wake " + id + ": the PC (" + ip + ") did not answer for 90 s");
                 History.add(HostService.this, "pc", History.FAIL, "", Lang.str(HostService.this, R.string.hist_pc_down));
-                reply(p, "PC|" + id + "|down");
+                if (!quiet) reply(p, "PC|" + id + "|down");
             }
         }).start();
+    }
+
+    // ---------------- scheduled wake ----------------
+    // Runs on the box itself, so it works with the phone off. Nothing is sent to the message server for it
+    // (no replies), so it costs nothing from the daily message quota.
+
+    private void startScheduler() {
+        new Thread(new Runnable() {
+            public void run() {
+                while (running) {
+                    try {
+                        runDueSchedules();
+                    } catch (Exception e) {
+                        AppLog.add(HostService.this, "schedule check failed (" + e.getClass().getSimpleName() + ")");
+                    }
+                    try {
+                        Thread.sleep(15000);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                }
+            }
+        }).start();
+    }
+
+    /**
+     * Fires every enabled schedule whose minute has come since the last check. The last checked minute is saved,
+     * so a minute is never handled twice (even after a restart) and a short stall (a few minutes of deep sleep
+     * or a quick reboot) still catches up. Older than 5 minutes is skipped: waking a PC late is worse than not at all.
+     */
+    private void runDueSchedules() {
+        Prefs p = new Prefs(this);
+        long nowMin = System.currentTimeMillis() / 60000L;
+        long last = p.schedLastMin();
+        if (last <= 0 || last > nowMin) {   // first run, or the box clock went back
+            p.setSchedLastMin(nowMin);
+            return;
+        }
+        if (last == nowMin) return;
+        java.util.List<Schedule> list = Schedule.decode(p.boxSched());
+        long from = Math.max(last + 1, nowMin - 5);
+        p.setSchedLastMin(nowMin);   // saved first: if firing takes long, the next check does not repeat it
+        if (list.isEmpty()) return;
+        for (long m = from; m <= nowMin; m++) {
+            java.util.Calendar cal = java.util.Calendar.getInstance();
+            cal.setTimeInMillis(m * 60000L);
+            for (int i = 0; i < list.size(); i++) {
+                if (list.get(i).matches(cal)) fireSchedule(p, list.get(i));
+            }
+        }
+    }
+
+    private void fireSchedule(Prefs p, Schedule s) {
+        String name = s.mac;
+        java.util.List<Pc> known = Pc.decode(p.boxPcs());
+        for (int i = 0; i < known.size(); i++) {
+            if (known.get(i).mac.equals(s.mac)) name = known.get(i).name;
+        }
+        String ip = resolveIp(p, s.mac, "");
+        boolean haveIp = ip.length() > 0;
+        boolean already = haveIp && NetTest.alive(ip);
+        Wol.Result r = Wol.send(s.mac);
+        AppLog.add(this, "scheduled wake " + s.timeStr() + " " + s.mac + " -> sent " + r.sent + " packets to " + r.targets
+                + " broadcast addresses [" + r.list + "]");
+        History.add(this, "sched", r.sent > 0 ? (already ? History.WARN : History.OK) : History.FAIL, name,
+                r.sent > 0 ? Lang.str(this, R.string.hist_sched_ok, s.timeStr(), r.sent)
+                        : Lang.str(this, R.string.hist_sched_fail, s.timeStr()));
+        if (haveIp && r.sent > 0) checkPcAsync(p, "sched", ip, already, true);
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            nm.notify(1, buildNotif(r.sent == 0 ? Lang.str(this, R.string.notif_last_fail, s.timeStr())
+                    : Lang.str(this, R.string.notif_last, s.timeStr())));
+        } catch (Exception e) {
+            // ignore
+        }
     }
 
     /** A phone asks which computers are on: check each one on the home network and send the answer back. */

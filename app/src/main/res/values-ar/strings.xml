@@ -480,4 +480,50 @@
     <string name="guide_finished">خلص الدليل. هسه جرّب تشغّل جهازك.</string>
     <string name="guide_continue">رجوع للدليل</string>
     <string name="guide_no_browser">ما كدرت أفتح المتصفح.</string>
+
+    <!-- Scheduled wake -->
+    <string name="sched_title">جدولة التشغيل</string>
+    <string name="sched_sub">محفوظة على صندوق البيت</string>
+    <string name="sched_btn">جدولة التشغيل</string>
+    <string name="sched_desc">شغّل الجهاز تلقائياً بوقت تحدده. الجدول يتخزن على صندوق البيت، فيشتغل حتى لو الجوال مطفّى أو ماكو إنترنت بالجوال.</string>
+    <string name="sched_loading">جاري التحميل من صندوق البيت…</string>
+    <string name="sched_saving">جاري الحفظ على صندوق البيت…</string>
+    <string name="sched_fail">صندوق البيت ما رد. تأكد إنه شغّال ومحدَّث لهذا الإصدار من WakeBox، وبعدها جرّب مرة ثانية.</string>
+    <string name="sched_retry">جرّب مرة ثانية</string>
+    <string name="sched_empty">ماكو جداول للحين. ضيف واحد وصندوق البيت يشغّل الجهاز بذاك الوقت.</string>
+    <string name="sched_add">إضافة جدول</string>
+    <string name="sched_boxtime">ساعة صندوق البيت: %1$s. الجداول تمشي على هاي الساعة.</string>
+    <string name="sched_note">إذا صندوق البيت مطفّى (أو يعيد التشغيل) وقت الجدول، هذا التشغيل ينتخطى.</string>
+    <string name="sched_every_day">كل يوم</string>
+    <string name="sched_pick_days">أي أيام؟</string>
+    <string name="sched_pick_pc">أي جهاز؟</string>
+    <string name="sched_edit">تعديل</string>
+    <string name="sched_delete">حذف</string>
+    <string name="sched_saved">انحفظ على صندوق البيت</string>
+    <string name="sched_save_fail">ما كدرت أحفظ: صندوق البيت ما أكّد</string>
+    <string name="sched_need_pc">ضيف جهاز أول</string>
+    <string name="sched_no_days">اختار يوم واحد على الأقل</string>
+    <string name="sched_limit">الحد الأعلى %1$d جداول</string>
+    <string-array name="sched_days">
+        <item>الأحد</item>
+        <item>الاثنين</item>
+        <item>الثلاثاء</item>
+        <item>الأربعاء</item>
+        <item>الخميس</item>
+        <item>الجمعة</item>
+        <item>السبت</item>
+    </string-array>
+    <string-array name="sched_days_short">
+        <item>أحد</item>
+        <item>اثنين</item>
+        <item>ثلاثاء</item>
+        <item>أربعاء</item>
+        <item>خميس</item>
+        <item>جمعة</item>
+        <item>سبت</item>
+    </string-array>
+    <string name="hist_k_sched">جدولة</string>
+    <string name="hist_sched_ok">تشغيل مجدوَل %1$s: أُرسلت الإشارة (%2$d حزمة)</string>
+    <string name="hist_sched_fail">تشغيل مجدوَل %1$s: تعذّر إرسال إشارة التشغيل</string>
+    <string name="host_sched">التشغيل المجدول: %1$d</string>
 </resources>

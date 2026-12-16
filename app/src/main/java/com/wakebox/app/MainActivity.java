@@ -51,6 +51,14 @@ public class MainActivity extends Activity {
     private static final int SCREEN_GUIDE = 11;   // wake-on-LAN setup guide / checklist
     private static final int SCREEN_SETTINGS = 3;
     private static final int SCREEN_INVITE = 10;   // home box: show a fresh pairing code for a new phone
+    private static final int SCREEN_SCHEDULE = 12;   // phone: scheduled wakes kept on the home box
+
+    // scheduled wake screen state
+    private List<Schedule> schedList = null;   // null until loaded from the home box
+    private String schedBoxTime = "";
+    private boolean schedBusy = false;         // loading or saving
+    private boolean schedSaving = false;
+    private int schedFail = Waker.R_OK;
 
     private Prefs prefs;
     private LinearLayout root;
@@ -403,6 +411,7 @@ public class MainActivity extends Activity {
         else if (screen == SCREEN_SETTINGS) showSettings();
         else if (screen == SCREEN_ACCOUNT) showAccount();
         else if (screen == SCREEN_INVITE) showInviteScreen();
+        else if (screen == SCREEN_SCHEDULE) showSchedule();
         else showHome();
         if (!inviteShown) stopInvites();
     }
@@ -1584,6 +1593,7 @@ public class MainActivity extends Activity {
                 : (known.size() == 1 ? t(R.string.host_mac, known.get(0).mac)
                 : (m.length() > 0 ? t(R.string.host_mac, m) : t(R.string.host_mac_none)));
         Ui.add(card, body(macLine), 10);
+        Ui.add(card, body(t(R.string.host_sched, Schedule.decode(prefs.boxSched()).size())), 10);
         Ui.add(card, Ui.tv(this, prefs.key().length() > 0 ? t(R.string.sec_on_box) : t(R.string.sec_off_box), 13,
                 prefs.key().length() > 0 ? Ui.ok : Ui.warn, false), 10);
         Ui.add(root, card, 16);
@@ -1615,6 +1625,285 @@ public class MainActivity extends Activity {
         });
         Ui.add(root, b3, 8);
         Ui.add(root, body(t(R.string.hide_hint)), 8);
+    }
+
+    // ---------------- scheduled wake ----------------
+
+    private void openSchedule() {
+        schedList = null;
+        screen = SCREEN_SCHEDULE;
+        loadSchedules();
+    }
+
+    /** Asks the home box for its schedules (the box is the one that keeps and runs them). */
+    private void loadSchedules() {
+        schedBusy = true;
+        schedSaving = false;
+        schedFail = Waker.R_OK;
+        render();
+        final Context app = getApplicationContext();
+        new Thread(new Runnable() {
+            public void run() {
+                final Waker.SchedList got = Waker.fetchSched(app, prefs);
+                final int why = Waker.lastSchedFail;
+                ui.post(new Runnable() {
+                    public void run() {
+                        schedBusy = false;
+                        if (got != null) {
+                            schedList = Schedule.decode(got.list);
+                            schedBoxTime = got.boxTime;
+                        } else {
+                            schedFail = why == Waker.R_OK ? Waker.R_BOX_NO_REPLY : why;
+                        }
+                        if (screen == SCREEN_SCHEDULE) render();
+                    }
+                });
+            }
+        }).start();
+    }
+
+    /** Sends the current list to the home box. If the box does not confirm, the list goes back to how it was. */
+    private void saveSchedules(final List<Schedule> before) {
+        schedBusy = true;
+        schedSaving = true;
+        render();
+        final String enc = Schedule.encode(schedList);
+        final Context app = getApplicationContext();
+        new Thread(new Runnable() {
+            public void run() {
+                final boolean ok = Waker.saveSched(app, prefs, enc);
+                final int why = Waker.lastSchedFail;
+                ui.post(new Runnable() {
+                    public void run() {
+                        schedBusy = false;
+                        schedSaving = false;
+                        if (ok) {
+                            toast(t(R.string.sched_saved));
+                        } else {
+                            schedList = before;
+                            toast(schedFailText(why, R.string.sched_save_fail));
+                        }
+                        if (screen == SCREEN_SCHEDULE) render();
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private String schedFailText(int why, int fallback) {
+        if (why == Waker.R_AUTH) return t(R.string.res_auth);
+        if (why == Waker.R_TIME) return t(R.string.res_time);
+        return t(fallback);
+    }
+
+    private List<Schedule> copyOf(List<Schedule> l) {
+        ArrayList<Schedule> out = new ArrayList<Schedule>();
+        for (int i = 0; i < l.size(); i++) out.add(l.get(i).copy());
+        return out;
+    }
+
+    private void sortSchedules() {
+        java.util.Collections.sort(schedList, new java.util.Comparator<Schedule>() {
+            public int compare(Schedule a, Schedule b) {
+                return (a.hour * 60 + a.minute) - (b.hour * 60 + b.minute);
+            }
+        });
+    }
+
+    private String pcLabel(String mac) {
+        List<Pc> l = prefs.pcs();
+        for (int i = 0; i < l.size(); i++) {
+            if (l.get(i).mac.equals(mac)) return l.get(i).name;
+        }
+        return mac;
+    }
+
+    private String daysLabel(int days) {
+        if ((days & Schedule.ALL_DAYS) == Schedule.ALL_DAYS) return t(R.string.sched_every_day);
+        String[] names = getResources().getStringArray(R.array.sched_days_short);
+        String sep = "ar".equals(Lang.code(this)) ? "، " : ", ";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 7 && i < names.length; i++) {
+            if (((days >> i) & 1) == 1) {
+                if (sb.length() > 0) sb.append(sep);
+                sb.append(names[i]);
+            }
+        }
+        return sb.toString();
+    }
+
+    private void showSchedule() {
+        header(t(R.string.sched_title), t(R.string.sched_sub), true, false);
+        if (schedList == null) {
+            LinearLayout c = Ui.card(this);
+            if (schedBusy) {
+                c.addView(body(t(R.string.sched_loading)));
+            } else {
+                c.addView(Ui.tv(this, schedFailText(schedFail, R.string.sched_fail), 14, Ui.warn, false));
+                Button retry = Ui.button(this, t(R.string.sched_retry), 0);
+                retry.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        loadSchedules();
+                    }
+                });
+                Ui.add(c, retry, 14);
+            }
+            Ui.add(root, c, 16);
+            return;
+        }
+        if (schedSaving) {
+            LinearLayout sv = Ui.card(this);
+            sv.addView(Ui.tv(this, t(R.string.sched_saving), 14, Ui.accent, true));
+            Ui.add(root, sv, 12);
+        }
+        if (schedBoxTime.length() > 0) Ui.add(root, body(t(R.string.sched_boxtime, schedBoxTime)), 14);
+        if (schedList.isEmpty()) {
+            LinearLayout empty = Ui.card(this);
+            empty.addView(body(t(R.string.sched_empty)));
+            Ui.add(root, empty, 12);
+        }
+        for (int i = 0; i < schedList.size(); i++) {
+            final Schedule s = schedList.get(i);
+            LinearLayout card = Ui.card(this);
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout col = new LinearLayout(this);
+            col.setOrientation(LinearLayout.VERTICAL);
+            col.addView(Ui.tv(this, s.timeStr(), 28, s.on ? Ui.text : Ui.text2, true));
+            col.addView(Ui.tv(this, pcLabel(s.mac) + "  ·  " + daysLabel(s.days), 13, Ui.text2, false));
+            col.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    scheduleMenu(s);
+                }
+            });
+            row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            row.addView(new Toggle(this, s.on, new Toggle.OnChange() {
+                public void on(boolean v) {
+                    if (schedBusy) {
+                        render();   // a save is still running: put the switch back
+                        return;
+                    }
+                    List<Schedule> before = copyOf(schedList);
+                    s.on = v;
+                    saveSchedules(before);
+                }
+            }));
+            card.addView(row);
+            Ui.add(root, card, i == 0 ? 12 : 10);
+        }
+        Button add = Ui.button(this, t(R.string.sched_add), 0);
+        add.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                editSchedule(null);
+            }
+        });
+        Ui.add(root, add, 16);
+        Ui.add(root, body(t(R.string.sched_note)), 14);
+    }
+
+    /** Tap on a schedule: edit it or delete it. */
+    private void scheduleMenu(final Schedule s) {
+        if (schedBusy) return;
+        String[] items = new String[]{t(R.string.sched_edit), t(R.string.sched_delete)};
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(s.timeStr() + "  ·  " + pcLabel(s.mac))
+                .setItems(items, new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int which) {
+                        if (which == 0) {
+                            editSchedule(s);
+                        } else if (!schedBusy) {
+                            List<Schedule> before = copyOf(schedList);
+                            schedList.remove(s);
+                            saveSchedules(before);
+                        }
+                    }
+                })
+                .show();
+    }
+
+    /** New schedule (target == null) or change one: time, then days, then (if there are several) the computer. */
+    private void editSchedule(final Schedule target) {
+        if (schedBusy || schedList == null) return;
+        final List<Pc> pcs = prefs.pcs();
+        if (pcs.isEmpty()) {
+            toast(t(R.string.sched_need_pc));
+            return;
+        }
+        if (target == null && schedList.size() >= Schedule.MAX) {
+            toast(t(R.string.sched_limit, Schedule.MAX));
+            return;
+        }
+        final Schedule draft = target != null ? target.copy()
+                : new Schedule(pcs.get(prefs.pcSel()).mac, Schedule.ALL_DAYS, 8, 0, true);
+        final boolean[] done = new boolean[1];   // some Android versions call onTimeSet twice
+        new android.app.TimePickerDialog(this, new android.app.TimePickerDialog.OnTimeSetListener() {
+            public void onTimeSet(android.widget.TimePicker view, int h, int m) {
+                if (done[0]) return;
+                done[0] = true;
+                draft.hour = h;
+                draft.minute = m;
+                pickScheduleDays(target, draft, pcs);
+            }
+        }, draft.hour, draft.minute, true).show();
+    }
+
+    private void pickScheduleDays(final Schedule target, final Schedule draft, final List<Pc> pcs) {
+        final boolean[] on = new boolean[7];
+        for (int i = 0; i < 7; i++) on[i] = ((draft.days >> i) & 1) == 1;
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(t(R.string.sched_pick_days))
+                .setMultiChoiceItems(getResources().getStringArray(R.array.sched_days), on,
+                        new android.content.DialogInterface.OnMultiChoiceClickListener() {
+                            public void onClick(android.content.DialogInterface d, int which, boolean checked) {
+                                on[which] = checked;
+                            }
+                        })
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok, new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        int days = 0;
+                        for (int i = 0; i < 7; i++) if (on[i]) days |= (1 << i);
+                        if (days == 0) {
+                            toast(t(R.string.sched_no_days));
+                            pickScheduleDays(target, draft, pcs);
+                            return;
+                        }
+                        draft.days = days;
+                        if (pcs.size() > 1) {
+                            pickSchedulePc(target, draft, pcs);
+                        } else {
+                            draft.mac = pcs.get(0).mac;
+                            commitSchedule(target, draft);
+                        }
+                    }
+                })
+                .show();
+    }
+
+    private void pickSchedulePc(final Schedule target, final Schedule draft, final List<Pc> pcs) {
+        String[] names = new String[pcs.size()];
+        for (int i = 0; i < names.length; i++) names[i] = pcs.get(i).name;
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(t(R.string.sched_pick_pc))
+                .setItems(names, new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int which) {
+                        draft.mac = pcs.get(which).mac;
+                        commitSchedule(target, draft);
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void commitSchedule(Schedule target, Schedule draft) {
+        if (schedBusy || schedList == null) return;
+        List<Schedule> before = copyOf(schedList);
+        int at = target == null ? -1 : schedList.indexOf(target);
+        if (at >= 0) schedList.set(at, draft);
+        else schedList.add(draft);
+        sortSchedules();
+        saveSchedules(before);
     }
 
     // ---------------- settings ----------------
@@ -1735,6 +2024,14 @@ public class MainActivity extends Activity {
                     prefs.setDirect(v);
                 }
             }));
+            Ui.add(dr, body(t(R.string.sched_desc)), 16);
+            Button schedBtn = Ui.button(this, t(R.string.sched_btn), 1);
+            schedBtn.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    openSchedule();
+                }
+            });
+            Ui.add(dr, schedBtn, 10);
             Ui.add(root, dr, 8);
         }
 
@@ -2110,6 +2407,7 @@ public class MainActivity extends Activity {
         if ("box".equals(kind)) return t(R.string.hist_k_box);
         if ("pc".equals(kind)) return t(R.string.hist_k_pc);
         if ("sec".equals(kind)) return t(R.string.hist_k_sec);
+        if ("sched".equals(kind)) return t(R.string.hist_k_sched);
         return kind;
     }
 
