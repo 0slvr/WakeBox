@@ -436,4 +436,17 @@
     <string name="btn_pc_add_short">Add</string>
     <string name="btn_pcs_sync_short">Sync</string>
     <string name="accent_title">Accent color</string>
+    <string name="step_direct_net">Same Wi-Fi: no internet needed</string>
+    <string name="step_direct_box">Not needed: sent straight from the phone</string>
+    <string name="sec_wake">Waking</string>
+    <string name="direct_title">Send directly at home</string>
+    <string name="direct_desc">When the phone is on the same Wi-Fi as the computer, the wake signal goes straight to it. Faster, and it works even if the internet is down.</string>
+    <string name="btn_scan">Scan the network</string>
+    <string name="scan_running">Scanning…</string>
+    <string name="scan_title">Pick your computer</string>
+    <string name="scan_no_lan">Connect the phone to your home Wi-Fi first.</string>
+    <string name="scan_none">Nothing found. Make sure the computer is on and on this Wi-Fi, then try again.</string>
+    <string name="scan_no_mac">Found it, but its MAC address could not be read. Type it in.</string>
+    <string name="pc_online">On</string>
+    <string name="pc_offline">Off</string>
 </resources>

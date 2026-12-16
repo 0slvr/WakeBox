@@ -169,7 +169,7 @@ public class HostService extends Service {
             String[] a = msg.split("\\|");
             // only commands are checked; our own replies (ACK, PONG, MAC, PC) also pass through here
             if (!("WAKE".equals(a[0]) || "PING".equals(a[0]) || "GETMAC".equals(a[0]) || "SETMAC".equals(a[0])
-                    || "GETPCS".equals(a[0]) || "SETPCS".equals(a[0]))) return;
+                    || "GETPCS".equals(a[0]) || "SETPCS".equals(a[0]) || "PCST".equals(a[0]))) return;
             Prefs p = new Prefs(this);
             if (p.key().length() == 0 && !legacyLogged) {
                 legacyLogged = true;
@@ -203,6 +203,8 @@ public class HostService extends Service {
                 } else {
                     reply(p, "ACK|" + a[2] + "|bad");
                 }
+            } else if ("PCST".equals(a[0]) && a.length >= 3) {
+                statusAsync(p, a[1], a[2]);
             } else if ("GETMAC".equals(a[0]) && a.length >= 2) {
                 java.util.List<Pc> known = Pc.decode(p.boxPcs());
                 String m = known.size() > 0 ? known.get(0).mac : p.mac();
@@ -240,6 +242,7 @@ public class HostService extends Service {
         if ("WAKE".equals(cmd)) reply(p, "ACK|" + id + "|0|" + why);
         else if ("SETMAC".equals(cmd) || "SETPCS".equals(cmd)) reply(p, "ACK|" + id + "|" + why);
         else if ("GETPCS".equals(cmd)) reply(p, "PCS|" + id + "|!" + why);
+        else if ("PCST".equals(cmd)) reply(p, "ST|" + id + "|!" + why);
         else if ("PING".equals(cmd)) reply(p, "PONG|" + id + "|" + why);
         else reply(p, "MAC|" + id + "|!" + why);
     }
@@ -314,6 +317,34 @@ public class HostService extends Service {
                 AppLog.add(HostService.this, "wake " + id + ": the PC (" + ip + ") did not answer for 90 s");
                 History.add(HostService.this, "pc", History.FAIL, "", Lang.str(HostService.this, R.string.hist_pc_down));
                 reply(p, "PC|" + id + "|down");
+            }
+        }).start();
+    }
+
+    /** A phone asks which computers are on: check each one on the home network and send the answer back. */
+    private void statusAsync(final Prefs p, final String id, final String macs) {
+        final String via = srv.get();
+        new Thread(new Runnable() {
+            public void run() {
+                srv.set(via);
+                StringBuilder sb = new StringBuilder();
+                String[] ms = macs.split(",");
+                for (int i = 0; i < ms.length && i < Pc.MAX; i++) {
+                    String mac = Wol.normalize(ms[i]);
+                    if (mac == null) continue;
+                    String ip = p.ipForMac(mac);
+                    if (!NetTest.isIp(ip)) {
+                        String found = NetTest.ipFromArp(mac);
+                        if (found != null) {
+                            ip = found;
+                            p.setIpForMac(mac, found);
+                        }
+                    }
+                    String st = NetTest.isIp(ip) ? (Discover.aliveFast(ip) ? "1" : "0") : "?";
+                    if (sb.length() > 0) sb.append(';');
+                    sb.append(mac.replace(":", "")).append('=').append(st);
+                }
+                reply(p, "ST|" + id + "|" + (sb.length() > 0 ? sb.toString() : "-"));
             }
         }).start();
     }

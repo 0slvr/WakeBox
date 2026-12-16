@@ -40,6 +40,11 @@ public class MainActivity extends Activity {
     private static final int SCREEN_HOME = 0;
     private static final int SCREEN_LOG = 1;
     private TextView bakOut;   // result line of the backup-server test
+    private final java.util.HashMap<String, Integer> pcUp = new java.util.HashMap<String, Integer>();   // MAC -> 1 on, 2 off
+    private final java.util.HashMap<String, TextView> pcDots = new java.util.HashMap<String, TextView>();
+    private long pcUpAt = 0;
+    private boolean pcUpBusy = false;
+    private boolean scanning = false;
     private int pcEdit = -1;   // computers card: -1 not editing, -2 adding, >= 0 editing that entry
     private int logTab = 0;   // 0 = activity list, 1 = technical log
     private static final int SCREEN_TEST = 2;
@@ -200,6 +205,130 @@ public class MainActivity extends Activity {
         prefs.snapshot();   // keep the private safety copy of the account up to date
     }
 
+    // ---------------- computers: on / off status and network scan ----------------
+
+    private void applyPcStatus(TextView v, Integer s) {
+        if (s == null) {
+            v.setTextColor(Ui.text2);
+            v.setText(pcUpBusy ? "\u2026" : "");
+            return;
+        }
+        boolean on = s.intValue() == 1;
+        v.setTextColor(on ? Ui.ok : Ui.text2);
+        v.setText("\u25CF " + t(on ? R.string.pc_online : R.string.pc_offline));
+    }
+
+    private void updatePcDots() {
+        for (java.util.Map.Entry<String, TextView> e : pcDots.entrySet()) {
+            applyPcStatus(e.getValue(), pcUp.get(e.getKey()));
+        }
+    }
+
+    /**
+     * Finds out which computers are on. At home the phone checks them itself; away, it asks the home box.
+     * Skipped if it ran in the last minute (unless forced), so the message quota is not wasted.
+     */
+    private void refreshPcStatus(boolean force) {
+        if (!isControllerHome() || pcUpBusy || sending) return;
+        if (!force && pcUpAt > 0 && System.currentTimeMillis() - pcUpAt < 60000) return;
+        if (prefs.pcs().isEmpty()) return;
+        pcUpBusy = true;
+        updatePcDots();
+        final Context app = getApplicationContext();
+        new Thread(new Runnable() {
+            public void run() {
+                final java.util.HashMap<String, Integer> res = new java.util.HashMap<String, Integer>();
+                boolean learned = false;
+                try {
+                    learned = Discover.learnIps(app, prefs);
+                    List<Pc> cur = prefs.pcs();
+                    ArrayList<Pc> far = new ArrayList<Pc>();
+                    for (int i = 0; i < cur.size(); i++) {
+                        Pc x = cur.get(i);
+                        if (NetTest.isIp(x.ip) && Discover.sameLan(x.ip)) {
+                            res.put(x.mac, Integer.valueOf(Discover.aliveFast(x.ip) ? 1 : 2));
+                        } else {
+                            far.add(x);
+                        }
+                    }
+                    if (!far.isEmpty() && !prefs.guest()) {
+                        java.util.Map<String, Integer> r = Waker.pcStatus(app, prefs, far);
+                        if (r != null) res.putAll(r);
+                    }
+                    if (learned && !prefs.guest()) Waker.linkPcs(app, prefs, Pc.encode(prefs.pcs()));
+                } catch (Exception e) {
+                    // show what we have
+                }
+                final boolean changed = learned;
+                ui.post(new Runnable() {
+                    public void run() {
+                        pcUpBusy = false;
+                        pcUpAt = System.currentTimeMillis();
+                        pcUp.clear();
+                        pcUp.putAll(res);
+                        if (changed && pcEdit == -1 && isControllerHome()) render();
+                        else updatePcDots();
+                    }
+                });
+            }
+        }).start();
+    }
+
+    /** Looks for computers on the Wi-Fi and lets the user pick one to fill in the form. */
+    private void scanNetwork(final EditText nameIn, final EditText macIn, final EditText ipIn, final Button btn) {
+        if (scanning) return;
+        if (!Discover.onLan()) {
+            toast(t(R.string.scan_no_lan));
+            return;
+        }
+        scanning = true;
+        btn.setEnabled(false);
+        btn.setText(t(R.string.scan_running));
+        new Thread(new Runnable() {
+            public void run() {
+                final List<Discover.Found> found = Discover.scan();
+                ui.post(new Runnable() {
+                    public void run() {
+                        scanning = false;
+                        btn.setEnabled(true);
+                        btn.setText(t(R.string.btn_scan));
+                        showFound(found, nameIn, macIn, ipIn);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void showFound(final List<Discover.Found> found, final EditText nameIn, final EditText macIn, final EditText ipIn) {
+        if (found.isEmpty()) {
+            toast(t(R.string.scan_none));
+            return;
+        }
+        String[] labels = new String[found.size()];
+        for (int i = 0; i < labels.length; i++) {
+            Discover.Found f = found.get(i);
+            String nm = f.name.length() > 0 ? f.name : "PC";
+            labels[i] = nm + "\n" + f.ip + (f.mac.length() > 0 ? "  \u00B7  " + f.mac : "");
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(t(R.string.scan_title))
+                .setItems(labels, new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int which) {
+                        Discover.Found f = found.get(which);
+                        if (f.name.length() > 0) nameIn.setText(Pc.cleanName(f.name));
+                        ipIn.setText(f.ip);
+                        if (f.mac.length() > 0) {
+                            macIn.setText(f.mac);
+                        } else {
+                            toast(t(R.string.scan_no_mac));
+                            macIn.requestFocus();
+                        }
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
     private boolean isControllerHome() {
         return prefs.loggedIn() && Prefs.MODE_CONTROLLER.equals(prefs.mode()) && screen == SCREEN_HOME;
     }
@@ -257,6 +386,7 @@ public class MainActivity extends Activity {
         titleView = null;
         stepsBox = null;
         detailBox = null;
+        pcDots.clear();
         boxDot = null;
         boxText = null;
         boxSub = null;
@@ -1176,6 +1306,7 @@ public class MainActivity extends Activity {
         chk.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 checkBox(true);
+                refreshPcStatus(true);
             }
         });
         srow.addView(chk);
@@ -1257,6 +1388,10 @@ public class MainActivity extends Activity {
             pcol.addView(Ui.tv(this, pcx.name, 16, on ? Ui.accent : Ui.text, true));
             pcol.addView(Ui.tv(this, pcx.mac + (pcx.ip.length() > 0 ? "  ·  " + pcx.ip : ""), 12, Ui.text2, false));
             prow.addView(pcol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            TextView pst = Ui.tv(this, "", 12, Ui.text2, true);
+            pcDots.put(pcx.mac, pst);
+            applyPcStatus(pst, pcUp.get(pcx.mac));
+            prow.addView(pst);
             prow.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     if (sending) return;
@@ -1281,6 +1416,13 @@ public class MainActivity extends Activity {
             mac.setText(cur == null ? "" : cur.mac);
             final EditText pcIp = Ui.input(this, t(R.string.hint_pc_ip_main), false);
             pcIp.setText(cur == null ? "" : cur.ip);
+            Button scan = Ui.button(this, t(R.string.btn_scan), 1);
+            scan.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    scanNetwork(nameIn, mac, pcIp, (Button) v);
+                }
+            });
+            Ui.add(mc, scan, 8);
             Ui.add(mc, nameIn, 10);
             Ui.add(mc, mac, 8);
             Ui.add(mc, pcIp, 8);
@@ -1396,6 +1538,7 @@ public class MainActivity extends Activity {
         hint.setGravity(Gravity.CENTER);
         hint.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), 0);
         Ui.add(root, hint, 2);
+        refreshPcStatus(false);
 
         refreshBox();
         if (!guest) {
@@ -1566,6 +1709,15 @@ public class MainActivity extends Activity {
                 }
             }));
             Ui.add(root, al, 8);
+
+            Ui.add(root, sectionTitle(t(R.string.sec_wake)), 22);
+            LinearLayout dr = Ui.card(this);
+            dr.addView(Ui.switchRow(this, t(R.string.direct_title), t(R.string.direct_desc), prefs.direct(), new Toggle.OnChange() {
+                public void on(boolean v) {
+                    prefs.setDirect(v);
+                }
+            }));
+            Ui.add(root, dr, 8);
         }
 
         Ui.add(root, sectionTitle(t(R.string.sec_appearance)), 22);
@@ -2196,6 +2348,10 @@ public class MainActivity extends Activity {
                 ui.post(new Runnable() {
                     public void run() {
                         sending = false;
+                        if (o.stepPc == 2) {
+                            pcUp.put(prefs.mac(), Integer.valueOf(1));
+                            updatePcDots();
+                        }
                         applyOutcome(o);
                         lastTitle = o.title;
                         lastResult = o.msg;

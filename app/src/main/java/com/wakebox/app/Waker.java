@@ -95,6 +95,10 @@ public class Waker {
             return o;
         }
         if (p.guest()) return wakeLocal(c, mac, pr, o);
+        if (p.direct()) {
+            Outcome d = wakeDirect(c, p, mac, pr, waitPc);
+            if (d != null) return d;   // null: not at home, or nothing could be sent - use the home box
+        }
         String id = newId();
         o.stepNet = 1;
         o.linkBox = 1;
@@ -225,6 +229,121 @@ public class Waker {
         }
         push(pr, o);
         return o;
+    }
+
+    /**
+     * At home: the phone is on the same network as the computer, so it sends the wake packet itself.
+     * Faster than going through the internet and the home box, and it works when the internet is down.
+     * Returns null when this does not apply, so the normal way is used instead.
+     */
+    private static Outcome wakeDirect(Context c, Prefs p, String mac, Progress pr, boolean waitPc) {
+        String ip = p.pcIp();
+        if (!Discover.sameLan(ip)) return null;
+        Outcome d = new Outcome();
+        d.stepNet = 2;
+        d.noteNet = Lang.str(c, R.string.step_direct_net);
+        d.stepBox = 2;
+        d.noteBox = Lang.str(c, R.string.step_direct_box);
+        d.linkBox = 2;
+        d.stepSend = 1;
+        push(pr, d);
+        boolean already = waitPc && Discover.aliveFast(ip);
+        Wol.Result w;
+        try {
+            w = Wol.send(mac);
+        } catch (Exception e) {
+            w = new Wol.Result();
+        }
+        if (w.sent == 0) {
+            AppLog.add(c, "direct wake: nothing could be sent, using the home box");
+            return null;
+        }
+        AppLog.add(c, "direct wake: sent " + w.sent + " packets (" + w.list + ")");
+        d.ok = true;
+        d.stepSend = 2;
+        d.noteSend = Lang.str(c, R.string.step_send_ok, w.sent);
+        if (already) {
+            d.linkPc = 2;
+            d.stepPc = 2;
+            d.notePc = Lang.str(c, R.string.step_pc_already);
+            d.title = Lang.str(c, R.string.title_pc_already);
+            d.msg = Lang.str(c, R.string.res_pc_already);
+        } else if (waitPc) {
+            d.linkPc = 1;
+            d.stepPc = 1;
+            d.notePc = Lang.str(c, R.string.step_pc_wait);
+            push(pr, d);
+            long t0 = System.currentTimeMillis();
+            boolean up = false;
+            while (System.currentTimeMillis() - t0 < 100000) {
+                try {
+                    Thread.sleep(2500);
+                } catch (InterruptedException e) {
+                    break;
+                }
+                if (Discover.aliveFast(ip)) {
+                    up = true;
+                    break;
+                }
+            }
+            if (up) {
+                String secsUp = Long.toString((System.currentTimeMillis() - t0) / 1000);
+                AppLog.add(c, "direct wake: the PC started after " + secsUp + " s");
+                d.stepPc = 2;
+                d.linkPc = 2;
+                d.notePc = Lang.str(c, R.string.step_pc_up, secsUp);
+                d.title = Lang.str(c, R.string.title_pc_up);
+                d.msg = Lang.str(c, R.string.res_pc_up);
+            } else {
+                AppLog.add(c, "direct wake: the PC did not show up");
+                d.reason = R_PC_DOWN;
+                d.stepPc = 3;
+                d.linkPc = 3;
+                d.notePc = Lang.str(c, R.string.step_pc_down);
+                d.title = Lang.str(c, R.string.title_pc_down);
+                d.msg = Lang.str(c, R.string.res_pc_down);
+            }
+        } else {
+            d.linkPc = 2;
+            d.title = Lang.str(c, R.string.title_ok);
+            d.msg = Lang.str(c, R.string.res_ok);
+        }
+        push(pr, d);
+        return d;
+    }
+
+    /**
+     * Asks the home box which of these computers are on right now (it checks them on the home network).
+     * Returns MAC -> 1 (on) / 2 (off); computers the box cannot check are left out. Null if the box did not answer.
+     */
+    public static java.util.Map<String, Integer> pcStatus(Context c, Prefs p, java.util.List<Pc> list) {
+        java.util.HashMap<String, Integer> out = new java.util.HashMap<String, Integer>();
+        if (list.isEmpty()) return out;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < list.size(); i++) {
+            if (sb.length() > 0) sb.append(',');
+            sb.append(list.get(i).mac.replace(":", ""));
+        }
+        String id = newId();
+        Net.Res r = send(c, p, "PCST|" + id + "|" + sb);
+        if (!r.ok) return null;
+        String rep = Net.waitFor(c, p, r, "ST|" + id + "|", 15);
+        if (rep == null) {
+            AppLog.add(c, "computer status: the home box did not answer");
+            return null;
+        }
+        String[] a = rep.split("\\|");
+        if (a.length < 3 || a[2].startsWith("!")) return null;
+        String[] items = a[2].split(";");
+        for (int i = 0; i < items.length; i++) {
+            String[] kv = items[i].split("=");
+            if (kv.length != 2) continue;
+            String m = Wol.normalize(kv[0]);
+            if (m == null) continue;
+            if ("1".equals(kv[1])) out.put(m, Integer.valueOf(1));
+            else if ("0".equals(kv[1])) out.put(m, Integer.valueOf(2));
+        }
+        return out;
     }
 
     /** Guest mode: no home box, the phone itself sends the magic packet on the network it is connected to. */

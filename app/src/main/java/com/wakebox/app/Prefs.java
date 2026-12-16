@@ -118,6 +118,9 @@ public class Prefs {
     public void setTheme(String t) { sp.edit().putString("theme", t).commit(); }
     public int accent() { return sp.getInt("accent", 0); }
     public void setAccent(int i) { sp.edit().putInt("accent", i).commit(); }
+    /** Wake straight from the phone when it is on the same Wi-Fi as the computer (no internet, no home box). */
+    public boolean direct() { return sp.getBoolean("direct", true); }
+    public void setDirect(boolean v) { sp.edit().putBoolean("direct", v).commit(); }
 
     // ---- computers (phone side). The one that is selected is the one the button, widget and shortcut wake. ----
 

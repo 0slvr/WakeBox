@@ -430,4 +430,17 @@
     <string name="btn_pc_add_short">إضافة</string>
     <string name="btn_pcs_sync_short">مزامنة</string>
     <string name="accent_title">لون التطبيق</string>
+    <string name="step_direct_net">نفس الواي فاي: ما يحتاج إنترنت</string>
+    <string name="step_direct_box">مو لازم: انرسلت مباشرة من الجوال</string>
+    <string name="sec_wake">التشغيل</string>
+    <string name="direct_title">إرسال مباشر بالبيت</string>
+    <string name="direct_desc">إذا الجوال على نفس الواي فاي مال الجهاز، إشارة التشغيل تروح له مباشرة. أسرع، وتشتغل حتى لو الإنترنت واقع.</string>
+    <string name="btn_scan">ابحث عن الأجهزة بالشبكة</string>
+    <string name="scan_running">جاري البحث…</string>
+    <string name="scan_title">اختار جهازك</string>
+    <string name="scan_no_lan">اربط الجوال بالواي فاي مال البيت أول.</string>
+    <string name="scan_none">ما لقيت شي. تأكد أن الجهاز شغّال وعلى نفس الواي فاي وحاول مرة ثانية.</string>
+    <string name="scan_no_mac">لقيته، بس ما كدرت أقرأ عنوان MAC. اكتبه بيدك.</string>
+    <string name="pc_online">شغّال</string>
+    <string name="pc_offline">مطفي</string>
 </resources>
