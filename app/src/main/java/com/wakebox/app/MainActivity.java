@@ -320,7 +320,7 @@ public class MainActivity extends Activity {
             String nm = f.name.length() > 0 ? f.name : "PC";
             labels[i] = nm + "\n" + f.ip + (f.mac.length() > 0 ? "  \u00B7  " + f.mac : "");
         }
-        new android.app.AlertDialog.Builder(this)
+        new Dlg(this)
                 .setTitle(t(R.string.scan_title))
                 .setItems(labels, new android.content.DialogInterface.OnClickListener() {
                     public void onClick(android.content.DialogInterface d, int which) {
@@ -620,7 +620,7 @@ public class MainActivity extends Activity {
 
     /** The home box gave no answer: wrong code, or the box is off. Let the user retry, or link anyway on purpose. */
     private void askLinkAnyway(final String u, final String pw, final String m, final Button go) {
-        new android.app.AlertDialog.Builder(this)
+        new Dlg(this)
                 .setTitle(t(R.string.pair_fail_title))
                 .setMessage(t(R.string.pair_nobox))
                 .setPositiveButton(t(R.string.pair_fail_retry), null)
@@ -1091,10 +1091,9 @@ public class MainActivity extends Activity {
             for (int i = 0; i < 4; i++) {
                 if (stepState[i] != 0) any = true;
                 int st = stepState[i];
-                String icon = st == 2 ? "✓" : (st == 3 ? "✗" : (st == 1 ? "…" : "○"));
+                int icon = st == 2 ? Icons.CHECK : (st == 3 ? Icons.CROSS : (st == 1 ? Icons.BUSY : Icons.EMPTY));
                 int col = st == 2 ? Ui.ok : (st == 3 ? Ui.danger : (st == 1 ? Ui.warn : Ui.text2));
-                stepIcon[i].setText(icon);
-                stepIcon[i].setTextColor(col);
+                Icons.set(stepIcon[i], icon, col);
                 stepNoteView[i].setText(stepNote[i]);
                 stepNoteView[i].setVisibility(stepNote[i].length() == 0 ? View.GONE : View.VISIBLE);
             }
@@ -1405,7 +1404,9 @@ public class MainActivity extends Activity {
             prow.setOrientation(LinearLayout.HORIZONTAL);
             prow.setGravity(Gravity.CENTER_VERTICAL);
             prow.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
-            prow.addView(Ui.tv(this, on ? "◉" : "○", 18, on ? Ui.accent : Ui.text2, false),
+            TextView radio = Ui.tv(this, "", 18, Ui.text2, false);
+            Icons.set(radio, on ? Icons.SELECTED : Icons.EMPTY, on ? Ui.accent : Ui.text2);
+            prow.addView(radio,
                     new LinearLayout.LayoutParams(Ui.dp(this, 30), ViewGroup.LayoutParams.WRAP_CONTENT));
             LinearLayout pcol = new LinearLayout(this);
             pcol.setOrientation(LinearLayout.VERTICAL);
@@ -1734,7 +1735,7 @@ public class MainActivity extends Activity {
     }
 
     private void showSchedule() {
-        header(t(R.string.sched_title), t(R.string.sched_sub), true, false);
+        header(t(R.string.sched_title), null, true, false);
         if (schedList == null) {
             LinearLayout c = Ui.card(this);
             if (schedBusy) {
@@ -1807,7 +1808,7 @@ public class MainActivity extends Activity {
     private void scheduleMenu(final Schedule s) {
         if (schedBusy) return;
         String[] items = new String[]{t(R.string.sched_edit), t(R.string.sched_delete)};
-        new android.app.AlertDialog.Builder(this)
+        new Dlg(this)
                 .setTitle(s.timeStr() + "  ·  " + pcLabel(s.mac))
                 .setItems(items, new android.content.DialogInterface.OnClickListener() {
                     public void onClick(android.content.DialogInterface d, int which) {
@@ -1838,7 +1839,7 @@ public class MainActivity extends Activity {
         final Schedule draft = target != null ? target.copy()
                 : new Schedule(pcs.get(prefs.pcSel()).mac, Schedule.ALL_DAYS, 8, 0, true);
         final boolean[] done = new boolean[1];   // some Android versions call onTimeSet twice
-        new android.app.TimePickerDialog(this, new android.app.TimePickerDialog.OnTimeSetListener() {
+        new android.app.TimePickerDialog(Dlg.themed(this), new android.app.TimePickerDialog.OnTimeSetListener() {
             public void onTimeSet(android.widget.TimePicker view, int h, int m) {
                 if (done[0]) return;
                 done[0] = true;
@@ -1852,7 +1853,7 @@ public class MainActivity extends Activity {
     private void pickScheduleDays(final Schedule target, final Schedule draft, final List<Pc> pcs) {
         final boolean[] on = new boolean[7];
         for (int i = 0; i < 7; i++) on[i] = ((draft.days >> i) & 1) == 1;
-        new android.app.AlertDialog.Builder(this)
+        new Dlg(this)
                 .setTitle(t(R.string.sched_pick_days))
                 .setMultiChoiceItems(getResources().getStringArray(R.array.sched_days), on,
                         new android.content.DialogInterface.OnMultiChoiceClickListener() {
@@ -1885,7 +1886,7 @@ public class MainActivity extends Activity {
     private void pickSchedulePc(final Schedule target, final Schedule draft, final List<Pc> pcs) {
         String[] names = new String[pcs.size()];
         for (int i = 0; i < names.length; i++) names[i] = pcs.get(i).name;
-        new android.app.AlertDialog.Builder(this)
+        new Dlg(this)
                 .setTitle(t(R.string.sched_pick_pc))
                 .setItems(names, new android.content.DialogInterface.OnClickListener() {
                     public void onClick(android.content.DialogInterface d, int which) {
@@ -1939,7 +1940,7 @@ public class MainActivity extends Activity {
             Button cb = Ui.button(this, t(R.string.btn_change_box), 1);
             cb.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    new android.app.AlertDialog.Builder(MainActivity.this)
+                    new Dlg(MainActivity.this)
                             .setTitle(t(R.string.btn_change_box))
                             .setMessage(t(R.string.change_box_msg))
                             .setNegativeButton(t(R.string.pair_back), null)
@@ -2127,7 +2128,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 21) updBar.setProgressTintList(ColorStateList.valueOf(Ui.accent));
         updBar.setVisibility(View.GONE);
         Ui.add(up, updBar, 8);
-        updBtn = Ui.button(this, "", 0);
+        updBtn = Ui.button(this, "", 1);
         updBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 onUpdateButton();
@@ -2152,7 +2153,7 @@ public class MainActivity extends Activity {
         final EditText bkIn = Ui.input(this, t(R.string.bak_hint), false);
         bkIn.setText(prefs.backupServer());
         Ui.add(bk, bkIn, 10);
-        Button bkSave = Ui.button(this, t(R.string.btn_save), 0);
+        Button bkSave = Ui.button(this, t(R.string.btn_save), 1);
         bkSave.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 String raw = bkIn.getText().toString().trim();
@@ -2254,7 +2255,7 @@ public class MainActivity extends Activity {
         boolean host = Prefs.MODE_HOST.equals(prefs.mode());
         String msg = t(host ? R.string.del_msg_box : R.string.del_msg_phone);
         if (prefs.fbSignedIn()) msg = msg + "\n\n" + t(R.string.del_msg_online);
-        new android.app.AlertDialog.Builder(this)
+        new Dlg(this)
                 .setTitle(t(R.string.del_title))
                 .setMessage(msg)
                 .setNegativeButton(t(R.string.del_cancel), null)
@@ -2312,7 +2313,7 @@ public class MainActivity extends Activity {
                         else if ("NETWORK".equals(res.error)) why = t(R.string.del_fail_net);
                         else if (retried && !tooOld && isLoginError(res.error)) why = acctError(res.error);
                         else why = t(R.string.del_fail_other) + "\n" + res.error;
-                        new android.app.AlertDialog.Builder(MainActivity.this)
+                        new Dlg(MainActivity.this)
                                 .setTitle(t(R.string.del_fail_title))
                                 .setMessage(why)
                                 .setPositiveButton(android.R.string.ok, null)
@@ -2336,7 +2337,7 @@ public class MainActivity extends Activity {
         Ui.add(box, body(t(R.string.del_relogin_msg, prefs.fbEmail())), 8);
         final EditText pw = Ui.input(this, t(R.string.hint_password), true);
         Ui.add(box, pw, 10);
-        new android.app.AlertDialog.Builder(this)
+        new Dlg(this)
                 .setTitle(t(R.string.del_relogin_title))
                 .setView(box)
                 .setNegativeButton(t(R.string.del_cancel), null)
@@ -2356,7 +2357,7 @@ public class MainActivity extends Activity {
     /** Asks, then logs this device out and goes back to the start page. Nothing is deleted from the server. */
     private void confirmLogout() {
         boolean host = Prefs.MODE_HOST.equals(prefs.mode());
-        new android.app.AlertDialog.Builder(this)
+        new Dlg(this)
                 .setTitle(t(R.string.logout_title))
                 .setMessage(t(host ? R.string.logout_msg_box : (prefs.guest() ? R.string.logout_msg_guest : R.string.logout_msg_phone)))
                 .setNegativeButton(t(R.string.del_cancel), null)
@@ -2425,7 +2426,8 @@ public class MainActivity extends Activity {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             int col = e.level == History.OK ? Ui.ok : (e.level == History.WARN ? Ui.warn : Ui.danger);
-            TextView ic = Ui.tv(this, e.level == History.OK ? "✓" : (e.level == History.WARN ? "!" : "✗"), 18, col, true);
+            TextView ic = Ui.tv(this, "", 18, col, true);
+            Icons.set(ic, e.level == History.OK ? Icons.CHECK : (e.level == History.WARN ? Icons.BANG : Icons.CROSS), col);
             ic.setGravity(Gravity.CENTER);
             row.addView(ic, new LinearLayout.LayoutParams(Ui.dp(this, 28), ViewGroup.LayoutParams.WRAP_CONTENT));
             LinearLayout colv = new LinearLayout(this);
@@ -2744,11 +2746,13 @@ public class MainActivity extends Activity {
         Ui.add(testBtns, yes, 0);
         Ui.add(testBtns, no, 8);
         Ui.add(outCard, testBtns, 12);
+        outCard.setVisibility(View.GONE);
         Ui.add(root, outCard, 12);
 
         testStart.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 testStart.setEnabled(false);
+                ((View) testOut.getParent()).setVisibility(View.VISIBLE);
                 testOut.setText("");
                 testBtns.setVisibility(View.GONE);
                 final String ipIn = ip.getText().toString().trim();
@@ -3047,7 +3051,7 @@ public class MainActivity extends Activity {
         final EditText pw = Ui.input(this, t(R.string.hint_password), true);
         Ui.add(box, em, 8);
         Ui.add(box, pw, 10);
-        new android.app.AlertDialog.Builder(this)
+        new Dlg(this)
                 .setTitle(t(R.string.acct_btn_link_email))
                 .setView(box)
                 .setNegativeButton(t(R.string.pair_back), null)
@@ -3097,7 +3101,7 @@ public class MainActivity extends Activity {
         final EditText pw = Ui.input(this, t(R.string.hint_password), true);
         Ui.add(box, un, 8);
         Ui.add(box, pw, 10);
-        new android.app.AlertDialog.Builder(this)
+        new Dlg(this)
                 .setTitle(t(R.string.acct_btn_user))
                 .setView(box)
                 .setNegativeButton(t(R.string.pair_back), null)
