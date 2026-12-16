@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
     private int logTab = 0;   // 0 = activity list, 1 = technical log
     private static final int SCREEN_TEST = 2;
     private static final int SCREEN_SETTINGS = 3;
+    private static final int SCREEN_INVITE = 10;   // home box: show a fresh pairing code for a new phone
 
     private Prefs prefs;
     private LinearLayout root;
@@ -103,6 +104,27 @@ public class MainActivity extends Activity {
     private String scannedCode = null;   // code read from the home box's QR code, waiting to be put in the field
     private int pairStep = 0;        // login screen: 0 = choose, 1 = home box, 2 = phone, 4 = account
     private String pairCode = "";   // code generated for the home box (12 chars)
+    // rotating pairing invite shown on the home box
+    private volatile int inviteGen = 0;
+    private boolean inviteRunning = false;
+    private boolean inviteShown = false;
+    private volatile Invite.Session inviteSession;
+    private ImageView inviteQr;
+    private TextView inviteCodeView;
+    private TextView inviteCount;
+    private final Runnable inviteTick = new Runnable() {
+        public void run() {
+            if (inviteCount == null) return;
+            Invite.Session sn = inviteSession;
+            if (sn != null) {
+                long left = Math.max(0, (sn.expires - System.currentTimeMillis()) / 1000);
+                inviteCount.setText(t(R.string.invite_expires, (int) (left / 60), (int) (left % 60)));
+            }
+            ui.postDelayed(this, 1000);
+        }
+    };
+    private boolean boxPairing = false;        // the box already listens while its pairing code is still on screen
+    private boolean boxEarlyStarting = false;
 
     @Override
     protected void attachBaseContext(Context base) {
@@ -141,6 +163,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (inviteShown) startInvites();
         if (prefs.loggedIn() && Prefs.MODE_HOST.equals(prefs.mode())) {
             HostService.start(this);
         }
@@ -171,6 +194,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         ui.removeCallbacks(autoCheck);
+        stopInvites();
         Updater.setListener(null);
         prefs.snapshot();   // keep the private safety copy of the account up to date
     }
@@ -195,7 +219,9 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (!prefs.loggedIn() && pairStep != 0) {
+        if (boxPairing) {
+            cancelBoxPairing();
+        } else if (!prefs.loggedIn() && pairStep != 0) {
             pairStep = 0;
             render();
         } else if (prefs.loggedIn() && screen != SCREEN_HOME) {
@@ -219,6 +245,10 @@ public class MainActivity extends Activity {
 
     private void render() {
         root.removeAllViews();
+        inviteShown = false;
+        inviteQr = null;
+        inviteCodeView = null;
+        inviteCount = null;
         power = null;
         chain = null;
         hintView = null;
@@ -231,12 +261,14 @@ public class MainActivity extends Activity {
         updStatus = null;
         updBar = null;
         updBtn = null;
-        if (!prefs.loggedIn()) showLogin();
+        if (!prefs.loggedIn() || boxPairing) showLogin();
         else if (screen == SCREEN_LOG) showLog();
         else if (screen == SCREEN_TEST) showTest();
         else if (screen == SCREEN_SETTINGS) showSettings();
         else if (screen == SCREEN_ACCOUNT) showAccount();
+        else if (screen == SCREEN_INVITE) showInviteScreen();
         else showHome();
+        if (!inviteShown) stopInvites();
     }
 
     // ---------------- shared pieces ----------------
@@ -555,41 +587,197 @@ public class MainActivity extends Activity {
     }
 
     /** Step 1 (home box): shows a freshly generated code. */
+    /** QR code + code + countdown + copy button for a throw-away pairing code. The code is replaced every 2 minutes. */
+    private void addInviteViews(LinearLayout card) {
+        inviteShown = true;
+        int qrSize = Ui.dp(this, 240);
+        inviteQr = new ImageView(this);
+        LinearLayout.LayoutParams qp = new LinearLayout.LayoutParams(qrSize, qrSize);
+        qp.gravity = Gravity.CENTER_HORIZONTAL;
+        qp.topMargin = Ui.dp(this, 16);
+        card.addView(inviteQr, qp);
+        inviteCodeView = Ui.tv(this, "····-····-····", 28, Ui.accent, true);
+        inviteCodeView.setGravity(Gravity.CENTER);
+        inviteCodeView.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        Ui.add(card, inviteCodeView, 14);
+        inviteCount = Ui.tv(this, "", 13, Ui.text2, false);
+        inviteCount.setGravity(Gravity.CENTER);
+        Ui.add(card, inviteCount, 6);
+        Button copy = Ui.button(this, t(R.string.pair_copy), 1);
+        copy.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                Invite.Session sn = inviteSession;
+                if (sn == null) return;
+                try {
+                    ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    cm.setPrimaryClip(ClipData.newPlainText("WakeBox", Pairing.format(sn.code)));
+                    toast(t(R.string.pair_copied));
+                } catch (Exception e) {
+                    // ignore
+                }
+            }
+        });
+        Ui.add(card, copy, 14);
+        Ui.add(card, body(t(R.string.invite_note)), 10);
+        drawInvite();
+        ui.removeCallbacks(inviteTick);
+        ui.post(inviteTick);
+        if (!inviteRunning) startInvites();
+    }
+
+    private void drawInvite() {
+        Invite.Session sn = inviteSession;
+        if (sn == null || inviteQr == null) return;
+        Bitmap bmp = Qr.bitmap(Qr.payload(sn.code), Ui.dp(this, 240));
+        if (bmp != null) inviteQr.setImageBitmap(bmp);
+        inviteCodeView.setText(Pairing.format(sn.code));
+    }
+
+    /** Makes a new invite now and every 2 minutes, answers a phone that joins with it, then makes another one. */
+    private void startInvites() {
+        if (inviteRunning) return;
+        inviteRunning = true;
+        final int gen = ++inviteGen;
+        final Context app = getApplicationContext();
+        new Thread(new Runnable() {
+            public void run() {
+                Invite.Session sn = null;
+                while (gen == inviteGen) {
+                    try {
+                        if (sn == null || System.currentTimeMillis() > sn.expires) {
+                            sn = Invite.create();
+                            inviteSession = sn;
+                            ui.post(new Runnable() {
+                                public void run() {
+                                    if (gen == inviteGen) drawInvite();
+                                }
+                            });
+                        }
+                        if (Invite.serve(app, prefs, sn)) {
+                            sn = null;   // used once: retire it and show a new one
+                            ui.post(new Runnable() {
+                                public void run() {
+                                    if (gen == inviteGen) toast(t(R.string.invite_joined));
+                                }
+                            });
+                            continue;
+                        }
+                    } catch (Exception e) {
+                        sn = null;
+                    }
+                    // serve() waits on an open connection until the invite expires. If it came back early (no network,
+                    // box not ready) pause so we never hammer the server.
+                    if (sn != null && System.currentTimeMillis() < sn.expires) {
+                        try {
+                            Thread.sleep(4000);
+                        } catch (InterruptedException e) {
+                            return;
+                        }
+                    }
+                }
+            }
+        }).start();
+    }
+
+    private void stopInvites() {
+        inviteRunning = false;
+        inviteGen++;
+        ui.removeCallbacks(inviteTick);
+        final Invite.Session old = inviteSession;
+        inviteSession = null;
+        if (old != null) {
+            new Thread(new Runnable() {
+                public void run() {
+                    old.cancel();   // closes the open request; network work, so not on the main thread
+                }
+            }).start();
+        }
+    }
+
+    /** From Settings on the home box: a fresh code to add another phone. */
+    private void showInviteScreen() {
+        header(t(R.string.invite_title), null, true, false);
+        LinearLayout card = Ui.card(this);
+        Ui.add(card, body(t(R.string.invite_desc)), 6);
+        addInviteViews(card);
+        Ui.add(root, card, 16);
+    }
+
+    /**
+     * The home box starts listening as soon as its pairing code is shown, so a phone can scan the code and link
+     * straight away. The button on the code screen then only moves on to the box's main screen.
+     */
+    private void startBoxListening() {
+        if (boxPairing || boxEarlyStarting || prefs.loggedIn()) return;
+        boxEarlyStarting = true;
+        final String code = pairCode;
+        new Thread(new Runnable() {
+            public void run() {
+                String tp = null;
+                String kk = "";
+                try {
+                    tp = Crypto.topicFor(Pairing.USER, code);
+                    kk = Crypto.keyFor(Pairing.USER, code);
+                } catch (Exception e) {
+                    // the "Continue" button will try again the normal way
+                }
+                final String topic = tp;
+                final String key = kk;
+                ui.post(new Runnable() {
+                    public void run() {
+                        boxEarlyStarting = false;
+                        if (topic == null || pairStep != 1 || prefs.loggedIn() || !code.equals(pairCode)) return;
+                        prefs.saveLogin(Pairing.USER, topic, Prefs.MODE_HOST, "");
+                        prefs.setKey(key);
+                        prefs.setPairCode(code);
+                        boxPairing = true;
+                        AppLog.add(MainActivity.this, "home box is listening, pairing code on screen");
+                        HostService.start(MainActivity.this);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    /** Back from the code screen after the box already started listening: undo it. */
+    private void cancelBoxPairing() {
+        boxPairing = false;
+        stopService(new Intent(this, HostService.class));
+        prefs.logout();
+        pairCode = "";
+        pairStep = 0;
+        render();
+    }
+
     private void pairBoxCard() {
-        if (pairCode.length() == 0) pairCode = Pairing.newCode();
-        final String shown = Pairing.format(pairCode);
+        if (pairCode.length() == 0) pairCode = Pairing.newCode();   // the box's permanent secret: never shown
+        startBoxListening();
         LinearLayout card = Ui.card(this);
         card.addView(Ui.tv(this, t(R.string.pair_box_title), 18, Ui.text, true));
         Ui.add(card, body(t(R.string.pair_box_desc)), 10);
-        int qrSize = Ui.dp(this, 240);
-        Bitmap qrBmp = Qr.bitmap(Qr.payload(pairCode), qrSize);
-        if (qrBmp != null) {
-            ImageView qr = new ImageView(this);
-            qr.setImageBitmap(qrBmp);
-            LinearLayout.LayoutParams qp = new LinearLayout.LayoutParams(qrSize, qrSize);
-            qp.gravity = Gravity.CENTER_HORIZONTAL;
-            qp.topMargin = Ui.dp(this, 16);
-            card.addView(qr, qp);
-        }
-        TextView code = Ui.tv(this, shown, 28, Ui.accent, true);
-        code.setGravity(Gravity.CENTER);
-        code.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        code.setTextIsSelectable(true);
-        Ui.add(card, code, 14);
-        Ui.add(card, copyButton(shown), 14);
+        addInviteViews(card);
 
         final Button go = Ui.button(this, t(R.string.pair_box_go), 0);
         go.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                startLogin(Pairing.USER, pairCode, true, "", go);
+                if (boxPairing) {
+                    boxPairing = false;
+                    finishLogin(true, "");
+                } else {
+                    startLogin(Pairing.USER, pairCode, true, "", go);
+                }
             }
         });
         Ui.add(card, go, 16);
         Button back = Ui.button(this, t(R.string.pair_back), 1);
         back.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                pairStep = 0;
-                render();
+                if (boxPairing) {
+                    cancelBoxPairing();
+                } else {
+                    pairStep = 0;
+                    render();
+                }
             }
         });
         Ui.add(card, back, 8);
@@ -655,12 +843,33 @@ public class MainActivity extends Activity {
         final Button go = Ui.button(this, t(R.string.pair_phone_go), 0);
         go.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                String c = Pairing.extract(code.getText().toString());
+                final String c = Pairing.extract(code.getText().toString());
                 if (c == null) {
                     toast(t(R.string.err_pair_code));
                     return;
                 }
-                startLogin(Pairing.USER, c, false, "", go);
+                go.setEnabled(false);
+                toast(t(R.string.pair_checking));
+                final Context app = getApplicationContext();
+                new Thread(new Runnable() {
+                    public void run() {
+                        final String[] why = new String[1];
+                        final String perm = Invite.join(app, prefs, c, why);
+                        ui.post(new Runnable() {
+                            public void run() {
+                                if (perm != null) {
+                                    startLogin(Pairing.USER, perm, false, "", go);   // the box handed over its permanent code
+                                } else if (Invite.WHY_NONET.equals(why[0])) {
+                                    go.setEnabled(true);
+                                    toast(t(R.string.pair_nonet));
+                                } else {
+                                    // an older box shows its permanent code: link the old way
+                                    startLogin(Pairing.USER, c, false, "", go);
+                                }
+                            }
+                        });
+                    }
+                }).start();
             }
         });
         Ui.add(card, go, 16);
@@ -1239,14 +1448,14 @@ public class MainActivity extends Activity {
         acc.addView(Ui.tv(this, (prefs.guest() ? t(R.string.guest_label) : t(R.string.account_line, prefs.user())) + "  ·  "
                 + (Prefs.MODE_HOST.equals(prefs.mode()) ? t(R.string.mode_box) : t(R.string.mode_phone)), 15, Ui.text, false));
         if (Prefs.MODE_HOST.equals(prefs.mode()) && prefs.pairCode().length() == 12) {
-            String shownCode = Pairing.format(prefs.pairCode());
-            Ui.add(acc, Ui.tv(this, t(R.string.pair_add_phone), 13, Ui.text2, true), 14);
-            TextView codeV = Ui.tv(this, shownCode, 22, Ui.accent, true);
-            codeV.setGravity(Gravity.CENTER);
-            codeV.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-            codeV.setTextIsSelectable(true);
-            Ui.add(acc, codeV, 8);
-            Ui.add(acc, codeButtons(shownCode), 10);
+            Button addPhone = Ui.button(this, t(R.string.btn_add_phone), 0);
+            addPhone.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    screen = SCREEN_INVITE;
+                    render();
+                }
+            });
+            Ui.add(acc, addPhone, 14);
         }
         if (prefs.guest()) {
             Ui.add(acc, body(t(R.string.guest_settings_desc)), 12);

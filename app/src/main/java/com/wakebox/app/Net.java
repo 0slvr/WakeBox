@@ -183,9 +183,71 @@ public class Net {
         long end = System.currentTimeMillis() + seconds * 1000L;
         String server = sent.server.length() > 0 ? sent.server : p.server();
         String since = sent.id.length() > 0 ? sent.id : "1m";
+        if (sent.alt.length() == 0) {   // the usual case: one open request, no repeated polling
+            boolean[] failed = new boolean[1];
+            String m = streamOnce(c, server, p.topic(), since, prefix, seconds, failed);
+            if (m != null) return m;
+            if (!failed[0]) return null;
+        }
         while (System.currentTimeMillis() < end) {
             String m = pollOnce(c, server, p.topic(), since, prefix);
             if (m == null && sent.alt.length() > 0) m = pollOnce(c, sent.alt, p.topic(), "1m", prefix);
+            if (m != null) return m;
+            try {
+                Thread.sleep(pollMs);
+            } catch (InterruptedException e) {
+                break;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Waits for a reply with ONE open request instead of asking again and again: the server keeps the connection
+     * open and sends the message the moment it arrives. This is what keeps us far below the free server's
+     * request limit. failed[0] is set when the connection broke early, so the caller can fall back to polling.
+     */
+    private static String streamOnce(Context c, String server, String topic, String since, String prefix, int seconds, boolean[] failed) {
+        HttpURLConnection con = null;
+        long end = System.currentTimeMillis() + seconds * 1000L;
+        try {
+            con = open(c, server + "/" + topic + "/json?since=" + since);
+            con.setConnectTimeout(8000);
+            con.setReadTimeout(seconds * 1000 + 2000);
+            BufferedReader r = new BufferedReader(new InputStreamReader(con.getInputStream(), "UTF-8"));
+            String line = null;
+            while (System.currentTimeMillis() < end && (line = r.readLine()) != null) {
+                try {
+                    JSONObject o = new JSONObject(line);
+                    if ("message".equals(o.optString("event"))) {
+                        String m = o.optString("message");
+                        if (m.startsWith(prefix)) return m;
+                    }
+                } catch (Exception e) {
+                    // skip a line that is not JSON
+                }
+            }
+            if (line == null && System.currentTimeMillis() < end - 1000) failed[0] = true;   // closed too early
+        } catch (java.net.SocketTimeoutException e) {
+            failed[0] = System.currentTimeMillis() < end - 1000;
+        } catch (Exception e) {
+            failed[0] = true;
+        } finally {
+            if (con != null) con.disconnect();
+        }
+        return null;
+    }
+
+    /** Waits for a message that starts with prefix on one explicit channel (used for pairing invites). */
+    public static String waitForTopic(Context c, String server, String topic, String sinceId, String prefix, int seconds, int pollMs) {
+        long end = System.currentTimeMillis() + seconds * 1000L;
+        String since = (sinceId != null && sinceId.length() > 0) ? sinceId : "1m";
+        boolean[] failed = new boolean[1];
+        String sm = streamOnce(c, server, topic, since, prefix, seconds, failed);
+        if (sm != null) return sm;
+        if (!failed[0]) return null;
+        while (System.currentTimeMillis() < end) {
+            String m = pollOnce(c, server, topic, since, prefix);
             if (m != null) return m;
             try {
                 Thread.sleep(pollMs);
@@ -227,6 +289,10 @@ public class Net {
     public static String waitFor(Context c, Prefs p, String sinceId, String prefix, int seconds, int pollMs) {
         long end = System.currentTimeMillis() + seconds * 1000L;
         String since = (sinceId != null && sinceId.length() > 0) ? sinceId : "1m";
+        boolean[] failed = new boolean[1];
+        String sm = streamOnce(c, p.server(), p.topic(), since, prefix, seconds, failed);
+        if (sm != null) return sm;
+        if (!failed[0]) return null;
         while (System.currentTimeMillis() < end) {
             HttpURLConnection con = null;
             try {

@@ -8,7 +8,7 @@ import android.app.job.JobService;
 import android.content.ComponentName;
 import android.content.Context;
 
-/** Runs {@link Monitor#check} about every 15 minutes, even when the app is closed. Android 5.0+ only. */
+/** Runs {@link Monitor#check} about every 30 minutes, even when the app is closed. Android 5.0+ only. */
 @TargetApi(21)
 public class MonitorJob extends JobService {
     private static final int ID = 42;
@@ -22,7 +22,7 @@ public class MonitorJob extends JobService {
             }
             JobInfo.Builder b = new JobInfo.Builder(ID, new ComponentName(c, MonitorJob.class))
                     .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                    .setPeriodic(15 * 60 * 1000L)
+                    .setPeriodic(30 * 60 * 1000L)
                     .setPersisted(true);
             js.schedule(b.build());
         } catch (Exception e) {
