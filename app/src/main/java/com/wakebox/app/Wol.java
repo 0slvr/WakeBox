@@ -40,8 +40,13 @@ public class Wol {
         return o.toString();
     }
 
-    /** Sends the magic packet on every network this device is connected to. Must run off the main thread. */
+    /** Sends the magic packet on every network this device is connected to (3 bursts). Must run off the main thread. */
     public static Result send(String mac) {
+        return send(mac, 3);
+    }
+
+    /** Same, with a chosen number of bursts (200 ms apart; no waiting after the last one). */
+    public static Result send(String mac, int reps) {
         byte[] m = new byte[6];
         String[] parts = mac.split(":");
         for (int i = 0; i < 6; i++) m[i] = (byte) Integer.parseInt(parts[i], 16);
@@ -80,7 +85,7 @@ public class Wol {
         res.list = list.toString();
 
         int[] ports = new int[]{9, 7};
-        for (int rep = 0; rep < 3; rep++) {
+        for (int rep = 0; rep < reps; rep++) {
             for (String t : targets) {
                 for (int port : ports) {
                     DatagramSocket s = null;
@@ -96,10 +101,12 @@ public class Wol {
                     }
                 }
             }
-            try {
-                Thread.sleep(200);
-            } catch (InterruptedException e) {
-                break;
+            if (rep < reps - 1) {
+                try {
+                    Thread.sleep(200);
+                } catch (InterruptedException e) {
+                    break;
+                }
             }
         }
         return res;

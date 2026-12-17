@@ -285,28 +285,68 @@ public class HostService extends Service {
         return NetTest.isIp(ip) ? ip : "";
     }
 
-    private void doWake(Prefs p, String macRaw, String id, String ipArg, String dev) {
-        String mac = Wol.normalize(macRaw);
+    /**
+     * "Is the PC already answering?" checked in the background (all ports at once, ~1 s), so that neither the
+     * wake signal nor the reply to the phone ever waits for it. Start it BEFORE the packets go out.
+     */
+    private static class Probe {
+        private final Thread t;
+        private volatile boolean on = false;
+
+        Probe(final String ip) {
+            t = new Thread(new Runnable() {
+                public void run() {
+                    on = Discover.aliveFast(ip);
+                }
+            });
+            t.start();
+        }
+
+        /** Waits for the answer (a couple of seconds at most). */
+        boolean already() {
+            try {
+                t.join(2500);
+            } catch (InterruptedException e) {
+                // use what we have
+            }
+            return on;
+        }
+    }
+
+    /** Wake bursts per command; the first goes out at once, the others right after the reply is sent. */
+    private static final int BURSTS = 3;
+
+    private void doWake(final Prefs p, String macRaw, String id, String ipArg, String dev) {
+        final String mac = Wol.normalize(macRaw);
         if (mac == null) {
             AppLog.add(this, "wake command (" + id + ") with an invalid MAC: " + macRaw);
             History.add(this, "in", History.FAIL, dev, Lang.str(this, R.string.hist_in_badmac));
             reply(p, "ACK|" + id + "|0|badmac");
             return;
         }
-        p.setMac(mac);
 
-        // PC address, to confirm afterwards that it really started
+        // 1) fast path: everything that sits between the command and the reply to the phone
         String ip = resolveIp(p, mac, ipArg);
         boolean haveIp = ip.length() > 0;
-        boolean already = haveIp && NetTest.alive(ip);   // already answering before we send anything
-
-        Wol.Result r = Wol.send(mac);
-        AppLog.add(this, "wake command (" + id + ") MAC=" + mac + " -> sent " + r.sent + " packets to " + r.targets + " broadcast addresses [" + r.list + "]");
-        History.add(this, "in", r.sent > 0 ? History.OK : History.FAIL, dev,
-                r.sent > 0 ? Lang.str(this, R.string.hist_in_ok, r.sent) : Lang.str(this, R.string.hist_in_fail));
+        Probe probe = haveIp ? new Probe(ip) : null;   // runs in parallel, never blocks
+        Wol.Result r = Wol.send(mac, 1);               // first burst, right now
+        int total = r.sent * BURSTS;                   // the other bursts follow within half a second
         boolean check = haveIp && r.sent > 0;
-        reply(p, "ACK|" + id + "|" + r.sent + "|" + r.targets + (check ? "|chk" : ""));
-        if (check) checkPcAsync(p, id, ip, already, false);
+        reply(p, "ACK|" + id + "|" + total + "|" + r.targets + (check ? "|chk" : ""));
+
+        // 2) everything else, after the phone already has its answer
+        if (r.sent > 0) {
+            new Thread(new Runnable() {
+                public void run() {
+                    Wol.send(mac, BURSTS - 1);
+                }
+            }).start();
+        }
+        p.setMac(mac);
+        AppLog.add(this, "wake command (" + id + ") MAC=" + mac + " -> sent " + total + " packets to " + r.targets + " broadcast addresses [" + r.list + "]");
+        History.add(this, "in", r.sent > 0 ? History.OK : History.FAIL, dev,
+                r.sent > 0 ? Lang.str(this, R.string.hist_in_ok, total) : Lang.str(this, R.string.hist_in_fail));
+        if (check) checkPcAsync(p, id, ip, probe, false);
         try {
             String t = new SimpleDateFormat("HH:mm", Locale.US).format(new Date());
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
@@ -317,12 +357,12 @@ public class HostService extends Service {
     }
 
     /** After the wake signal: watch the PC on the home network (up to 5 min) and tell the phone what happened (unless quiet). */
-    private void checkPcAsync(final Prefs p, final String id, final String ip, final boolean already, final boolean quiet) {
+    private void checkPcAsync(final Prefs p, final String id, final String ip, final Probe probe, final boolean quiet) {
         final String via = srv.get();
         new Thread(new Runnable() {
             public void run() {
                 srv.set(via);
-                if (already) {
+                if (probe != null && probe.already()) {
                     AppLog.add(HostService.this, "wake " + id + ": the PC (" + ip + ") was already answering before the signal");
                     History.add(HostService.this, "pc", History.WARN, "", Lang.str(HostService.this, R.string.hist_pc_already));
                     if (!quiet) reply(p, "PC|" + id + "|already");
@@ -331,11 +371,11 @@ public class HostService extends Service {
                 long t0 = System.currentTimeMillis();
                 while (running && System.currentTimeMillis() - t0 < 300000) {
                     try {
-                        Thread.sleep(3000);
+                        Thread.sleep(2000);
                     } catch (InterruptedException e) {
                         return;
                     }
-                    if (NetTest.alive(ip)) {
+                    if (Discover.aliveFast(ip)) {
                         int s = (int) ((System.currentTimeMillis() - t0) / 1000);
                         AppLog.add(HostService.this, "wake " + id + ": the PC (" + ip + ") started after " + s + " s");
                         History.add(HostService.this, "pc", History.OK, "", Lang.str(HostService.this, R.string.hist_pc_up, s));
@@ -408,14 +448,15 @@ public class HostService extends Service {
         }
         String ip = resolveIp(p, s.mac, "");
         boolean haveIp = ip.length() > 0;
-        boolean already = haveIp && NetTest.alive(ip);
+        Probe probe = haveIp ? new Probe(ip) : null;   // started before the packets, runs in parallel
         Wol.Result r = Wol.send(s.mac);
+        boolean already = probe != null && probe.already();
         AppLog.add(this, "scheduled wake " + s.timeStr() + " " + s.mac + " -> sent " + r.sent + " packets to " + r.targets
                 + " broadcast addresses [" + r.list + "]");
         History.add(this, "sched", r.sent > 0 ? (already ? History.WARN : History.OK) : History.FAIL, name,
                 r.sent > 0 ? Lang.str(this, R.string.hist_sched_ok, s.timeStr(), r.sent)
                         : Lang.str(this, R.string.hist_sched_fail, s.timeStr()));
-        if (haveIp && r.sent > 0) checkPcAsync(p, "sched", ip, already, true);
+        if (haveIp && r.sent > 0) checkPcAsync(p, "sched", ip, probe, true);
         try {
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             nm.notify(1, buildNotif(r.sent == 0 ? Lang.str(this, R.string.notif_last_fail, s.timeStr())
