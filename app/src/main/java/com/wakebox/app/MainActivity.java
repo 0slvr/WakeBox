@@ -370,9 +370,8 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (screen == SCREEN_SETTINGS && settingsPick >= 0) {
-            settingsPick = -1;
-            render();
+        if (drawer != null) {
+            closeDrawer();
             return;
         }
         if (boxPairing) {
@@ -477,20 +476,18 @@ public class MainActivity extends Activity {
             b.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
             b.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    if (screen == SCREEN_SETTINGS && settingsPick >= 0) settingsPick = -1;
-                    else screen = SCREEN_HOME;
+                    screen = SCREEN_HOME;
                     render();
                 }
             });
             row.addView(b);
         } else if (withSettings) {
-            TextView b = Ui.tv(this, t(R.string.settings), 15, Ui.accent, true);
+            TextView b = Ui.tv(this, "\u2630", 24, Ui.accent, true);
+            b.setContentDescription(t(R.string.settings));
             b.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
             b.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    settingsPick = -1;
-                    screen = SCREEN_SETTINGS;
-                    render();
+                    openDrawer();
                 }
             });
             row.addView(b);
@@ -517,6 +514,74 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 21) v.setLetterSpacing(0.08f);
         v.setTag("section");
         return v;
+    }
+
+    private android.widget.FrameLayout drawer;
+
+    /** The settings menu as a side panel over the current screen. */
+    private void openDrawer() {
+        if (drawer != null) return;
+        boolean rtl = Build.VERSION.SDK_INT >= 17
+                && getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+        drawer = new android.widget.FrameLayout(this);
+        drawer.setBackgroundColor(0x99000000);
+        drawer.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                closeDrawer();
+            }
+        });
+
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(this, 20);
+        list.setPadding(pad, Ui.dp(this, 40), pad, pad);
+
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.logo);
+        head.addView(logo, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
+        TextView title = Ui.tv(this, t(R.string.settings), 20, Ui.text, true);
+        title.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
+        head.addView(title);
+        list.addView(head);
+
+        LinearLayout menu = Ui.card(this);
+        for (int id : new int[]{R.string.sec_account, R.string.sec_alerts, R.string.sec_wake,
+                R.string.sec_appearance, R.string.sec_updates}) {
+            addMenuRow(menu, id, id);
+        }
+        addMenuRow(menu, R.string.adv_title, 0);
+        Ui.add(list, menu, 20);
+        Button out = Ui.button(this, t(R.string.btn_logout), 1);
+        out.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                closeDrawer();
+                confirmLogout();
+            }
+        });
+        Ui.add(list, out, 16);
+
+        android.widget.ScrollView panel = new android.widget.ScrollView(this);
+        panel.setBackgroundColor(Ui.bg);
+        panel.setFillViewport(true);
+        panel.setClickable(true);   // taps inside must not close the panel
+        panel.addView(list);
+        int width = Math.min((int) (getResources().getDisplayMetrics().widthPixels * 0.8f), Ui.dp(this, 320));
+        android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(
+                width, ViewGroup.LayoutParams.MATCH_PARENT);
+        lp.gravity = rtl ? Gravity.LEFT : Gravity.RIGHT;   // same side as the menu button
+        drawer.addView(panel, lp);
+        addContentView(drawer, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        panel.setTranslationX(rtl ? -width : width);
+        panel.animate().translationX(0).setDuration(200);
+    }
+
+    private void closeDrawer() {
+        if (drawer == null) return;
+        ((ViewGroup) drawer.getParent()).removeView(drawer);
+        drawer = null;
     }
 
     /** Settings is one card of rows; a row opens that section as its own page. */
@@ -561,6 +626,8 @@ public class MainActivity extends Activity {
         item.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 settingsPick = page;
+                screen = SCREEN_SETTINGS;
+                closeDrawer();
                 render();
             }
         });
@@ -2017,7 +2084,7 @@ public class MainActivity extends Activity {
     // ---------------- settings ----------------
 
     private void showSettings() {
-        header(t(R.string.settings), null, true, false);
+        header(t(settingsPick > 0 ? settingsPick : settingsPick == 0 ? R.string.adv_title : R.string.settings), null, true, false);
 
         Ui.add(root, sectionTitle(t(R.string.sec_account)), 22);
         LinearLayout acc = Ui.card(this);
@@ -2311,7 +2378,7 @@ public class MainActivity extends Activity {
         Ui.add(about, body(t(R.string.about_text)), 8);
         Ui.add(advBox, about, 12);
         Ui.add(advBox, bk, 12);
-        advBox.setVisibility(View.GONE);   // opened by the "Advanced" link at the bottom
+        advBox.setVisibility(settingsPick == 0 ? View.VISIBLE : View.GONE);
         Button out = Ui.button(this, t(R.string.btn_logout), 1);
         out.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -2349,7 +2416,7 @@ public class MainActivity extends Activity {
         TextView vt = Ui.tv(this, t(R.string.version_line, ver), 12, Ui.text2, false);
         vt.setGravity(Gravity.CENTER);
         Ui.add(root, vt, 16);
-        // all sections stay on one page
+        foldSections();
     }
 
     /** Explains what deleting the account does (it cannot be undone) and asks for confirmation. */
