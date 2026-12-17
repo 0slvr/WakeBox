@@ -39,10 +39,10 @@ public class Ui {
             dark = true;
         }
         if (dark) {
-            bg = 0xFF0F1218; card = 0xFF181C25; card2 = 0xFF222733;
+            bg = 0xFF0C1016; card = 0xFF161B24; card2 = 0xFF202633;
             text = 0xFFE8EAF0; text2 = 0xFF9AA3B2;
             accent = 0xFF2DD4BF; accentText = 0xFF06201C;
-            danger = 0xFFFF6B6B; warn = 0xFFFFB454; ok = 0xFF4ADE80; stroke = 0xFF2C3340;
+            danger = 0xFFFF6B6B; warn = 0xFFFFB454; ok = 0xFF4ADE80; stroke = 0xFF262D3A;
         } else {
             bg = 0xFFF4F6FA; card = 0xFFFFFFFF; card2 = 0xFFEEF1F6;
             text = 0xFF151A22; text2 = 0xFF5B6575;
@@ -90,9 +90,9 @@ public class Ui {
     public static LinearLayout card(Context c) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
-        int p = dp(c, 18);
+        int p = dp(c, 20);
         l.setPadding(p, p, p, p);
-        setBg(l, rounded(c, card, 20, stroke, dark ? 0 : 1));
+        setBg(l, rounded(c, card, 24, stroke, 1));
         return l;
     }
 
@@ -102,6 +102,74 @@ public class Ui {
         t.setTextSize(sp);
         t.setTextColor(color);
         if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        return t;
+    }
+
+    public static boolean rtl(Context c) {
+        return Build.VERSION.SDK_INT >= 17
+                && c.getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+    }
+
+    /** A list card: rows separated by hairlines (settings, lists). Add rows with addRow. */
+    public static LinearLayout group(Context c) {
+        LinearLayout l = new LinearLayout(c);
+        l.setOrientation(LinearLayout.VERTICAL);
+        setBg(l, rounded(c, card, 24, stroke, 1));
+        if (Build.VERSION.SDK_INT >= 21) l.setClipToOutline(true);
+        return l;
+    }
+
+    public static void addRow(LinearLayout group, View row) {
+        Context c = group.getContext();
+        if (group.getChildCount() > 0) {
+            View line = new View(c);
+            line.setBackgroundColor(stroke);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1);
+            lp.leftMargin = dp(c, 18);
+            lp.rightMargin = dp(c, 18);
+            group.addView(line, lp);
+        }
+        group.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    /** One list row: title, optional grey line under it, and a chevron when it can be tapped. */
+    public static LinearLayout row(Context c, String title, String sub, View.OnClickListener l) {
+        LinearLayout row = new LinearLayout(c);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(c, 18), dp(c, 15), dp(c, 18), dp(c, 15));
+        row.setMinimumHeight(dp(c, 58));
+        LinearLayout col = new LinearLayout(c);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.addView(tv(c, title, 16, text, false));
+        if (sub != null && sub.length() > 0) {
+            TextView d = tv(c, sub, 13, text2, false);
+            d.setLineSpacing(0, 1.15f);
+            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            dl.topMargin = dp(c, 3);
+            col.addView(d, dl);
+        }
+        row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        if (l != null) {
+            row.addView(tv(c, rtl(c) ? "\u2039" : "\u203A", 26, text2, false));
+            StateListDrawable sld = new StateListDrawable();
+            sld.addState(new int[]{android.R.attr.state_pressed}, rounded(c, card2, 0, 0, 0));
+            sld.addState(new int[]{}, rounded(c, 0, 0, 0, 0));
+            setBg(row, sld);
+            row.setOnClickListener(l);
+        }
+        return row;
+    }
+
+    /** Rounded pill used to pick one item from a short row (for example the computer to wake). */
+    public static TextView chip(Context c, String s, boolean selected, View.OnClickListener l) {
+        TextView t = tv(c, s, 15, selected ? accentText : text, true);
+        t.setGravity(Gravity.CENTER);
+        t.setSingleLine(true);
+        t.setPadding(dp(c, 18), dp(c, 11), dp(c, 18), dp(c, 11));
+        setBg(t, rounded(c, selected ? accent : card2, 24, 0, 0));
+        t.setOnClickListener(l);
         return t;
     }
 
@@ -182,10 +250,10 @@ public class Ui {
         Button b = new Button(c);
         b.setText(s);
         b.setAllCaps(false);
-        b.setTextSize(15);
+        b.setTextSize(16);
         b.setTypeface(Typeface.DEFAULT_BOLD);
-        b.setMinHeight(dp(c, 50));
-        b.setMinimumHeight(dp(c, 50));
+        b.setMinHeight(dp(c, 54));
+        b.setMinimumHeight(dp(c, 54));
         b.setPadding(dp(c, 14), 0, dp(c, 14), 0);
         int fill, txt, strokeC = 0, strokeW = 0;
         if (style == 0) {
@@ -196,8 +264,8 @@ public class Ui {
             fill = 0; txt = danger; strokeC = danger; strokeW = 1;
         }
         StateListDrawable sld = new StateListDrawable();
-        sld.addState(new int[]{android.R.attr.state_pressed}, rounded(c, style == 2 ? shade(danger, 0.3f) : shade(fill, 0.85f), 14, strokeC, strokeW));
-        sld.addState(new int[]{}, rounded(c, fill, 14, strokeC, strokeW));
+        sld.addState(new int[]{android.R.attr.state_pressed}, rounded(c, style == 2 ? shade(danger, 0.3f) : shade(fill, 0.85f), 27, strokeC, strokeW));
+        sld.addState(new int[]{}, rounded(c, fill, 27, strokeC, strokeW));
         setBg(b, sld);
         b.setTextColor(txt);
         if (Build.VERSION.SDK_INT >= 21) b.setStateListAnimator(null);
@@ -211,9 +279,9 @@ public class Ui {
         e.setTextSize(16);
         e.setTextColor(text);
         e.setHintTextColor(text2);
-        int p = dp(c, 14);
+        int p = dp(c, 16);
         e.setPadding(p, p, p, p);
-        setBg(e, rounded(c, card2, 14, stroke, 1));
+        setBg(e, rounded(c, card2, 16, stroke, 1));
         if (password) {
             e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         }
@@ -225,14 +293,14 @@ public class Ui {
         row.setOrientation(LinearLayout.HORIZONTAL);
         int pad = dp(c, 4);
         row.setPadding(pad, pad, pad, pad);
-        setBg(row, rounded(c, card2, 14, 0, 0));
+        setBg(row, rounded(c, card2, 18, 0, 0));
         for (int i = 0; i < labels.length; i++) {
             final int idx = i;
             TextView t = new TextView(c);
             t.setText(labels[i]);
             t.setGravity(Gravity.CENTER);
             t.setTextSize(14);
-            t.setPadding(dp(c, 6), dp(c, 11), dp(c, 6), dp(c, 11));
+            t.setPadding(dp(c, 6), dp(c, 12), dp(c, 6), dp(c, 12));
             row.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             t.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
@@ -249,7 +317,7 @@ public class Ui {
         for (int i = 0; i < row.getChildCount(); i++) {
             TextView t = (TextView) row.getChildAt(i);
             if (i == sel) {
-                setBg(t, rounded(c, accent, 10, 0, 0));
+                setBg(t, rounded(c, accent, 14, 0, 0));
                 t.setTextColor(accentText);
                 t.setTypeface(Typeface.DEFAULT_BOLD);
             } else {

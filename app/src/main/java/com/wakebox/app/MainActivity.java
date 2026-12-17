@@ -453,45 +453,52 @@ public class MainActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
 
-        if (!back) {
-            ImageView logo = new ImageView(this);
-            logo.setImageResource(R.drawable.logo);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 42));
-            lp.rightMargin = Ui.dp(this, 12);
-            if (Build.VERSION.SDK_INT >= 17) lp.setMarginEnd(Ui.dp(this, 12));
-            row.addView(logo, lp);
-        }
-
-        LinearLayout titles = new LinearLayout(this);
-        titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(Ui.tv(this, title, 22, Ui.text, true));
-        if (subtitle != null) {
-            TextView st = Ui.tv(this, subtitle, 13, Ui.text2, false);
-            if (!back) headSub = st;
-            titles.addView(st);
-        }
-        row.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
         if (back) {
-            TextView b = Ui.tv(this, t(R.string.btn_back), 15, Ui.accent, true);
-            b.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+            TextView b = Ui.tv(this, Ui.rtl(this) ? "\u203A" : "\u2039", 30, Ui.accent, false);
+            b.setGravity(Gravity.CENTER);
+            b.setContentDescription(t(R.string.btn_back));
+            Ui.setBg(b, Ui.rounded(this, Ui.card2, 22, 0, 0));
             b.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     screen = SCREEN_HOME;
                     render();
                 }
             });
-            row.addView(b);
-        } else if (withSettings) {
-            TextView b = Ui.tv(this, "\u2630", 24, Ui.accent, true);
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44));
+            bp.rightMargin = Ui.dp(this, 14);
+            if (Build.VERSION.SDK_INT >= 17) bp.setMarginEnd(Ui.dp(this, 14));
+            row.addView(b, bp);
+        } else {
+            ImageView logo = new ImageView(this);
+            logo.setImageResource(R.drawable.logo);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 46), Ui.dp(this, 46));
+            lp.rightMargin = Ui.dp(this, 14);
+            if (Build.VERSION.SDK_INT >= 17) lp.setMarginEnd(Ui.dp(this, 14));
+            row.addView(logo, lp);
+        }
+
+        LinearLayout titles = new LinearLayout(this);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        titles.addView(Ui.tv(this, title, 24, Ui.text, true));
+        if (subtitle != null) {
+            TextView st = Ui.tv(this, subtitle, 14, Ui.text2, false);
+            if (!back) headSub = st;
+            titles.addView(st);
+        }
+        row.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        if (!back && withSettings) {
+            TextView b = Ui.tv(this, "\u2630", 22, Ui.accent, true);
+            b.setGravity(Gravity.CENTER);
             b.setContentDescription(t(R.string.settings));
-            b.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+            Ui.setBg(b, Ui.rounded(this, Ui.card2, 22, 0, 0));
             b.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    openDrawer();
+                    screen = SCREEN_SETTINGS;
+                    render();
                 }
             });
-            row.addView(b);
+            row.addView(b, new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44)));
         }
         Ui.add(root, row, 0);
     }
@@ -511,7 +518,7 @@ public class MainActivity extends Activity {
 
     /** Small heading that groups the cards of a long screen. */
     private TextView sectionTitle(String s) {
-        TextView v = Ui.tv(this, s.toUpperCase(java.util.Locale.getDefault()), 12, Ui.accent, true);
+        TextView v = Ui.tv(this, s.toUpperCase(java.util.Locale.getDefault()), 12, Ui.text2, true);
         if (Build.VERSION.SDK_INT >= 21) v.setLetterSpacing(0.08f);
         v.setTag("section");
         return v;
@@ -1236,7 +1243,7 @@ public class MainActivity extends Activity {
             else if (boxState == Waker.PING_OFFLINE) h = t(R.string.hero_hint_offline);
             else if (boxState == Waker.PING_NO_NET) h = t(Waker.serverRefused ? R.string.title_server : R.string.hero_hint_nonet);
             else if (pcUp.get(prefs.mac()) != null && pcUp.get(prefs.mac()) == 1) h = t(R.string.hero_pc_on);
-            else if (prefs.pcCount() > 1) h = t(R.string.hero_hint_pc, prefs.pcName());
+            else if (adv() && prefs.pcCount() > 1) h = t(R.string.hero_hint_pc, prefs.pcName());
             else h = t(R.string.hero_hint);
             hintView.setText(h);
         }
@@ -1513,6 +1520,7 @@ public class MainActivity extends Activity {
         detailBox.setGravity(Gravity.CENTER_HORIZONTAL);
 
         power = new PowerButton(this);
+        power.setSizeDp(adv() ? 190 : 240);
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         plp.gravity = Gravity.CENTER_HORIZONTAL;
@@ -1524,6 +1532,16 @@ public class MainActivity extends Activity {
             }
         });
 
+        if (!adv() && !prefs.pcs().isEmpty()) {
+            TextView heroName = Ui.tv(this, prefs.pcName(), 24, Ui.text, true);
+            heroName.setGravity(Gravity.CENTER);
+            Ui.add(hero, heroName, 16);
+            TextView heroState = Ui.tv(this, "", 14, Ui.text2, true);
+            heroState.setGravity(Gravity.CENTER);
+            pcDots.put(prefs.mac(), heroState);
+            applyPcStatus(heroState, pcUp.get(prefs.mac()));
+            Ui.add(hero, heroState, 2);
+        }
         hintView = Ui.tv(this, t(R.string.hero_hint), 15, Ui.text2, false);
         hintView.setGravity(Gravity.CENTER);
         Ui.add(hero, hintView, 4);
@@ -1581,6 +1599,9 @@ public class MainActivity extends Activity {
 
         // computers
         final List<Pc> pcList = prefs.pcs();
+        if (!adv() && pcEdit == -1 && !pcList.isEmpty()) {
+            buildSimplePcs(pcList);
+        } else {
         final LinearLayout pcHead = new LinearLayout(this);
         pcHead.setOrientation(LinearLayout.HORIZONTAL);
         pcHead.setGravity(Gravity.CENTER_VERTICAL);
@@ -1749,6 +1770,7 @@ public class MainActivity extends Activity {
             }));
         }
         Ui.add(root, mc, 8);
+        }
 
         TextView help = Ui.link(this, t(R.string.btn_guide), new View.OnClickListener() {
             public void onClick(View v) {
@@ -1765,6 +1787,52 @@ public class MainActivity extends Activity {
             ui.removeCallbacks(autoCheck);
             ui.postDelayed(autoCheck, AUTO_MS);
         }
+    }
+
+    /** Simple mode: a row of chips to pick the computer, and two quiet links to edit or add one. */
+    private void buildSimplePcs(final List<Pc> pcList) {
+        if (pcList.size() > 1) {
+            android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
+            hs.setHorizontalScrollBarEnabled(false);
+            LinearLayout chips = new LinearLayout(this);
+            chips.setOrientation(LinearLayout.HORIZONTAL);
+            int selected = prefs.pcSel();
+            for (int i = 0; i < pcList.size(); i++) {
+                final int at = i;
+                TextView chip = Ui.chip(this, pcList.get(i).name, i == selected, new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (sending) return;
+                        prefs.setPcSel(at);
+                        pcEdit = -1;
+                        resetResult();
+                        render();
+                    }
+                });
+                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                cp.rightMargin = Ui.dp(this, 8);
+                if (Build.VERSION.SDK_INT >= 17) cp.setMarginEnd(Ui.dp(this, 8));
+                chips.addView(chip, cp);
+            }
+            hs.addView(chips);
+            Ui.add(root, hs, 24);
+        }
+        LinearLayout acts = new LinearLayout(this);
+        acts.setOrientation(LinearLayout.HORIZONTAL);
+        acts.setGravity(Gravity.CENTER);
+        acts.addView(Ui.link(this, t(R.string.btn_pc_edit), new View.OnClickListener() {
+            public void onClick(View v) {
+                pcEdit = prefs.pcSel();
+                render();
+            }
+        }));
+        acts.addView(Ui.link(this, t(R.string.btn_pc_add_short), new View.OnClickListener() {
+            public void onClick(View v) {
+                pcEdit = -2;
+                render();
+            }
+        }));
+        Ui.add(root, acts, 12);
     }
 
     private void showHostHome() {
@@ -2136,34 +2204,31 @@ public class MainActivity extends Activity {
     // ---------------- settings ----------------
 
     private void showSettings() {
-        header(t(settingsPick > 0 ? settingsPick : R.string.sec_account), null, true, false);
+        header(t(R.string.settings), null, true, false);
+        final boolean host = Prefs.MODE_HOST.equals(prefs.mode());
+        final boolean guest = prefs.guest();
 
-        Ui.add(root, sectionTitle(t(R.string.sec_account)), 22);
-        LinearLayout acc = Ui.card(this);
-        acc.addView(Ui.tv(this, (prefs.guest() ? t(R.string.guest_label) : t(R.string.account_line, prefs.user()))
-                + (adv() ? "  ·  " + (Prefs.MODE_HOST.equals(prefs.mode()) ? t(R.string.mode_box) : t(R.string.mode_phone)) : ""), 15, Ui.text, false));
-        if (Prefs.MODE_HOST.equals(prefs.mode()) && prefs.pairCode().length() == 12) {
-            Button addPhone = Ui.button(this, t(R.string.btn_add_phone), 0);
-            addPhone.setOnClickListener(new View.OnClickListener() {
+        // ----- account -----
+        Ui.add(root, sectionTitle(t(R.string.sec_account)), 16);
+        LinearLayout ag = Ui.group(this);
+        Ui.addRow(ag, Ui.row(this, guest ? t(R.string.guest_label) : t(R.string.account_line, prefs.user()),
+                adv() ? t(host ? R.string.mode_box : R.string.mode_phone) : null, null));
+        if (host && prefs.pairCode().length() == 12) {
+            Ui.addRow(ag, Ui.row(this, t(R.string.btn_add_phone), null, new View.OnClickListener() {
                 public void onClick(View v) {
                     screen = SCREEN_INVITE;
                     render();
                 }
-            });
-            Ui.add(acc, addPhone, 14);
+            }));
         }
-        if (prefs.guest()) {
-            Ui.add(acc, body(t(R.string.guest_settings_desc)), 12);
-            Button lk = Ui.button(this, t(R.string.guest_link_box), 0);
-            lk.setOnClickListener(new View.OnClickListener() {
+        if (guest) {
+            Ui.addRow(ag, Ui.row(this, t(R.string.guest_link_box), t(R.string.guest_settings_desc), new View.OnClickListener() {
                 public void onClick(View v) {
                     resetThisDevice(false);   // back to the start page, where a box or an account can be linked
                 }
-            });
-            Ui.add(acc, lk, 10);
-        } else if (adv() && !Prefs.MODE_HOST.equals(prefs.mode())) {
-            Button cb = Ui.button(this, t(R.string.btn_change_box), 1);
-            cb.setOnClickListener(new View.OnClickListener() {
+            }));
+        } else if (adv() && !host) {
+            Ui.addRow(ag, Ui.row(this, t(R.string.btn_change_box), null, new View.OnClickListener() {
                 public void onClick(View v) {
                     new Dlg(MainActivity.this)
                             .setTitle(t(R.string.btn_change_box))
@@ -2186,49 +2251,40 @@ public class MainActivity extends Activity {
                             })
                             .show();
                 }
-            });
-            Ui.add(acc, cb, 10);
-            Ui.add(acc, Ui.tv(this, t(R.string.acct_sec), 13, Ui.text2, true), 18);
+            }));
             if (prefs.fbSignedIn()) {
                 final boolean noMail = Fb.isNoMail(prefs.fbEmail());
-                Ui.add(acc, body(noMail ? t(R.string.acct_no_email_line) : t(R.string.acct_signed, prefs.fbEmail())), 6);
+                Ui.addRow(ag, Ui.row(this, noMail ? t(R.string.acct_no_email_line) : t(R.string.acct_signed, prefs.fbEmail()), null, null));
                 if (noMail) {
-                    Button le = Ui.button(this, t(R.string.acct_btn_link_email), 1);
-                    le.setOnClickListener(new View.OnClickListener() {
+                    Ui.addRow(ag, Ui.row(this, t(R.string.acct_btn_link_email), null, new View.OnClickListener() {
                         public void onClick(View v) {
                             askLinkEmail();
                         }
-                    });
-                    Ui.add(acc, le, 10);
+                    }));
                 }
                 if (prefs.fbUser().length() > 0) {
-                    Ui.add(acc, body(t(R.string.acct_user_line, prefs.fbUser())), 6);
+                    Ui.addRow(ag, Ui.row(this, t(R.string.acct_user_line, prefs.fbUser()), null, null));
                 } else {
-                    Button su = Ui.button(this, t(R.string.acct_btn_user), 1);
-                    su.setOnClickListener(new View.OnClickListener() {
+                    Ui.addRow(ag, Ui.row(this, t(R.string.acct_btn_user), null, new View.OnClickListener() {
                         public void onClick(View v) {
                             askSetUsername();
                         }
-                    });
-                    Ui.add(acc, su, 10);
+                    }));
                 }
             } else {
-                Ui.add(acc, body(t(R.string.acct_none)), 6);
-                Button op = Ui.button(this, t(R.string.acct_btn_open), 0);
-                op.setOnClickListener(new View.OnClickListener() {
+                Ui.addRow(ag, Ui.row(this, t(R.string.acct_btn_open), t(R.string.acct_none), new View.OnClickListener() {
                     public void onClick(View v) {
                         acctCreate = false;
                         screen = SCREEN_ACCOUNT;
                         render();
                     }
-                });
-                Ui.add(acc, op, 10);
+                }));
             }
         }
-        Ui.add(root, acc, 8);
+        Ui.add(root, ag, 8);
 
-        // Simple / Advanced: the user chooses how much of the app is shown
-        Ui.add(root, sectionTitle(t(R.string.sec_mode)), 22);
+        // ----- interface: simple / advanced, theme, colour, language -----
+        Ui.add(root, sectionTitle(t(R.string.sec_mode)), 24);
         LinearLayout md = Ui.card(this);
         Ui.add(md, Ui.segmented(this, new String[]{t(R.string.mode_simple), t(R.string.mode_advanced)}, adv() ? 1 : 0, new Ui.Pick() {
             public void on(int i) {
@@ -2237,12 +2293,38 @@ public class MainActivity extends Activity {
             }
         }), 0);
         Ui.add(md, body(t(adv() ? R.string.mode_desc_adv : R.string.mode_desc_simple)), 10);
+        Ui.add(md, Ui.tv(this, t(R.string.theme_title), 13, Ui.text2, true), 22);
+        final String[] keys = new String[]{"dark", "light", "system"};
+        int cur = 0;
+        for (int i = 0; i < keys.length; i++) if (keys[i].equals(prefs.theme())) cur = i;
+        Ui.add(md, Ui.segmented(this,
+                new String[]{t(R.string.theme_dark), t(R.string.theme_light), t(R.string.theme_system)}, cur, new Ui.Pick() {
+                    public void on(int i) {
+                        prefs.setTheme(keys[i]);
+                        recreate();
+                    }
+                }), 8);
+        Ui.add(md, Ui.tv(this, t(R.string.accent_title), 13, Ui.text2, true), 22);
+        Ui.add(md, Ui.swatches(this, prefs.accent(), new Ui.Pick() {
+            public void on(int i) {
+                prefs.setAccent(i);
+                recreate();
+            }
+        }), 4);
+        Ui.add(md, Ui.tv(this, t(R.string.lang_title), 13, Ui.text2, true), 22);
+        Ui.add(md, Ui.segmented(this, Lang.NAMES, Lang.index(this), new Ui.Pick() {
+            public void on(int i) {
+                Lang.set(MainActivity.this, Lang.CODES[i]);
+                recreate();
+            }
+        }), 8);
         Ui.add(root, md, 8);
 
-        if (Prefs.MODE_CONTROLLER.equals(prefs.mode()) && !prefs.guest()) {
-            Ui.add(root, sectionTitle(t(R.string.sec_alerts)), 22);
-            LinearLayout al = Ui.card(this);
-            al.addView(Ui.switchRow(this, t(R.string.alert_title), t(adv() ? R.string.alert_desc : R.string.s_alert_desc), prefs.monitor(), new Toggle.OnChange() {
+        // ----- alerts -----
+        if (!host && !guest) {
+            Ui.add(root, sectionTitle(t(R.string.sec_alerts)), 24);
+            LinearLayout ng = Ui.group(this);
+            View alertSwitch = Ui.switchRow(this, t(R.string.alert_title), t(adv() ? R.string.alert_desc : R.string.s_alert_desc), prefs.monitor(), new Toggle.OnChange() {
                 public void on(boolean v) {
                     prefs.setMonitor(v);
                     if (v) {
@@ -2253,107 +2335,59 @@ public class MainActivity extends Activity {
                     }
                     toast(t(v ? R.string.alert_enabled : R.string.alert_disabled));
                 }
-            }));
-            Ui.add(root, al, 8);
-
-            Ui.add(root, sectionTitle(t(R.string.sec_wake)), 22);
-            LinearLayout dr = Ui.card(this);
-            if (adv()) dr.addView(Ui.switchRow(this, t(R.string.direct_title), t(R.string.direct_desc), prefs.direct(), new Toggle.OnChange() {
-                public void on(boolean v) {
-                    prefs.setDirect(v);
-                }
-            }));
-            Button schedBtn = Ui.button(this, t(R.string.sched_btn), 1);
-            schedBtn.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    openSchedule();
-                }
             });
-            Ui.add(dr, schedBtn, dr.getChildCount() == 0 ? 0 : 12);
-            if (adv() && Build.VERSION.SDK_INT >= 24) {   // Quick Settings tiles exist from Android 7
-                if (Build.VERSION.SDK_INT >= 33) {
-                    Button tileBtn = Ui.button(this, t(R.string.tile_add), 1);
-                    tileBtn.setOnClickListener(new View.OnClickListener() {
+            alertSwitch.setPadding(Ui.dp(this, 18), Ui.dp(this, 16), Ui.dp(this, 18), Ui.dp(this, 16));
+            Ui.addRow(ng, alertSwitch);
+            Ui.add(root, ng, 8);
+        }
+
+        // ----- waking -----
+        if (!host) {
+            Ui.add(root, sectionTitle(t(R.string.sec_wake)), 24);
+            LinearLayout wg = Ui.group(this);
+            if (!guest) {
+                if (adv()) {
+                    View directSwitch = Ui.switchRow(this, t(R.string.direct_title), t(R.string.direct_desc), prefs.direct(), new Toggle.OnChange() {
+                        public void on(boolean v) {
+                            prefs.setDirect(v);
+                        }
+                    });
+                    directSwitch.setPadding(Ui.dp(this, 18), Ui.dp(this, 16), Ui.dp(this, 18), Ui.dp(this, 16));
+                    Ui.addRow(wg, directSwitch);
+                }
+                Ui.addRow(wg, Ui.row(this, t(R.string.sched_btn), null, new View.OnClickListener() {
+                    public void onClick(View v) {
+                        openSchedule();
+                    }
+                }));
+                if (adv() && Build.VERSION.SDK_INT >= 33) {
+                    Ui.addRow(wg, Ui.row(this, t(R.string.tile_add), t(R.string.tile_title), new View.OnClickListener() {
                         public void onClick(View v) {
                             addTile();
                         }
-                    });
-                    Ui.add(dr, tileBtn, 12);
-                } else {
-                    Ui.add(dr, body(t(R.string.tile_hint)), 12);
+                    }));
+                } else if (adv() && Build.VERSION.SDK_INT >= 24) {
+                    Ui.addRow(wg, Ui.row(this, t(R.string.tile_title), t(R.string.tile_hint), null));
                 }
             }
-            Button testBtn = Ui.button(this, t(R.string.btn_test), 1);
-            testBtn.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    screen = SCREEN_TEST;
-                    render();
-                }
-            });
-            if (adv()) Ui.add(dr, testBtn, 12);
-            Button pinBtn = Ui.button(this, t(R.string.btn_shortcut), 1);
-            pinBtn.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    boolean ok = ShortcutHelper.pin(MainActivity.this);
-                    toast(ok ? t(R.string.sc_ok) : t(R.string.sc_unsupported));
-                }
-            });
-            Ui.add(dr, pinBtn, 12);
-            Ui.add(root, dr, 8);
-        } else if (prefs.guest()) {
-            LinearLayout tools = Ui.card(this);
-            Button gTest = Ui.button(this, t(R.string.btn_test), 1);
-            gTest.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    screen = SCREEN_TEST;
-                    render();
-                }
-            });
-            if (adv()) tools.addView(gTest);
-            Button gPin = Ui.button(this, t(R.string.btn_shortcut), 1);
-            gPin.setOnClickListener(new View.OnClickListener() {
+            if (adv()) {
+                Ui.addRow(wg, Ui.row(this, t(R.string.btn_test), null, new View.OnClickListener() {
+                    public void onClick(View v) {
+                        screen = SCREEN_TEST;
+                        render();
+                    }
+                }));
+            }
+            Ui.addRow(wg, Ui.row(this, t(R.string.btn_shortcut), null, new View.OnClickListener() {
                 public void onClick(View v) {
                     boolean ok = ShortcutHelper.pin(MainActivity.this);
                     toast(ok ? t(R.string.sc_ok) : t(R.string.sc_unsupported));
                 }
-            });
-            Ui.add(tools, gPin, tools.getChildCount() == 0 ? 0 : 12);
-            Ui.add(root, tools, 22);
+            }));
+            Ui.add(root, wg, 8);
         }
 
-        Ui.add(root, sectionTitle(t(R.string.sec_appearance)), 22);
-        LinearLayout lang = Ui.card(this);
-        lang.addView(Ui.tv(this, t(R.string.lang_title), 13, Ui.text2, true));
-        Ui.add(lang, Ui.segmented(this, Lang.NAMES, Lang.index(this), new Ui.Pick() {
-            public void on(int i) {
-                Lang.set(MainActivity.this, Lang.CODES[i]);
-                recreate();
-            }
-        }), 8);
-
-        Ui.add(lang, Ui.tv(this, t(R.string.theme_title), 13, Ui.text2, true), 16);
-        final String[] keys = new String[]{"dark", "light", "system"};
-        int cur = 0;
-        for (int i = 0; i < keys.length; i++) if (keys[i].equals(prefs.theme())) cur = i;
-        Ui.add(lang, Ui.segmented(this,
-                new String[]{t(R.string.theme_dark), t(R.string.theme_light), t(R.string.theme_system)}, cur, new Ui.Pick() {
-                    public void on(int i) {
-                        prefs.setTheme(keys[i]);
-                        recreate();
-                    }
-                }), 8);
-
-        Ui.add(lang, Ui.tv(this, t(R.string.accent_title), 13, Ui.text2, true), 16);
-        Ui.add(lang, Ui.swatches(this, prefs.accent(), new Ui.Pick() {
-            public void on(int i) {
-                prefs.setAccent(i);
-                recreate();
-            }
-        }), 4);
-
-        Ui.add(root, lang, 8);
-
-        Ui.add(root, sectionTitle(t(R.string.sec_updates)), 22);
+        Ui.add(root, sectionTitle(t(R.string.sec_updates)), 24);
         // updates: look for a new version and install it over the current one - the account is kept
         LinearLayout up = Ui.card(this);
         up.addView(Ui.tv(this, adv() ? t(R.string.upd_current, Updater.installedName(this), Updater.installedCode(this)) : t(R.string.version_line, Updater.installedName(this)), 15, Ui.text, false));
@@ -2425,22 +2459,32 @@ public class MainActivity extends Activity {
             String act = prefs.activeServer().length() > 0 ? prefs.activeServer() : prefs.server();
             Ui.add(bk, Ui.tv(this, t(R.string.bak_active, act), 12, Ui.text2, false), 8);
         }
-        // Advanced mode: the technical cards sit openly on this page (no second "Advanced" button).
-        // Simple mode: none of them. The version is already shown in the update card, so no footer line.
+        // ----- advanced only: log, how it works, backup server -----
         if (adv()) {
-            Button lgBtn = Ui.button(this, t(R.string.btn_log), 1);
-            lgBtn.setOnClickListener(new View.OnClickListener() {
+            Ui.add(root, sectionTitle(t(R.string.adv_title)), 24);
+            LinearLayout xg = Ui.group(this);
+            Ui.addRow(xg, Ui.row(this, t(R.string.btn_log), null, new View.OnClickListener() {
                 public void onClick(View v) {
                     screen = SCREEN_LOG;
                     render();
                 }
-            });
-            Ui.add(root, lgBtn, 12);
+            }));
+            Ui.add(root, xg, 8);
             LinearLayout about = Ui.card(this);
             about.addView(Ui.tv(this, t(R.string.about_title), 16, Ui.text, true));
             Ui.add(about, body(t(R.string.about_text)), 8);
             Ui.add(root, about, 12);
             Ui.add(root, bk, 12);
+        }
+
+        Button out = Ui.button(this, t(R.string.btn_logout), 1);
+        out.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmLogout();
+            }
+        });
+        Ui.add(root, out, 28);
+        if (adv()) {
             Button del = Ui.button(this, t(R.string.btn_delete_account), 2);
             del.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
@@ -2449,15 +2493,6 @@ public class MainActivity extends Activity {
             });
             Ui.add(root, del, 12);
         }
-        Button out = Ui.button(this, t(R.string.btn_logout), 1);
-        out.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                confirmLogout();
-            }
-        });
-        out.setTag("logout");
-        Ui.add(root, out, 26);
-        foldSections();
     }
 
     /** Explains what deleting the account does (it cannot be undone) and asks for confirmation. */

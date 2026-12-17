@@ -13,6 +13,12 @@ public class PowerButton extends View {
     private int iconColor;
     private boolean busy = false;
     private float angle = 0;
+    private int sizeDp = 190;
+
+    public void setSizeDp(int dp) {
+        sizeDp = dp;
+        requestLayout();
+    }
 
     public PowerButton(Context c) {
         super(c);
@@ -34,7 +40,7 @@ public class PowerButton extends View {
 
     @Override
     protected void onMeasure(int w, int h) {
-        int s = Ui.dp(getContext(), 190);
+        int s = Ui.dp(getContext(), sizeDp);
         setMeasuredDimension(s, s);
     }
 
