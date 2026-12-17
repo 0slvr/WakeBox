@@ -3,6 +3,9 @@ name: Build Play bundle and test APK
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   bundle:
     runs-on: ubuntu-latest
@@ -29,14 +32,21 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
-        run: gradle bundleRelease assembleRelease --no-daemon
+        run: gradle bundlePlayRelease assembleGithubRelease --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
           name: wakebox-aab
-          path: app/build/outputs/bundle/release/*.aab
+          path: app/build/outputs/bundle/playRelease/*.aab
 
       - uses: actions/upload-artifact@v4
         with:
           name: wakebox-test-apk
-          path: app/build/outputs/apk/release/*.apk
+          path: app/build/outputs/apk/github/release/*.apk
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/github/release/*.apk WakeBox.apk
+          gh release create "build-$((100 + GITHUB_RUN_NUMBER))" WakeBox.apk --title "WakeBox build $((100 + GITHUB_RUN_NUMBER))" --generate-notes --latest
