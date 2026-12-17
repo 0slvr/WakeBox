@@ -23,12 +23,19 @@ jobs:
           zips=(WakeBox*.zip)
           [ ${#zips[@]} -eq 0 ] && exit 0
           for z in "${zips[@]}"; do
-            unzip -o "$z" -x '.github/*' || [ $? -eq 11 ]
+            rc=0
+            unzip -o "$z" -x '.github/*' || rc=$?
+            echo "unzip exit code: $rc"
+            if [ $rc -gt 1 ] && [ $rc -ne 11 ]; then exit $rc; fi
             rm "$z"
           done
           git config user.name github-actions
           git config user.email github-actions@github.com
           git add -A
-          git commit -m "Apply ${zips[*]}"
-          git push
+          if git diff --cached --quiet; then
+            echo "nothing changed, nothing to commit"
+          else
+            git commit -m "Apply ${zips[*]}"
+            git push
+          fi
           gh workflow run build.yml --ref main
