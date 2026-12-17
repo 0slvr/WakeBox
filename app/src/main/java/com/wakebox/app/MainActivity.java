@@ -2352,14 +2352,7 @@ public class MainActivity extends Activity {
         // ----- interface: simple / advanced, theme, colour, language -----
         if (pg == SP_INTERFACE) {
         LinearLayout md = Ui.card(this);
-        Ui.add(md, Ui.segmented(this, new String[]{t(R.string.mode_simple), t(R.string.mode_advanced)}, adv() ? 1 : 0, new Ui.Pick() {
-            public void on(int i) {
-                prefs.setAdvanced(i == 1);
-                render();
-            }
-        }), 0);
-        Ui.add(md, body(t(adv() ? R.string.mode_desc_adv : R.string.mode_desc_simple)), 10);
-        Ui.add(md, Ui.tv(this, t(R.string.theme_title), 13, Ui.text2, true), 22);
+        Ui.add(md, Ui.tv(this, t(R.string.theme_title), 13, Ui.text2, true), 0);
         final String[] keys = new String[]{"dark", "light", "system"};
         int cur = 0;
         for (int i = 0; i < keys.length; i++) if (keys[i].equals(prefs.theme())) cur = i;
@@ -2371,6 +2364,7 @@ public class MainActivity extends Activity {
                     }
                 }), 8);
         Ui.add(md, Ui.tv(this, t(R.string.accent_title), 13, Ui.text2, true), 22);
+        Ui.add(md, body(t(R.string.accent_per_mode)), 4);
         Ui.add(md, Ui.swatches(this, prefs.accent(), new Ui.Pick() {
             public void on(int i) {
                 prefs.setAccent(i);
@@ -2564,6 +2558,16 @@ public class MainActivity extends Activity {
 
     /** The Settings menu: a short list of pages instead of one long scroll. */
     private void settingsHub(boolean host, boolean guest) {
+        // Simple / Advanced sits at the top of the menu: one tap from the home screen, never in the way
+        LinearLayout modeCard = Ui.card(this);
+        Ui.add(modeCard, Ui.segmented(this, new String[]{t(R.string.mode_simple), t(R.string.mode_advanced)}, adv() ? 1 : 0, new Ui.Pick() {
+            public void on(int i) {
+                prefs.setAdvanced(i == 1);
+                recreate();   // repaints the whole app in this mode's own colour
+            }
+        }), 0);
+        Ui.add(modeCard, body(t(adv() ? R.string.mode_desc_adv : R.string.mode_desc_simple)), 10);
+        Ui.add(root, modeCard, 4);
         LinearLayout g = Ui.group(this);
         Ui.addRow(g, hubRow(t(R.string.sec_account), guest ? t(R.string.guest_label) : t(R.string.account_line, prefs.user()), SP_ACCOUNT));
         Ui.addRow(g, hubRow(t(R.string.sec_mode), null, SP_INTERFACE));

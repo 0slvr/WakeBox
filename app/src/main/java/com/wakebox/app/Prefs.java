@@ -116,8 +116,9 @@ public class Prefs {
     public void setNotifAsked() { sp.edit().putBoolean("notifasked", true).commit(); }
 
     public void setTheme(String t) { sp.edit().putString("theme", t).commit(); }
-    public int accent() { return sp.getInt("accent", 0); }
-    public void setAccent(int i) { sp.edit().putInt("accent", i).commit(); }
+    /** Each mode keeps its own colour: Simple starts teal, Advanced starts purple. */
+    public int accent() { return advanced() ? sp.getInt("accent_adv", 2) : sp.getInt("accent", 0); }
+    public void setAccent(int i) { sp.edit().putInt(advanced() ? "accent_adv" : "accent", i).commit(); }
     /** Wake straight from the phone when it is on the same Wi-Fi as the computer (no internet, no home box). */
     public boolean direct() { return sp.getBoolean("direct", true); }
 

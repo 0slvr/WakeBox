@@ -581,4 +581,5 @@
     <string name="del_type_msg">لحذف الحساب نهائياً، اكتب %1$s في الخانة أدناه.</string>
     <string name="del_type_word">حذف</string>
     <string name="del_type_mismatch">الكلمة غير مطابقة. لم يُحذف شيء.</string>
+    <string name="accent_per_mode">لكل وضع (بسيط ومتقدم) لونه الخاص. التغيير هنا يخص الوضع الحالي.</string>
 </resources>

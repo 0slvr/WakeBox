@@ -587,4 +587,5 @@
     <string name="del_type_msg">To delete the account permanently, type %1$s below.</string>
     <string name="del_type_word">DELETE</string>
     <string name="del_type_mismatch">The word did not match. Nothing was deleted.</string>
+    <string name="accent_per_mode">Simple and Advanced each keep their own color. This changes the one you are in now.</string>
 </resources>
