@@ -11,6 +11,10 @@ android {
     namespace 'com.wakebox.app'
     compileSdk 34
 
+    buildFeatures {
+        buildConfig true
+    }
+
     defaultConfig {
         applicationId "com.wakebox.app"
         minSdk 16
@@ -21,6 +25,9 @@ android {
         versionName "2.1"
         // "owner/repo" whose GitHub releases hold the updates (empty = in-app updates are off in this build)
         resValue "string", "update_repo", repoSlug
+        // Google OAuth client secret: comes from the GOOGLE_CLIENT_SECRET environment variable (GitHub secret),
+        // never written in the source code. Empty when building locally without it.
+        buildConfigField "String", "GOOGLE_CLIENT_SECRET", "\"${System.getenv('GOOGLE_CLIENT_SECRET') ?: ''}\""
     }
 
     // Releases MUST always be signed with the same key. Android only installs an update over an installed app

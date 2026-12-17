@@ -23,6 +23,18 @@ public class Fb {
         return email != null && email.endsWith(NO_MAIL);
     }
 
+    /**
+     * Google sign-in (see the setup notes). Create an OAuth client of type "TVs and Limited Input devices" in the
+     * Google Cloud project of this Firebase project and paste its id and secret here. Empty = the Google buttons
+     * tell the user it is not set up. (For this client type Google itself says the secret is not confidential.)
+     */
+    public static final String GOOGLE_CLIENT_ID = "51150740942-n8k0b5nv58hu00rbs9bo6uiv7dg4aour.apps.googleusercontent.com";
+    public static final String GOOGLE_CLIENT_SECRET = BuildConfig.GOOGLE_CLIENT_SECRET;
+
+    public static boolean googleReady() {
+        return GOOGLE_CLIENT_ID.length() > 0 && GOOGLE_CLIENT_SECRET.length() > 0;
+    }
+
     public static final String PROJECT = "wakebox-b55dd";
     private static final String AUTH = "https://identitytoolkit.googleapis.com/v1/";
     private static final String TOKEN = "https://securetoken.googleapis.com/v1/token?key=" + API_KEY;
@@ -37,6 +49,8 @@ public class Fb {
         public int code;
         public String error = "";
         public JSONObject json;
+        /** true when the change was accepted but still needs the user to confirm it (a link was sent by email) */
+        public boolean pending;
     }
 
     /** What the account holds. exists = false when nothing was saved there yet. */
@@ -47,6 +61,8 @@ public class Fb {
         public String pcs = "";
         public long ts;
         public String username = "";
+        public String nickname = "";
+        public String phone = "";
         public String error = "";
     }
 
@@ -246,6 +262,10 @@ public class Fb {
         a.code = strField(fields, "boxCode");
         a.pcs = strField(fields, "pcs");
         a.username = strField(fields, "username");
+        a.nickname = strField(fields, "nickname");
+        a.phone = strField(fields, "phone");
+        p.fbSetNick(a.nickname);
+        p.fbSetPhone(a.phone);
         a.ts = serverTime(r.json);
         if (a.ts == 0 && fields != null) {
             JSONObject t = fields.optJSONObject("updatedAt");
@@ -450,6 +470,372 @@ public class Fb {
             done.ok = true;
             done.code = 200;
             return done;
+        } catch (Exception e) {
+            return bad;
+        }
+    }
+
+    // ======================================================================================================
+    // Account management: password, email, username, nickname, mobile number, Google
+    // ======================================================================================================
+
+    /** How the account signs in, as the server knows it. */
+    public static class Info {
+        public boolean ok;
+        public String error = "";
+        public String email = "";
+        public boolean hasPassword;
+        public boolean hasGoogle;
+        public String googleEmail = "";
+    }
+
+    private static long expiryOf(String secs) {
+        long s = 3600;
+        try {
+            s = Long.parseLong(secs);
+        } catch (NumberFormatException e) {
+            // keep one hour
+        }
+        return System.currentTimeMillis() + s * 1000L;
+    }
+
+    /** Keeps the new tokens of an account update (they replace the old ones; nothing else changes). */
+    private static void keepTokens(Prefs p, JSONObject j, String email) {
+        if (j == null) return;
+        String id = j.optString("idToken", "");
+        String rf = j.optString("refreshToken", "");
+        if (id.length() > 0 && rf.length() > 0) {
+            p.fbReplaceTokens(email, rf, id, expiryOf(j.optString("expiresIn", "3600")));
+        }
+    }
+
+    /** Asks the server which sign-in methods the account has, and remembers it. */
+    public static Info lookup(Context c, Prefs p) {
+        Info i = new Info();
+        String tok = token(c, p);
+        if (tok == null) {
+            i.error = "NETWORK";
+            return i;
+        }
+        try {
+            Res r = callJson(c, "POST", AUTH + "accounts:lookup?key=" + API_KEY, null, new JSONObject().put("idToken", tok));
+            if (!r.ok || r.json == null) {
+                i.error = r.error;
+                return i;
+            }
+            org.json.JSONArray users = r.json.optJSONArray("users");
+            JSONObject u = users == null ? null : users.optJSONObject(0);
+            if (u == null) {
+                i.error = "USER_NOT_FOUND";
+                return i;
+            }
+            i.email = u.optString("email", "");
+            org.json.JSONArray pi = u.optJSONArray("providerUserInfo");
+            if (pi != null) {
+                for (int k = 0; k < pi.length(); k++) {
+                    JSONObject o = pi.optJSONObject(k);
+                    if (o == null) continue;
+                    String id = o.optString("providerId", "");
+                    if ("password".equals(id)) i.hasPassword = true;
+                    if ("google.com".equals(id)) {
+                        i.hasGoogle = true;
+                        i.googleEmail = o.optString("email", "");
+                    }
+                }
+            }
+            i.ok = true;
+            p.fbSetProviders(i.hasPassword, i.hasGoogle);
+            return i;
+        } catch (Exception e) {
+            i.error = "NETWORK";
+            return i;
+        }
+    }
+
+    /** Proves the password again (the server wants a recent sign-in before it changes anything sensitive). */
+    public static Res reauthPassword(Context c, Prefs p, String pw) {
+        Res bad = new Res();
+        try {
+            JSONObject b = new JSONObject();
+            b.put("email", p.fbEmail());
+            b.put("password", pw);
+            b.put("returnSecureToken", true);
+            Res r = callJson(c, "POST", AUTH + "accounts:signInWithPassword?key=" + API_KEY, null, b);
+            if (r.ok && r.json != null) {
+                if (!p.fbUid().equals(r.json.optString("localId", ""))) {
+                    r.ok = false;
+                    r.error = "OTHER_ACCOUNT";
+                    return r;
+                }
+                keepTokens(p, r.json, p.fbEmail());
+            }
+            return r;
+        } catch (Exception e) {
+            bad.error = "NETWORK";
+            return bad;
+        }
+    }
+
+    /** Sets a new password (or the first one, for an account that so far signs in with Google only). Needs a fresh sign-in. */
+    public static Res changePassword(Context c, Prefs p, String newPw) {
+        Res bad = new Res();
+        bad.error = "NETWORK";
+        String tok = token(c, p);
+        if (tok == null) return bad;
+        try {
+            JSONObject b = new JSONObject();
+            b.put("idToken", tok);
+            b.put("password", newPw);
+            b.put("returnSecureToken", true);
+            Res r = callJson(c, "POST", AUTH + "accounts:update?key=" + API_KEY, null, b);
+            if (r.ok) {
+                keepTokens(p, r.json, p.fbEmail());
+                p.fbSetProviders(true, p.fbHasGoogle());
+            }
+            return r;
+        } catch (Exception e) {
+            return bad;
+        }
+    }
+
+    /**
+     * Changes the sign-in email. Needs a fresh sign-in. Some Firebase projects only allow "verify first": then a
+     * confirmation link is mailed to the new address and the result has pending = true (nothing changed yet).
+     */
+    public static Res changeEmail(Context c, Prefs p, String newEmail) {
+        Res bad = new Res();
+        bad.error = "NETWORK";
+        String tok = token(c, p);
+        if (tok == null) return bad;
+        try {
+            JSONObject b = new JSONObject();
+            b.put("idToken", tok);
+            b.put("email", newEmail);
+            b.put("returnSecureToken", true);
+            Res r = callJson(c, "POST", AUTH + "accounts:update?key=" + API_KEY, null, b);
+            if (r.ok) {
+                keepTokens(p, r.json, newEmail);
+                return r;
+            }
+            if ("OPERATION_NOT_ALLOWED".equals(r.error)) {
+                JSONObject v = new JSONObject();
+                v.put("requestType", "VERIFY_AND_CHANGE_EMAIL");
+                v.put("idToken", tok);
+                v.put("newEmail", newEmail);
+                Res r2 = callJson(c, "POST", AUTH + "accounts:sendOobCode?key=" + API_KEY, null, v);
+                if (r2.ok) r2.pending = true;
+                return r2;
+            }
+            return r;
+        } catch (Exception e) {
+            return bad;
+        }
+    }
+
+    /**
+     * Moves the account to a new username: the new name is taken first (so a taken name changes nothing), then the
+     * old name is released. pw is the account password (it protects the stored email), email the sign-in email.
+     */
+    public static Res changeUsername(Context c, Prefs p, String newName, String pw, String email) {
+        String old = p.fbUser();
+        if (newName.equals(old)) {
+            Res same = new Res();
+            same.ok = true;
+            same.code = 200;
+            return same;
+        }
+        int free = usernameFree(c, newName);
+        if (free == 0) {
+            Res r = new Res();
+            r.error = "USERNAME_TAKEN";
+            return r;
+        }
+        if (free < 0) {
+            Res r = new Res();
+            r.error = "NETWORK";
+            return r;
+        }
+        Res cl = claimUsername(c, p, newName, pw, email);
+        if (!cl.ok) return cl;
+        if (old.length() > 0) {
+            String tok = token(c, p);
+            if (tok != null) call(c, "DELETE", DOCS + "usernames/" + old, tok, "", "application/json; charset=UTF-8");   // best effort
+        }
+        return cl;
+    }
+
+    private static Res setProfileField(Context c, Prefs p, String field, String value) {
+        Res bad = new Res();
+        bad.error = "NETWORK";
+        String tok = token(c, p);
+        if (tok == null) return bad;
+        try {
+            JSONObject fields = new JSONObject().put(field, new JSONObject().put("stringValue", value));
+            return callJson(c, "PATCH", docUrl(p) + "?updateMask.fieldPaths=" + field, tok, new JSONObject().put("fields", fields));
+        } catch (Exception e) {
+            return bad;
+        }
+    }
+
+    /** Nickname: shown in the app, kept in the account. Empty removes it. */
+    public static Res setNickname(Context c, Prefs p, String nick) {
+        Res r = setProfileField(c, p, "nickname", nick);
+        if (r.ok) {
+            p.fbSetNick(nick);
+            String tok = token(c, p);
+            if (tok != null) {
+                try {
+                    JSONObject b = new JSONObject();
+                    b.put("idToken", tok);
+                    b.put("displayName", nick);
+                    b.put("returnSecureToken", false);
+                    callJson(c, "POST", AUTH + "accounts:update?key=" + API_KEY, null, b);   // best effort: the name Google shows too
+                } catch (Exception e) {
+                    // ignore
+                }
+            }
+        }
+        return r;
+    }
+
+    /** Mobile number kept in the account as a contact number (not verified by SMS). Empty removes it. */
+    public static Res setPhone(Context c, Prefs p, String phone) {
+        Res r = setProfileField(c, p, "phone", phone);
+        if (r.ok) p.fbSetPhone(phone);
+        return r;
+    }
+
+    // ---------------- Google (OAuth "device" flow: no Play Services and no browser redirect needed) ----------------
+
+    public static class DeviceCode {
+        public boolean ok;
+        public String error = "";
+        public String device = "";
+        public String user = "";
+        public String url = "https://www.google.com/device";
+        public int expires = 300;
+        public int interval = 5;
+    }
+
+    private static String oauthError(Res r) {
+        if (r.json != null) {
+            Object e = r.json.opt("error");
+            if (e instanceof String) return (String) e;
+        }
+        return r.error.length() > 0 ? r.error : "ERROR";
+    }
+
+    private static String enc(String s) throws Exception {
+        return java.net.URLEncoder.encode(s, "UTF-8");
+    }
+
+    /** Step 1: ask Google for a short code the user types at google.com/device. */
+    public static DeviceCode googleStart(Context c) {
+        DeviceCode d = new DeviceCode();
+        if (!googleReady()) {
+            d.error = "NOT_READY";
+            return d;
+        }
+        try {
+            String form = "client_id=" + enc(GOOGLE_CLIENT_ID) + "&scope=" + enc("openid email profile");
+            Res r = call(c, "POST", "https://oauth2.googleapis.com/device/code", null, form, "application/x-www-form-urlencoded");
+            if (!r.ok || r.json == null) {
+                d.error = r.code == 0 ? "NETWORK" : oauthError(r);
+                return d;
+            }
+            d.device = r.json.optString("device_code", "");
+            d.user = r.json.optString("user_code", "");
+            String u = r.json.optString("verification_url", "");
+            if (u.length() > 0) d.url = u;
+            d.expires = r.json.optInt("expires_in", 300);
+            d.interval = Math.max(3, r.json.optInt("interval", 5));
+            d.ok = d.device.length() > 0 && d.user.length() > 0;
+            if (!d.ok) d.error = "ERROR";
+            return d;
+        } catch (Exception e) {
+            d.error = "NETWORK";
+            return d;
+        }
+    }
+
+    /** Step 2 (repeat): has the user finished? ok + json.id_token = yes; error authorization_pending = not yet. */
+    public static Res googlePoll(Context c, String deviceCode) {
+        Res bad = new Res();
+        try {
+            String form = "client_id=" + enc(GOOGLE_CLIENT_ID) + "&client_secret=" + enc(GOOGLE_CLIENT_SECRET)
+                    + "&device_code=" + enc(deviceCode) + "&grant_type=" + enc("urn:ietf:params:oauth:grant-type:device_code");
+            Res r = call(c, "POST", "https://oauth2.googleapis.com/token", null, form, "application/x-www-form-urlencoded");
+            if (!r.ok) r.error = r.code == 0 ? "NETWORK" : oauthError(r);
+            return r;
+        } catch (Exception e) {
+            bad.error = "NETWORK";
+            return bad;
+        }
+    }
+
+    /**
+     * Turns Google's id_token into the Firebase account. link = true adds Google to the account that is signed in
+     * now; link = false signs in (or creates the account). reauth = true only refreshes the sign-in of the account
+     * that is signed in (it must be the same account). json.isNewUser tells a brand new account.
+     */
+    public static Res signInGoogle(Context c, Prefs p, String googleIdToken, boolean link, boolean reauth) {
+        Res bad = new Res();
+        bad.error = "NETWORK";
+        try {
+            JSONObject b = new JSONObject();
+            b.put("postBody", "id_token=" + enc(googleIdToken) + "&providerId=google.com");
+            b.put("requestUri", "http://localhost");
+            b.put("returnSecureToken", true);
+            b.put("returnIdpCredential", true);
+            if (link) {
+                String tok = token(c, p);
+                if (tok == null) return bad;
+                b.put("idToken", tok);
+            }
+            Res r = callJson(c, "POST", AUTH + "accounts:signInWithIdp?key=" + API_KEY, null, b);
+            if (!r.ok || r.json == null) return r;
+            String uid = r.json.optString("localId", "");
+            String id = r.json.optString("idToken", "");
+            String rf = r.json.optString("refreshToken", "");
+            if (uid.length() == 0 || id.length() == 0 || rf.length() == 0) {
+                r.ok = false;
+                r.error = r.json.optBoolean("needConfirmation", false) ? "NEED_CONFIRMATION" : "ERROR";
+                return r;
+            }
+            if (link || reauth) {
+                if (!uid.equals(p.fbUid())) {
+                    r.ok = false;
+                    r.error = "OTHER_ACCOUNT";
+                    return r;
+                }
+                p.fbReplaceTokens(p.fbEmail(), rf, id, expiryOf(r.json.optString("expiresIn", "3600")));
+            } else {
+                String em = r.json.optString("email", "");
+                p.fbSave(em, uid, rf, id, expiryOf(r.json.optString("expiresIn", "3600")));
+            }
+            return r;
+        } catch (Exception e) {
+            return bad;
+        }
+    }
+
+    /** Removes Google from the account (only sensible when the account also has a password). */
+    public static Res unlinkGoogle(Context c, Prefs p) {
+        Res bad = new Res();
+        bad.error = "NETWORK";
+        String tok = token(c, p);
+        if (tok == null) return bad;
+        try {
+            JSONObject b = new JSONObject();
+            b.put("idToken", tok);
+            b.put("deleteProvider", new org.json.JSONArray().put("google.com"));
+            b.put("returnSecureToken", true);
+            Res r = callJson(c, "POST", AUTH + "accounts:update?key=" + API_KEY, null, b);
+            if (r.ok) {
+                keepTokens(p, r.json, p.fbEmail());
+                p.fbSetProviders(p.fbHasPw(), false);
+            }
+            return r;
         } catch (Exception e) {
             return bad;
         }

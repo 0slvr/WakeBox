@@ -36,6 +36,7 @@ import java.util.List;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
+    private static final int SCREEN_PROFILE = 13;   // manage the online account: password, email, username, nickname, phone, Google
     private static final int SCREEN_ACCOUNT = 9;   // online account: log in / create (from Settings)
     private static final int SCREEN_HOME = 0;
     private static final int SCREEN_LOG = 1;
@@ -69,7 +70,7 @@ public class MainActivity extends Activity {
 
     /** Where "Back" goes: one step up, not always the home screen. */
     private int backTarget() {
-        if (screen == SCREEN_SCHEDULE || screen == SCREEN_TEST || screen == SCREEN_LOG || screen == SCREEN_ACCOUNT) {
+        if (screen == SCREEN_SCHEDULE || screen == SCREEN_TEST || screen == SCREEN_LOG || screen == SCREEN_ACCOUNT || screen == SCREEN_PROFILE) {
             return SCREEN_SETTINGS;   // these pages are opened from Settings
         }
         if ((screen == SCREEN_INVITE || screen == SCREEN_GUIDE)
@@ -448,6 +449,7 @@ public class MainActivity extends Activity {
         else if (screen == SCREEN_GUIDE) showGuide();
         else if (screen == SCREEN_SETTINGS) showSettings();
         else if (screen == SCREEN_ACCOUNT) showAccount();
+        else if (screen == SCREEN_PROFILE) showProfile();
         else if (screen == SCREEN_INVITE) showInviteScreen();
         else if (screen == SCREEN_SCHEDULE) showSchedule();
         else showHome();
@@ -2288,22 +2290,14 @@ public class MainActivity extends Activity {
             if (prefs.fbSignedIn()) {
                 final boolean noMail = Fb.isNoMail(prefs.fbEmail());
                 Ui.addRow(ag, Ui.row(this, noMail ? t(R.string.acct_no_email_line) : t(R.string.acct_signed, prefs.fbEmail()), null, null));
-                if (noMail) {
-                    Ui.addRow(ag, Ui.row(this, t(R.string.acct_btn_link_email), null, new View.OnClickListener() {
-                        public void onClick(View v) {
-                            askLinkEmail();
-                        }
-                    }));
-                }
                 if (prefs.fbUser().length() > 0) {
                     Ui.addRow(ag, Ui.row(this, t(R.string.acct_user_line, prefs.fbUser()), null, null));
-                } else {
-                    Ui.addRow(ag, Ui.row(this, t(R.string.acct_btn_user), null, new View.OnClickListener() {
-                        public void onClick(View v) {
-                            askSetUsername();
-                        }
-                    }));
                 }
+                Ui.addRow(ag, Ui.row(this, t(R.string.prof_manage), t(R.string.prof_manage_sub), new View.OnClickListener() {
+                    public void onClick(View v) {
+                        openProfile();
+                    }
+                }));
             } else {
                 Ui.addRow(ag, Ui.row(this, t(R.string.acct_btn_open), t(R.string.acct_none), new View.OnClickListener() {
                     public void onClick(View v) {
@@ -2313,6 +2307,13 @@ public class MainActivity extends Activity {
                     }
                 }));
             }
+        }
+        if (!adv() && !host && !guest && prefs.fbSignedIn()) {
+            Ui.addRow(ag, Ui.row(this, t(R.string.prof_manage), t(R.string.prof_manage_sub), new View.OnClickListener() {
+                public void onClick(View v) {
+                    openProfile();
+                }
+            }));
         }
         Ui.add(root, ag, 8);
 
@@ -2593,6 +2594,14 @@ public class MainActivity extends Activity {
                         }
                         boolean tooOld = "CREDENTIAL_TOO_OLD_LOGIN_AGAIN".equals(res.error) || "TOKEN_EXPIRED".equals(res.error);
                         if (tooOld && !retried) {
+                            if (!prefs.fbHasPw()) {   // signs in with Google only: prove it with Google instead of a password
+                                reauthGoogleThen(new Runnable() {
+                                    public void run() {
+                                        runDelete(null);
+                                    }
+                                });
+                                return;
+                            }
                             askPasswordThenDelete();
                             return;
                         }
@@ -3395,6 +3404,480 @@ public class MainActivity extends Activity {
         accountCard(true);
     }
 
+    // ======================================================================================================
+    // Manage account: password, email, username, nickname, mobile number, Google
+    // ======================================================================================================
+
+    private Fb.Info profInfo = null;
+    private boolean profLoading = false;
+    private boolean profTried = false;   // the sign-in methods were asked for once (do not ask again and again when offline)
+
+    private interface IdTokenCb {
+        void got(String idToken);
+    }
+
+    /** Runs on a background thread; returns null when it worked, or an error code. */
+    private interface Job {
+        String run(Context app, String[] v);
+    }
+
+    private void openProfile() {
+        profInfo = null;
+        profTried = false;
+        screen = SCREEN_PROFILE;
+        render();
+    }
+
+    private void showProfile() {
+        header(t(R.string.prof_title), null, true, false);
+        if (!prefs.fbSignedIn()) {
+            Ui.add(root, body(t(R.string.acct_none)), 12);
+            return;
+        }
+        final Context app = getApplicationContext();
+        if (profInfo == null && !profLoading && !profTried) {
+            profLoading = true;
+            new Thread(new Runnable() {
+                public void run() {
+                    final Fb.Info i = Fb.lookup(app, prefs);
+                    Fb.Acct a = Fb.pull(app, prefs);   // also refreshes the nickname and the number
+                    ui.post(new Runnable() {
+                        public void run() {
+                            profLoading = false;
+                            profTried = true;
+                            if (i.ok) profInfo = i;
+                            if (screen == SCREEN_PROFILE) render();
+                        }
+                    });
+                }
+            }).start();
+        }
+        final boolean hasPw = profInfo != null ? profInfo.hasPassword : prefs.fbHasPw();
+        final boolean hasG = profInfo != null ? profInfo.hasGoogle : prefs.fbHasGoogle();
+        final String gMail = profInfo != null ? profInfo.googleEmail : "";
+        final boolean noMail = Fb.isNoMail(prefs.fbEmail());
+        String none = t(R.string.prof_none);
+
+        Ui.add(root, sectionTitle(t(R.string.prof_sec_id)), 8);
+        LinearLayout ig = Ui.group(this);
+        Ui.addRow(ig, Ui.row(this, t(R.string.prof_nick), prefs.fbNick().length() > 0 ? prefs.fbNick() : none, new View.OnClickListener() {
+            public void onClick(View v) {
+                askNick();
+            }
+        }));
+        Ui.addRow(ig, Ui.row(this, t(R.string.prof_user), prefs.fbUser().length() > 0 ? prefs.fbUser() : (hasPw ? none : t(R.string.prof_user_needpw)),
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (hasPw) askChangeUsername();
+                        else toast(t(R.string.prof_user_needpw));
+                    }
+                }));
+        Ui.addRow(ig, Ui.row(this, t(R.string.prof_email), noMail ? t(R.string.acct_no_email_line) : prefs.fbEmail(),
+                hasPw ? new View.OnClickListener() {
+                    public void onClick(View v) {
+                        askChangeEmail();
+                    }
+                } : null));
+        Ui.addRow(ig, Ui.row(this, t(R.string.prof_phone), prefs.fbPhone().length() > 0 ? prefs.fbPhone() : none, new View.OnClickListener() {
+            public void onClick(View v) {
+                askPhone();
+            }
+        }));
+        Ui.add(root, ig, 4);
+
+        Ui.add(root, sectionTitle(t(R.string.prof_sec_sec)), 24);
+        LinearLayout sg = Ui.group(this);
+        Ui.addRow(sg, Ui.row(this, t(hasPw ? R.string.prof_pw_change : R.string.prof_pw_set), null, new View.OnClickListener() {
+            public void onClick(View v) {
+                if (hasPw) askChangePassword();
+                else askSetPasswordViaGoogle();
+            }
+        }));
+        if (hasG) {
+            Ui.addRow(sg, Ui.row(this, t(hasPw ? R.string.prof_google_unlink : R.string.prof_google),
+                    gMail.length() > 0 ? t(R.string.prof_google_linked, gMail) : null, new View.OnClickListener() {
+                        public void onClick(View v) {
+                            if (hasPw) askUnlinkGoogle();
+                            else toast(t(R.string.prof_pw_msg_google));
+                        }
+                    }));
+        } else {
+            Ui.addRow(sg, Ui.row(this, t(R.string.prof_google_link), null, new View.OnClickListener() {
+                public void onClick(View v) {
+                    linkGoogle();
+                }
+            }));
+        }
+        Ui.add(root, sg, 4);
+    }
+
+    /** A small form in a dialog. The job runs in the background; null from it = success. */
+    private void formDialog(String title, String msg, String[] hints, boolean[] secret, String[] initial,
+                            final String okMsg, final boolean reloadInfo, final Job job) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(this, 20);
+        box.setPadding(pad, pad / 2, pad, 0);
+        if (msg != null) Ui.add(box, body(msg), 8);
+        final EditText[] f = new EditText[hints.length];
+        for (int i = 0; i < hints.length; i++) {
+            f[i] = Ui.input(this, hints[i], secret[i]);
+            if (initial != null && initial[i] != null) f[i].setText(initial[i]);
+            if (!secret[i]) f[i].setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            Ui.add(box, f[i], 10);
+        }
+        new Dlg(this)
+                .setTitle(title)
+                .setView(box)
+                .setNegativeButton(t(R.string.pair_back), null)
+                .setPositiveButton(t(R.string.acct_btn_save), new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        final String[] v = new String[f.length];
+                        for (int i = 0; i < f.length; i++) v[i] = f[i].getText().toString();
+                        toast(t(R.string.saving));
+                        final Context app = getApplicationContext();
+                        new Thread(new Runnable() {
+                            public void run() {
+                                final String err = job.run(app, v);
+                                ui.post(new Runnable() {
+                                    public void run() {
+                                        if (err == null) toast(okMsg);
+                                        else if ("VERIFY_SENT".equals(err)) {
+                                            new Dlg(MainActivity.this)
+                                                    .setMessage(t(R.string.prof_email_verify))
+                                                    .setPositiveButton(android.R.string.ok, null)
+                                                    .show();
+                                        } else toast(acctError(err));
+                                        if (reloadInfo) {
+                                            profInfo = null;
+                                            profTried = false;
+                                        }
+                                        if (screen == SCREEN_PROFILE) render();
+                                    }
+                                });
+                            }
+                        }).start();
+                    }
+                })
+                .show();
+    }
+
+    private void askNick() {
+        formDialog(t(R.string.prof_nick), t(R.string.prof_nick_msg), new String[]{t(R.string.prof_nick_hint)}, new boolean[]{false},
+                new String[]{prefs.fbNick()}, t(R.string.prof_saved), false, new Job() {
+                    public String run(Context app, String[] v) {
+                        String n = v[0].trim();
+                        if (n.length() > 30) return "BAD_NICK";
+                        Fb.Res r = Fb.setNickname(app, prefs, n);
+                        return r.ok ? null : r.error;
+                    }
+                });
+    }
+
+    private void askPhone() {
+        formDialog(t(R.string.prof_phone), t(R.string.prof_phone_msg), new String[]{t(R.string.prof_phone_hint)}, new boolean[]{false},
+                new String[]{prefs.fbPhone()}, t(R.string.prof_saved), false, new Job() {
+                    public String run(Context app, String[] v) {
+                        String n = v[0].replaceAll("[\\s\\-()]", "");
+                        if (n.startsWith("00")) n = "+" + n.substring(2);
+                        if (n.length() > 0 && !n.matches("\\+[1-9][0-9]{7,14}")) return "BAD_PHONE";
+                        Fb.Res r = Fb.setPhone(app, prefs, n);
+                        return r.ok ? null : r.error;
+                    }
+                });
+    }
+
+    private void askChangePassword() {
+        formDialog(t(R.string.prof_pw_change), t(R.string.prof_pw_msg),
+                new String[]{t(R.string.prof_pw_current), t(R.string.prof_pw_new), t(R.string.prof_pw_again)},
+                new boolean[]{true, true, true}, null, t(R.string.prof_pw_done), false, new Job() {
+                    public String run(Context app, String[] v) {
+                        if (v[0].length() == 0) return "NEED_PW";
+                        if (v[1].length() < 8) return "WEAK_NEW";
+                        if (!v[1].equals(v[2])) return "MISMATCH";
+                        Fb.Res s = Fb.reauthPassword(app, prefs, v[0]);   // proves the old password, gives a fresh sign-in
+                        if (!s.ok) return s.error;
+                        Fb.Res r = Fb.changePassword(app, prefs, v[1]);
+                        if (!r.ok) return r.error;
+                        afterPasswordChanged(app, v[1]);
+                        return null;
+                    }
+                });
+    }
+
+    /** The username login opens the stored email with the password, so it must be sealed again with the new one. */
+    private void afterPasswordChanged(Context app, String newPw) {
+        String user = prefs.fbUser();
+        if (user.length() > 0) Fb.refreshUsername(app, prefs, user, newPw, prefs.fbEmail());
+        if (Remember.has(app)) Remember.save(app, Remember.ident(app), newPw);
+    }
+
+    /** The account signs in with Google only: after a fresh Google sign-in, it can get a password too. */
+    private void askSetPasswordViaGoogle() {
+        reauthGoogleThen(new Runnable() {
+            public void run() {
+                formDialog(t(R.string.prof_pw_set), t(R.string.prof_pw_msg_google),
+                        new String[]{t(R.string.prof_pw_new), t(R.string.prof_pw_again)},
+                        new boolean[]{true, true}, null, t(R.string.prof_pw_done), true, new Job() {
+                            public String run(Context app, String[] v) {
+                                if (v[0].length() < 8) return "WEAK_NEW";
+                                if (!v[0].equals(v[1])) return "MISMATCH";
+                                Fb.Res r = Fb.changePassword(app, prefs, v[0]);
+                                if (!r.ok) return r.error;
+                                afterPasswordChanged(app, v[0]);
+                                return null;
+                            }
+                        });
+            }
+        });
+    }
+
+    private void askChangeEmail() {
+        final String oldMail = prefs.fbEmail();
+        formDialog(t(R.string.prof_email_change), t(R.string.prof_email_msg),
+                new String[]{t(R.string.prof_email_new), t(R.string.prof_pw_current)},
+                new boolean[]{false, true}, null, t(R.string.prof_email_done), false, new Job() {
+                    public String run(Context app, String[] v) {
+                        String mail = v[0].trim();
+                        if (!validEmail(mail) || Fb.isNoMail(mail)) return "INVALID_EMAIL";
+                        if (v[1].length() == 0) return "NEED_PW";
+                        Fb.Res s = Fb.reauthPassword(app, prefs, v[1]);
+                        if (!s.ok) return s.error;
+                        Fb.Res r = Fb.changeEmail(app, prefs, mail);
+                        if (!r.ok) return r.error;
+                        if (r.pending) return "VERIFY_SENT";
+                        String user = prefs.fbUser();
+                        if (user.length() > 0) Fb.refreshUsername(app, prefs, user, v[1], mail);
+                        if (Remember.has(app) && Remember.ident(app).equals(oldMail)) Remember.save(app, mail, v[1]);
+                        return null;
+                    }
+                });
+    }
+
+    private void askChangeUsername() {
+        final String old = prefs.fbUser();
+        formDialog(t(old.length() > 0 ? R.string.prof_user_change : R.string.acct_btn_user), t(R.string.prof_user_msg),
+                new String[]{t(R.string.prof_user_new), t(R.string.prof_pw_current)},
+                new boolean[]{false, true}, null, t(R.string.prof_user_done), false, new Job() {
+                    public String run(Context app, String[] v) {
+                        String name = v[0].trim().toLowerCase(java.util.Locale.ROOT);
+                        if (!validUser(name)) return "BAD_USER";
+                        if (v[1].length() == 0) return "NEED_PW";
+                        Fb.Res s = Fb.reauthPassword(app, prefs, v[1]);
+                        if (!s.ok) return s.error;
+                        Fb.Res r = Fb.changeUsername(app, prefs, name, v[1], prefs.fbEmail());
+                        if (!r.ok) return r.error;
+                        if (Remember.has(app) && old.length() > 0 && Remember.ident(app).equals(old)) Remember.save(app, name, v[1]);
+                        return null;
+                    }
+                });
+    }
+
+    private void askUnlinkGoogle() {
+        formDialog(t(R.string.prof_google_unlink), t(R.string.prof_google_unlink_msg), new String[]{t(R.string.prof_pw_current)},
+                new boolean[]{true}, null, t(R.string.prof_google_done_unlink), true, new Job() {
+                    public String run(Context app, String[] v) {
+                        if (v[0].length() == 0) return "NEED_PW";
+                        Fb.Res s = Fb.reauthPassword(app, prefs, v[0]);
+                        if (!s.ok) return s.error;
+                        Fb.Res r = Fb.unlinkGoogle(app, prefs);
+                        return r.ok ? null : r.error;
+                    }
+                });
+    }
+
+    // ---------------- Google ----------------
+
+    /** Adds a Google account to the account that is signed in now. */
+    private void linkGoogle() {
+        askGoogle(new IdTokenCb() {
+            public void got(final String idt) {
+                toast(t(R.string.saving));
+                final Context app = getApplicationContext();
+                new Thread(new Runnable() {
+                    public void run() {
+                        final Fb.Res r = Fb.signInGoogle(app, prefs, idt, true, false);
+                        if (r.ok) Fb.lookup(app, prefs);
+                        ui.post(new Runnable() {
+                            public void run() {
+                                toast(r.ok ? t(R.string.prof_google_done_link) : acctError(r.error));
+                                profInfo = null;
+                                profTried = false;
+                                if (screen == SCREEN_PROFILE) render();
+                            }
+                        });
+                    }
+                }).start();
+            }
+        });
+    }
+
+    /** Signs in (or creates the account) with Google, then carries on like a normal login. */
+    private void googleLogin(final boolean inApp, final Button go) {
+        askGoogle(new IdTokenCb() {
+            public void got(final String idt) {
+                go.setEnabled(false);
+                toast(t(R.string.saving));
+                final Context app = getApplicationContext();
+                new Thread(new Runnable() {
+                    public void run() {
+                        final Fb.Res r = Fb.signInGoogle(app, prefs, idt, false, false);
+                        if (!r.ok) {
+                            ui.post(new Runnable() {
+                                public void run() {
+                                    toast(acctError(r.error));
+                                    go.setEnabled(true);
+                                }
+                            });
+                            return;
+                        }
+                        Fb.lookup(app, prefs);
+                        final Fb.Acct a = Fb.pull(app, prefs);
+                        if (a.ok && a.username.length() > 0) prefs.fbSetUser(a.username);
+                        ui.post(new Runnable() {
+                            public void run() {
+                                onAccountLoaded(a, inApp, go);
+                            }
+                        });
+                    }
+                }).start();
+            }
+        });
+    }
+
+    /** A fresh Google sign-in of the account that is signed in now (the server wants one before sensitive changes). */
+    private void reauthGoogleThen(final Runnable next) {
+        askGoogle(new IdTokenCb() {
+            public void got(final String idt) {
+                final Context app = getApplicationContext();
+                new Thread(new Runnable() {
+                    public void run() {
+                        final Fb.Res r = Fb.signInGoogle(app, prefs, idt, false, true);
+                        ui.post(new Runnable() {
+                            public void run() {
+                                if (r.ok) next.run();
+                                else toast(acctError(r.error));
+                            }
+                        });
+                    }
+                }).start();
+            }
+        });
+    }
+
+    /** Asks Google for a code, shows it, and waits (in the background) until the user has approved it in the browser. */
+    private void askGoogle(final IdTokenCb cb) {
+        if (!Fb.googleReady()) {
+            toast(t(R.string.g_not_ready));
+            return;
+        }
+        final Context app = getApplicationContext();
+        toast(t(R.string.prof_loading));
+        new Thread(new Runnable() {
+            public void run() {
+                final Fb.DeviceCode dc = Fb.googleStart(app);
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (!dc.ok) toast("NETWORK".equals(dc.error) ? t(R.string.acct_err_net) : acctError(dc.error));
+                        else showGoogleDialog(dc, cb);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void showGoogleDialog(final Fb.DeviceCode dc, final IdTokenCb cb) {
+        final java.util.concurrent.atomic.AtomicBoolean stop = new java.util.concurrent.atomic.AtomicBoolean(false);
+        final Context app = getApplicationContext();
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(this, 20);
+        box.setPadding(pad, pad / 2, pad, 0);
+        Ui.add(box, body(t(R.string.g_steps)), 8);
+        TextView code = Ui.tv(this, dc.user, 30, Ui.accent, true);
+        code.setGravity(Gravity.CENTER);
+        Ui.add(box, code, 14);
+        Ui.add(box, body(t(R.string.g_waiting)), 14);
+        final android.app.AlertDialog dlg = new Dlg(this)
+                .setTitle(t(R.string.g_title))
+                .setView(box)
+                .setNegativeButton(t(R.string.pair_back), null)
+                .setPositiveButton(t(R.string.g_open), null)
+                .show();
+        dlg.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
+            public void onDismiss(android.content.DialogInterface d) {
+                stop.set(true);
+            }
+        });
+        // the button must not close the dialog: the user comes back from the browser and it is still waiting
+        dlg.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                try {
+                    ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    cm.setPrimaryClip(ClipData.newPlainText("code", dc.user));
+                    toast(t(R.string.g_copied));
+                } catch (Exception e) {
+                    // the code is on the screen anyway
+                }
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(dc.url)));
+                } catch (Exception e) {
+                    // no browser
+                }
+            }
+        });
+        new Thread(new Runnable() {
+            public void run() {
+                long end = System.currentTimeMillis() + dc.expires * 1000L;
+                int wait = dc.interval;
+                while (!stop.get() && System.currentTimeMillis() < end) {
+                    try {
+                        Thread.sleep(wait * 1000L);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                    if (stop.get()) return;
+                    final Fb.Res r = Fb.googlePoll(app, dc.device);
+                    if (r.ok && r.json != null) {
+                        final String idt = r.json.optString("id_token", "");
+                        ui.post(new Runnable() {
+                            public void run() {
+                                stop.set(true);
+                                dlg.dismiss();
+                                if (idt.length() > 0) cb.got(idt);
+                                else toast(acctError("ERROR"));
+                            }
+                        });
+                        return;
+                    }
+                    if ("authorization_pending".equals(r.error) || "NETWORK".equals(r.error)) continue;
+                    if ("slow_down".equals(r.error)) {
+                        wait += 5;
+                        continue;
+                    }
+                    final String e0 = r.error;
+                    ui.post(new Runnable() {
+                        public void run() {
+                            stop.set(true);
+                            dlg.dismiss();
+                            toast(acctError(e0));
+                        }
+                    });
+                    return;
+                }
+                if (!stop.get()) {
+                    ui.post(new Runnable() {
+                        public void run() {
+                            stop.set(true);
+                            dlg.dismiss();
+                            toast(acctError("expired_token"));
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
     private boolean validEmail(String e) {
         int at = e.indexOf('@');
         return e.length() > 4 && at > 0 && e.indexOf('.', at) > at + 1 && e.indexOf(' ') < 0;
@@ -3508,6 +3991,21 @@ public class MainActivity extends Activity {
     }
 
     private String acctError(String e) {
+        if ("BAD_NICK".equals(e)) return t(R.string.prof_err_nick);
+        if ("BAD_PHONE".equals(e)) return t(R.string.prof_err_phone);
+        if ("BAD_USER".equals(e)) return t(R.string.acct_err_user);
+        if ("NEED_PW".equals(e)) return t(R.string.prof_err_need_pw);
+        if ("WEAK_NEW".equals(e)) return t(R.string.acct_err_pass_new);
+        if ("MISMATCH".equals(e)) return t(R.string.pair_mismatch);
+        if ("OTHER_ACCOUNT".equals(e)) return t(R.string.prof_err_other_account);
+        if ("NEED_CONFIRMATION".equals(e)) return t(R.string.g_err_confirm);
+        if ("FEDERATED_USER_ID_ALREADY_LINKED".equals(e)) return t(R.string.g_err_linked_other);
+        if ("NOT_READY".equals(e)) return t(R.string.g_not_ready);
+        if ("access_denied".equals(e)) return t(R.string.g_err_denied);
+        if ("expired_token".equals(e)) return t(R.string.g_err_expired);
+        if ("CREDENTIAL_TOO_OLD_LOGIN_AGAIN".equals(e)) return t(R.string.del_fail_login);
+        if ("invalid_client".equals(e) || "invalid_request".equals(e) || "invalid_grant".equals(e) || "INVALID_IDP_RESPONSE".equals(e)
+                || "invalid_scope".equals(e) || "ERROR".equals(e)) return t(R.string.g_err_other, e);
         if ("EMAIL_EXISTS".equals(e)) return t(R.string.acct_err_exists);
         if ("USERNAME_TAKEN".equals(e)) return t(R.string.acct_err_user_taken);
         if ("BAD_LOGIN".equals(e)) return t(R.string.acct_err_wrong);
@@ -3565,6 +4063,13 @@ public class MainActivity extends Activity {
 
         final Button go = Ui.button(this, t(create ? R.string.acct_btn_create : R.string.acct_btn_login), 0);
         Ui.add(card, go, 18);
+        Button gbtn = Ui.button(this, t(R.string.g_btn), 1);
+        gbtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                googleLogin(inApp, go);
+            }
+        });
+        Ui.add(card, gbtn, 10);
         if (!create) {
             Button forgot = Ui.button(this, t(R.string.acct_forgot), 1);
             forgot.setOnClickListener(new View.OnClickListener() {

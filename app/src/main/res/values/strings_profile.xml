@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="prof_title">My account</string>
+    <string name="prof_manage">Manage account</string>
+    <string name="prof_manage_sub">Password, email, username, nickname, mobile number, Google</string>
+    <string name="prof_sec_id">Profile</string>
+    <string name="prof_sec_sec">Security</string>
+    <string name="prof_loading">Loading…</string>
+    <string name="prof_none">Not set</string>
+    <string name="prof_saved">Saved ✓</string>
+
+    <string name="prof_nick">Nickname</string>
+    <string name="prof_nick_hint">Nickname (up to 30 characters)</string>
+    <string name="prof_nick_msg">A name for you. Leave it empty to remove it.</string>
+
+    <string name="prof_user">Username</string>
+    <string name="prof_user_change">Change username</string>
+    <string name="prof_user_new">New username (3–20: a–z, 0–9, _ .)</string>
+    <string name="prof_user_msg">Your old username is released and the new one is used to log in. Type your password to confirm.</string>
+    <string name="prof_user_done">Username changed ✓</string>
+    <string name="prof_user_needpw">Set a password first, then you can use a username</string>
+
+    <string name="prof_email">Email</string>
+    <string name="prof_email_change">Change email</string>
+    <string name="prof_email_new">New email</string>
+    <string name="prof_email_msg">Type your password to confirm.</string>
+    <string name="prof_email_done">Email changed ✓</string>
+    <string name="prof_email_verify">We sent a confirmation link to the new email. Open it to finish the change, then log in again.</string>
+
+    <string name="prof_phone">Mobile number</string>
+    <string name="prof_phone_hint">With country code, e.g. +9647700000000</string>
+    <string name="prof_phone_msg">Kept in your account as a contact number. It is not verified by SMS. Leave it empty to remove it.</string>
+
+    <string name="prof_pw_change">Change password</string>
+    <string name="prof_pw_set">Set a password</string>
+    <string name="prof_pw_current">Current password</string>
+    <string name="prof_pw_new">New password (8+ characters)</string>
+    <string name="prof_pw_again">New password again</string>
+    <string name="prof_pw_msg">Other phones signed in to this account will be asked to log in again.</string>
+    <string name="prof_pw_msg_google">Your account signs in with Google. A password lets you also log in with your email or username.</string>
+    <string name="prof_pw_done">Password changed ✓</string>
+
+    <string name="prof_google">Google account</string>
+    <string name="prof_google_link">Link a Google account</string>
+    <string name="prof_google_linked">Linked: %1$s</string>
+    <string name="prof_google_unlink">Unlink Google</string>
+    <string name="prof_google_unlink_msg">You will log in with your email or username and password only.</string>
+    <string name="prof_google_done_link">Google account linked ✓</string>
+    <string name="prof_google_done_unlink">Google account unlinked ✓</string>
+
+    <string name="prof_err_nick">The nickname is too long (30 characters at most)</string>
+    <string name="prof_err_phone">Type the number with the country code, like +9647700000000</string>
+    <string name="prof_err_other_account">That is a different account</string>
+    <string name="prof_err_need_pw">Type your password</string>
+
+    <string name="g_btn">Continue with Google</string>
+    <string name="g_title">Google sign-in</string>
+    <string name="g_steps">1. Tap “Open Google”.\n2. Type this code there:\n3. Choose your account and allow.</string>
+    <string name="g_open">Open Google</string>
+    <string name="g_copied">Code copied</string>
+    <string name="g_waiting">Waiting for you to finish in the browser…</string>
+    <string name="g_not_ready">Google sign-in is not set up in this build yet.</string>
+    <string name="g_err_denied">Google sign-in was cancelled</string>
+    <string name="g_err_expired">The code expired. Try again.</string>
+    <string name="g_err_other">Google error: %1$s</string>
+    <string name="g_err_confirm">This email already has an account with another sign-in method. Log in with it, then link Google from Settings.</string>
+    <string name="g_err_linked_other">This Google account is already linked to another WakeBox account</string>
+</resources>

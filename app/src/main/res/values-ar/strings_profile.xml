@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="prof_title">حسابي</string>
+    <string name="prof_manage">إدارة الحساب</string>
+    <string name="prof_manage_sub">كلمة السر، الإيميل، اسم المستخدم، الاسم المستعار، رقم الموبايل، Google</string>
+    <string name="prof_sec_id">المعلومات الشخصية</string>
+    <string name="prof_sec_sec">الأمان</string>
+    <string name="prof_loading">جاري التحميل…</string>
+    <string name="prof_none">غير محدد</string>
+    <string name="prof_saved">انحفظ ✓</string>
+
+    <string name="prof_nick">الاسم المستعار</string>
+    <string name="prof_nick_hint">الاسم المستعار (لحد 30 حرف)</string>
+    <string name="prof_nick_msg">اسم يخصّك. اتركه فارغ إذا تريد تحذفه.</string>
+
+    <string name="prof_user">اسم المستخدم</string>
+    <string name="prof_user_change">تغيير اسم المستخدم</string>
+    <string name="prof_user_new">اسم المستخدم الجديد (3–20: a–z و 0–9 و _ .)</string>
+    <string name="prof_user_msg">اسم المستخدم القديم ينتحرر وتدخل بالجديد. اكتب كلمة السر للتأكيد.</string>
+    <string name="prof_user_done">تغيّر اسم المستخدم ✓</string>
+    <string name="prof_user_needpw">سوّي كلمة سر أول، بعدها تكدر تستخدم اسم مستخدم</string>
+
+    <string name="prof_email">البريد الإلكتروني</string>
+    <string name="prof_email_change">تغيير الإيميل</string>
+    <string name="prof_email_new">الإيميل الجديد</string>
+    <string name="prof_email_msg">اكتب كلمة السر للتأكيد.</string>
+    <string name="prof_email_done">تغيّر الإيميل ✓</string>
+    <string name="prof_email_verify">أرسلنا رابط تأكيد للإيميل الجديد. افتحه حتى يكتمل التغيير، وبعدها سجّل دخول من جديد.</string>
+
+    <string name="prof_phone">رقم الموبايل</string>
+    <string name="prof_phone_hint">مع رمز الدولة، مثال +9647700000000</string>
+    <string name="prof_phone_msg">ينحفظ بحسابك كرقم تواصل. ما يتحقق منه برسالة SMS. اتركه فارغ إذا تريد تحذفه.</string>
+
+    <string name="prof_pw_change">تغيير كلمة السر</string>
+    <string name="prof_pw_set">تعيين كلمة سر</string>
+    <string name="prof_pw_current">كلمة السر الحالية</string>
+    <string name="prof_pw_new">كلمة السر الجديدة (8 أحرف على الأقل)</string>
+    <string name="prof_pw_again">أعد كتابة كلمة السر الجديدة</string>
+    <string name="prof_pw_msg">الجوالات الثانية المسجّلة بهذا الحساب راح تطلب منها تسجيل الدخول من جديد.</string>
+    <string name="prof_pw_msg_google">حسابك يدخل بـ Google. كلمة السر تخليك تدخل بالإيميل أو اسم المستخدم هم.</string>
+    <string name="prof_pw_done">تغيّرت كلمة السر ✓</string>
+
+    <string name="prof_google">حساب Google</string>
+    <string name="prof_google_link">ربط حساب Google</string>
+    <string name="prof_google_linked">مربوط: %1$s</string>
+    <string name="prof_google_unlink">إلغاء ربط Google</string>
+    <string name="prof_google_unlink_msg">راح تدخل بالإيميل أو اسم المستخدم وكلمة السر فقط.</string>
+    <string name="prof_google_done_link">انربط حساب Google ✓</string>
+    <string name="prof_google_done_unlink">انلغى ربط Google ✓</string>
+
+    <string name="prof_err_nick">الاسم المستعار طويل (30 حرف كحد أقصى)</string>
+    <string name="prof_err_phone">اكتب الرقم مع رمز الدولة، مثل +9647700000000</string>
+    <string name="prof_err_other_account">هذا حساب ثاني</string>
+    <string name="prof_err_need_pw">اكتب كلمة السر</string>
+
+    <string name="g_btn">المتابعة بحساب Google</string>
+    <string name="g_title">الدخول بـ Google</string>
+    <string name="g_steps">1. اضغط «فتح Google».\n2. اكتب هذا الكود هناك:\n3. اختار حسابك ووافق.</string>
+    <string name="g_open">فتح Google</string>
+    <string name="g_copied">اننسخ الكود</string>
+    <string name="g_waiting">ننتظرك تكمّل بالمتصفح…</string>
+    <string name="g_not_ready">الدخول بـ Google مو مفعّل بهذي النسخة بعد.</string>
+    <string name="g_err_denied">انلغى الدخول بـ Google</string>
+    <string name="g_err_expired">انتهت صلاحية الكود. جرّب مرة ثانية.</string>
+    <string name="g_err_other">خطأ من Google: %1$s</string>
+    <string name="g_err_confirm">هذا الإيميل عنده حساب بطريقة دخول ثانية. ادخل بيها، وبعدها اربط Google من الإعدادات.</string>
+    <string name="g_err_linked_other">حساب Google هذا مربوط بحساب ثاني بـ WakeBox</string>
+</resources>

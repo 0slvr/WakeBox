@@ -244,7 +244,8 @@ public class Prefs {
 
     public void fbSave(String email, String uid, String refresh, String idToken, long expiryMs) {
         sp.edit().putString("fb_email", email).putString("fb_uid", uid).putString("fb_refresh", refresh)
-                .putString("fb_id", idToken).putLong("fb_exp", expiryMs).putLong("fb_synced", 0).remove("fb_user").commit();
+                .putString("fb_id", idToken).putLong("fb_exp", expiryMs).putLong("fb_synced", 0).remove("fb_user")
+                .remove("fb_nick").remove("fb_phone").remove("fb_haspw").remove("fb_google").commit();
     }
 
     public void fbSetToken(String refresh, String idToken, long expiryMs) {
@@ -253,7 +254,23 @@ public class Prefs {
 
     public void fbSignOut() {
         sp.edit().remove("fb_email").remove("fb_uid").remove("fb_refresh").remove("fb_id").remove("fb_exp")
-                .remove("fb_synced").remove("fb_user").commit();
+                .remove("fb_synced").remove("fb_user").remove("fb_nick").remove("fb_phone").remove("fb_haspw").remove("fb_google").commit();
+    }
+
+    // ---- profile of the online account (nickname, mobile number, how the account signs in) ----
+    public String fbNick() { return sp.getString("fb_nick", ""); }
+    public void fbSetNick(String s) { sp.edit().putString("fb_nick", s == null ? "" : s).commit(); }
+    public String fbPhone() { return sp.getString("fb_phone", ""); }
+    public void fbSetPhone(String s) { sp.edit().putString("fb_phone", s == null ? "" : s).commit(); }
+    /** Does the account have an email + password sign-in? (Accounts made before this existed all do.) */
+    public boolean fbHasPw() { return sp.getBoolean("fb_haspw", true); }
+    public boolean fbHasGoogle() { return sp.getBoolean("fb_google", false); }
+    public void fbSetProviders(boolean pw, boolean google) { sp.edit().putBoolean("fb_haspw", pw).putBoolean("fb_google", google).commit(); }
+
+    /** New sign-in tokens (and email) for the SAME account: nothing else about the account is touched. */
+    public void fbReplaceTokens(String email, String refresh, String idToken, long expiryMs) {
+        sp.edit().putString("fb_email", email).putString("fb_refresh", refresh).putString("fb_id", idToken)
+                .putLong("fb_exp", expiryMs).commit();
     }
 
     /** The home box's pairing code as this phone knows it (what the account keeps for a new phone). */
