@@ -64,6 +64,20 @@ public class MainActivity extends Activity {
     private LinearLayout root;
     private Handler ui;
     private int screen = SCREEN_HOME;
+    private int lastRendered = SCREEN_HOME;   // the screen shown by the previous render()
+    private int cameFrom = SCREEN_HOME;       // the screen the person was on before this one
+
+    /** Where "Back" goes: one step up, not always the home screen. */
+    private int backTarget() {
+        if (screen == SCREEN_SCHEDULE || screen == SCREEN_TEST || screen == SCREEN_LOG || screen == SCREEN_ACCOUNT) {
+            return SCREEN_SETTINGS;   // these pages are opened from Settings
+        }
+        if ((screen == SCREEN_INVITE || screen == SCREEN_GUIDE)
+                && (cameFrom == SCREEN_SETTINGS || cameFrom == SCREEN_TEST)) {
+            return cameFrom;
+        }
+        return SCREEN_HOME;
+    }
 
     // home screen state
     private boolean fetching = false;
@@ -381,7 +395,7 @@ public class MainActivity extends Activity {
             pairStep = 0;
             render();
         } else if (prefs.loggedIn() && screen != SCREEN_HOME) {
-            screen = SCREEN_HOME;
+            screen = backTarget();
             render();
         } else {
             super.onBackPressed();
@@ -400,6 +414,10 @@ public class MainActivity extends Activity {
     }
 
     private void render() {
+        if (screen != lastRendered) {
+            cameFrom = lastRendered;
+            lastRendered = screen;
+        }
         root.removeAllViews();
         inviteShown = false;
         inviteQr = null;
@@ -460,7 +478,7 @@ public class MainActivity extends Activity {
             Ui.setBg(b, Ui.rounded(this, Ui.card2, 22, 0, 0));
             b.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    screen = SCREEN_HOME;
+                    screen = backTarget();
                     render();
                 }
             });
