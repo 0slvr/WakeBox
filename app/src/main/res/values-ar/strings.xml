@@ -546,7 +546,7 @@
     <string name="acct_err_pass_new">كلمة سر الحساب الجديد لازم تكون 8 أحرف على الأقل</string>
     <string name="grp_prefs">التفضيلات</string>
     <string name="grp_app">التطبيق</string>
-    <string name="sec_mode">الوضع</string>
+    <string name="sec_mode">الواجهة</string>
     <string name="mode_simple">بسيط</string>
     <string name="mode_advanced">متقدم</string>
     <string name="mode_desc_simple">فقط الأساسيات: زر واحد لتشغيل جهازك.</string>
@@ -574,4 +574,5 @@
     <string name="s_pc_down_msg">اضغط المساعدة لتشوف شنو تفحص.</string>
     <string name="s_time_title">ساعة جوالك غلط</string>
     <string name="s_time_msg">شغّل التاريخ والوقت التلقائي من إعدادات الجوال.</string>
+    <string name="s_alert_desc">نبّهني إذا جهاز البيت انطفى أو رجع.</string>
 </resources>

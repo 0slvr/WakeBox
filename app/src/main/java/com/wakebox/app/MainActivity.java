@@ -2242,7 +2242,7 @@ public class MainActivity extends Activity {
         if (Prefs.MODE_CONTROLLER.equals(prefs.mode()) && !prefs.guest()) {
             Ui.add(root, sectionTitle(t(R.string.sec_alerts)), 22);
             LinearLayout al = Ui.card(this);
-            al.addView(Ui.switchRow(this, t(R.string.alert_title), t(R.string.alert_desc), prefs.monitor(), new Toggle.OnChange() {
+            al.addView(Ui.switchRow(this, t(R.string.alert_title), t(adv() ? R.string.alert_desc : R.string.s_alert_desc), prefs.monitor(), new Toggle.OnChange() {
                 public void on(boolean v) {
                     prefs.setMonitor(v);
                     if (v) {
@@ -2269,9 +2269,8 @@ public class MainActivity extends Activity {
                     openSchedule();
                 }
             });
-            Ui.add(dr, schedBtn, 10);
+            Ui.add(dr, schedBtn, dr.getChildCount() == 0 ? 0 : 12);
             if (adv() && Build.VERSION.SDK_INT >= 24) {   // Quick Settings tiles exist from Android 7
-                Ui.add(dr, Ui.tv(this, t(R.string.tile_title), 15, Ui.text, true), 18);
                 if (Build.VERSION.SDK_INT >= 33) {
                     Button tileBtn = Ui.button(this, t(R.string.tile_add), 1);
                     tileBtn.setOnClickListener(new View.OnClickListener() {
@@ -2279,9 +2278,9 @@ public class MainActivity extends Activity {
                             addTile();
                         }
                     });
-                    Ui.add(dr, tileBtn, 10);
+                    Ui.add(dr, tileBtn, 12);
                 } else {
-                    Ui.add(dr, body(t(R.string.tile_hint)), 6);
+                    Ui.add(dr, body(t(R.string.tile_hint)), 12);
                 }
             }
             Button testBtn = Ui.button(this, t(R.string.btn_test), 1);
@@ -2291,7 +2290,7 @@ public class MainActivity extends Activity {
                     render();
                 }
             });
-            if (adv()) Ui.add(dr, testBtn, 10);
+            if (adv()) Ui.add(dr, testBtn, 12);
             Button pinBtn = Ui.button(this, t(R.string.btn_shortcut), 1);
             pinBtn.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
@@ -2299,7 +2298,7 @@ public class MainActivity extends Activity {
                     toast(ok ? t(R.string.sc_ok) : t(R.string.sc_unsupported));
                 }
             });
-            Ui.add(dr, pinBtn, 10);
+            Ui.add(dr, pinBtn, 12);
             Ui.add(root, dr, 8);
         } else if (prefs.guest()) {
             LinearLayout tools = Ui.card(this);
@@ -2318,7 +2317,7 @@ public class MainActivity extends Activity {
                     toast(ok ? t(R.string.sc_ok) : t(R.string.sc_unsupported));
                 }
             });
-            Ui.add(tools, gPin, 10);
+            Ui.add(tools, gPin, tools.getChildCount() == 0 ? 0 : 12);
             Ui.add(root, tools, 22);
         }
 
@@ -2385,7 +2384,7 @@ public class MainActivity extends Activity {
         // backup server: used automatically when the main one (ntfy.sh) is down
         final boolean isHost = Prefs.MODE_HOST.equals(prefs.mode());
         LinearLayout bk = Ui.card(this);
-        bk.addView(Ui.tv(this, t(R.string.bak_title), 13, Ui.text2, true));
+        bk.addView(Ui.tv(this, t(R.string.bak_title), 16, Ui.text, true));
         Ui.add(bk, body(t(R.string.bak_desc)), 6);
         final EditText bkIn = Ui.input(this, t(R.string.bak_hint), false);
         bkIn.setText(prefs.backupServer());
@@ -2426,23 +2425,30 @@ public class MainActivity extends Activity {
             String act = prefs.activeServer().length() > 0 ? prefs.activeServer() : prefs.server();
             Ui.add(bk, Ui.tv(this, t(R.string.bak_active, act), 12, Ui.text2, false), 8);
         }
-        // everything technical lives behind one "Advanced" button
-        final LinearLayout advBox = new LinearLayout(this);
-        advBox.setOrientation(LinearLayout.VERTICAL);
-        Button lgBtn = Ui.button(this, t(R.string.btn_log), 1);
-        lgBtn.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                screen = SCREEN_LOG;
-                render();
-            }
-        });
-        if (adv()) Ui.add(advBox, lgBtn, 0);
-        LinearLayout about = Ui.card(this);
-        about.addView(Ui.tv(this, t(R.string.about_title), 16, Ui.text, true));
-        Ui.add(about, body(t(R.string.about_text)), 8);
-        Ui.add(advBox, about, 12);
-        if (adv()) Ui.add(advBox, bk, 12);
-        advBox.setVisibility(View.GONE);   // opened by the "Advanced" link
+        // Advanced mode: the technical cards sit openly on this page (no second "Advanced" button).
+        // Simple mode: none of them. The version is already shown in the update card, so no footer line.
+        if (adv()) {
+            Button lgBtn = Ui.button(this, t(R.string.btn_log), 1);
+            lgBtn.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    screen = SCREEN_LOG;
+                    render();
+                }
+            });
+            Ui.add(root, lgBtn, 12);
+            LinearLayout about = Ui.card(this);
+            about.addView(Ui.tv(this, t(R.string.about_title), 16, Ui.text, true));
+            Ui.add(about, body(t(R.string.about_text)), 8);
+            Ui.add(root, about, 12);
+            Ui.add(root, bk, 12);
+            Button del = Ui.button(this, t(R.string.btn_delete_account), 2);
+            del.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    confirmDeleteAccount();
+                }
+            });
+            Ui.add(root, del, 12);
+        }
         Button out = Ui.button(this, t(R.string.btn_logout), 1);
         out.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -2451,37 +2457,6 @@ public class MainActivity extends Activity {
         });
         out.setTag("logout");
         Ui.add(root, out, 26);
-
-        // delete account is not shown straight away: it sits behind "More options"
-        final Button del = Ui.button(this, t(R.string.btn_delete_account), 2);
-        del.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                confirmDeleteAccount();
-            }
-        });
-        LinearLayout moreRow = new LinearLayout(this);
-        moreRow.setOrientation(LinearLayout.HORIZONTAL);
-        moreRow.setGravity(Gravity.CENTER);
-        moreRow.addView(Ui.link(this, t(adv() ? R.string.adv_title : R.string.btn_more_options), new View.OnClickListener() {
-            public void onClick(View v) {
-                advBox.setVisibility(advBox.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
-            }
-        }));
-        moreRow.setTag("more");
-        if (adv()) {   // simple mode: no technical section and no delete-account button
-            Ui.add(root, moreRow, 8);
-            Ui.add(root, advBox, 8);
-            Ui.add(advBox, del, 12);
-        }
-        String ver = "";
-        try {
-            ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-        } catch (Exception e) {
-            // ignore
-        }
-        TextView vt = Ui.tv(this, t(R.string.version_line, ver), 12, Ui.text2, false);
-        vt.setGravity(Gravity.CENTER);
-        Ui.add(root, vt, 16);
         foldSections();
     }
 

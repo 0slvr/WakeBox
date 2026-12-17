@@ -552,7 +552,7 @@
     <string name="acct_err_pass_new">The password of a new account needs at least 8 characters</string>
     <string name="grp_prefs">Preferences</string>
     <string name="grp_app">App</string>
-    <string name="sec_mode">Mode</string>
+    <string name="sec_mode">Interface</string>
     <string name="mode_simple">Simple</string>
     <string name="mode_advanced">Advanced</string>
     <string name="mode_desc_simple">Only what you need: one button to wake your PC.</string>
@@ -580,4 +580,5 @@
     <string name="s_pc_down_msg">Tap Help to see what to check.</string>
     <string name="s_time_title">Your phone’s clock is wrong</string>
     <string name="s_time_msg">Turn on automatic date &amp; time in your phone settings.</string>
+    <string name="s_alert_desc">Tell me when the box at home goes off or comes back.</string>
 </resources>
