@@ -1,0 +1,34 @@
+name: Apply ZIP
+on:
+  push:
+    branches: [main]
+    paths: ['WakeBox*.zip']
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: apply-zip
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Unzip, commit and build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          zips=(WakeBox*.zip)
+          [ ${#zips[@]} -eq 0 ] && exit 0
+          for z in "${zips[@]}"; do
+            unzip -o "$z" -x '.github/*' || [ $? -eq 11 ]
+            rm "$z"
+          done
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add -A
+          git commit -m "Apply ${zips[*]}"
+          git push
+          gh workflow run build.yml --ref main
