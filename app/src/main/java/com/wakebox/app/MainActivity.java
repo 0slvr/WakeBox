@@ -3913,7 +3913,7 @@ public class MainActivity extends Activity {
      * If that is not possible, or fails for any reason other than the user closing it, the code method is used.
      */
     private void askGoogle(final IdTokenCb cb) {
-        if (Build.VERSION.SDK_INT >= 21 && GoogleNative.available(this)) {   // below 5.0 the Google classes are never touched
+        if (GoogleNative.available(this)) {
             final Context app = getApplicationContext();
             GoogleNative.signIn(this, new GoogleNative.Cb() {
                 public void ok(String idToken) {
