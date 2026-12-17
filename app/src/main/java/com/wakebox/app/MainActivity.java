@@ -194,6 +194,7 @@ public class MainActivity extends Activity {
         applyBars();
         render();
         syncFromAccount();
+        if (s == null) Updater.check(this, false);
     }
 
     @Override
@@ -2270,13 +2271,14 @@ public class MainActivity extends Activity {
         }
 
         if (pg == SP_UPDATES) {
-        // about: version only (updates come through Google Play)
+        // about: version only (the github build also has a manual update check)
         LinearLayout up = Ui.group(this);
         LinearLayout upInfo = new LinearLayout(this);
         upInfo.setOrientation(LinearLayout.VERTICAL);
         upInfo.setPadding(Ui.dp(this, 20), Ui.dp(this, 16), Ui.dp(this, 20), Ui.dp(this, 16));
         upInfo.addView(Ui.tv(this, adv() ? t(R.string.upd_current, AppInfo.installedName(this), AppInfo.installedCode(this)) : t(R.string.version_line, AppInfo.installedName(this)), 16, Ui.text, false));
         Ui.addRow(up, upInfo);
+        Updater.addRow(this, up);
         final String projectUrl = getString(R.string.project_url).trim();
         if (projectUrl.startsWith("https://")) {
             Ui.addRow(up, Ui.row(this, t(R.string.link_project), null, new View.OnClickListener() {

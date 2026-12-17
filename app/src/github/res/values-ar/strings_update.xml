@@ -1,0 +1,9 @@
+<resources>
+    <string name="update_check">التحقق من التحديثات</string>
+    <string name="update_none">عندك أحدث إصدار</string>
+    <string name="update_failed">فشل التحديث، حاول لاحقاً</string>
+    <string name="update_found">أكو إصدار جديد</string>
+    <string name="update_now">تحديث</string>
+    <string name="update_allow">اسمح بالتثبيت من هذا التطبيق، وبعدين افحص مرة ثانية</string>
+    <string name="update_downloading">جاري التنزيل…</string>
+</resources>

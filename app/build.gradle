@@ -29,6 +29,16 @@ android {
         buildConfigField "String", "GOOGLE_CLIENT_SECRET", "\"${System.getenv('GOOGLE_CLIENT_SECRET') ?: ''}\""
     }
 
+    // play = Google Play (no self-update, store policy). github = APK from GitHub Releases, updates itself.
+    flavorDimensions 'store'
+    productFlavors {
+        play { dimension 'store' }
+        github {
+            dimension 'store'
+            buildConfigField "String", "UPDATE_REPO", "\"${System.getenv('GITHUB_REPOSITORY') ?: ''}\""
+        }
+    }
+
     // Releases MUST always be signed with the same key. Android only installs an update over an installed app
     // if both are signed with the same key - otherwise the user would have to uninstall first and lose the account.
     signingConfigs {

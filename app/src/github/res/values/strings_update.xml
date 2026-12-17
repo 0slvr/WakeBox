@@ -1,0 +1,9 @@
+<resources>
+    <string name="update_check">Check for updates</string>
+    <string name="update_none">You have the latest version</string>
+    <string name="update_failed">Update failed, try again later</string>
+    <string name="update_found">A new version is available</string>
+    <string name="update_now">Update</string>
+    <string name="update_allow">Allow installing from this app, then check again</string>
+    <string name="update_downloading">Downloading…</string>
+</resources>

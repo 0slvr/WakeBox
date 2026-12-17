@@ -1,0 +1,10 @@
+package com.wakebox.app;
+
+import android.app.Activity;
+import android.widget.LinearLayout;
+
+/** Play build: Google Play handles updates, so this does nothing. */
+class Updater {
+    static void check(Activity a, boolean manual) {}
+    static void addRow(Activity a, LinearLayout group) {}
+}
