@@ -1,4 +1,4 @@
-name: Build Play bundle
+name: Build Play bundle and test APK
 
 on:
   workflow_dispatch:
@@ -29,9 +29,14 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
-        run: gradle bundleRelease --no-daemon
+        run: gradle bundleRelease assembleRelease --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
           name: wakebox-aab
           path: app/build/outputs/bundle/release/*.aab
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wakebox-test-apk
+          path: app/build/outputs/apk/release/*.apk
