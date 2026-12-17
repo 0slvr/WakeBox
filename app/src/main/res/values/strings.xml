@@ -581,4 +581,10 @@
     <string name="s_time_title">Your phone’s clock is wrong</string>
     <string name="s_time_msg">Turn on automatic date &amp; time in your phone settings.</string>
     <string name="s_alert_desc">Tell me when the box at home goes off or comes back.</string>
+    <string name="grp_waking">Alerts &amp; waking</string>
+    <string name="danger_title">Danger zone</string>
+    <string name="del_type_title">Type to confirm</string>
+    <string name="del_type_msg">To delete the account permanently, type %1$s below.</string>
+    <string name="del_type_word">DELETE</string>
+    <string name="del_type_mismatch">The word did not match. Nothing was deleted.</string>
 </resources>

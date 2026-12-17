@@ -575,4 +575,10 @@
     <string name="s_time_title">ساعة جوالك غلط</string>
     <string name="s_time_msg">شغّل التاريخ والوقت التلقائي من إعدادات الجوال.</string>
     <string name="s_alert_desc">نبّهني إذا جهاز البيت انطفى أو رجع.</string>
+    <string name="grp_waking">التنبيهات والتشغيل</string>
+    <string name="danger_title">منطقة الخطر</string>
+    <string name="del_type_title">اكتب للتأكيد</string>
+    <string name="del_type_msg">لحذف الحساب نهائياً، اكتب %1$s في الخانة أدناه.</string>
+    <string name="del_type_word">حذف</string>
+    <string name="del_type_mismatch">الكلمة غير مطابقة. لم يُحذف شيء.</string>
 </resources>

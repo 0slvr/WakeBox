@@ -69,6 +69,15 @@ public class MainActivity extends Activity {
     private int cameFrom = SCREEN_HOME;       // the screen the person was on before this one
 
     /** Where "Back" goes: one step up, not always the home screen. */
+    private void goBack() {
+        if (screen == SCREEN_SETTINGS && settingsPage != SP_HUB) {
+            settingsPage = SP_HUB;   // from a sub-page back to the Settings menu
+        } else {
+            screen = backTarget();
+        }
+        render();
+    }
+
     private int backTarget() {
         if (screen == SCREEN_SCHEDULE || screen == SCREEN_TEST || screen == SCREEN_LOG || screen == SCREEN_ACCOUNT || screen == SCREEN_PROFILE) {
             return SCREEN_SETTINGS;   // these pages are opened from Settings
@@ -121,6 +130,8 @@ public class MainActivity extends Activity {
     private TextView headSub, retryLink, stopLink;
     private int wakeGen;
     private View boxCard;
+    private static final int SP_HUB = 0, SP_ACCOUNT = 1, SP_INTERFACE = 2, SP_WAKING = 3, SP_UPDATES = 4, SP_ADVANCED = 5;
+    private static int settingsPage = SP_HUB;   // which Settings page is open: the menu or one of its sub-pages
     private static int settingsPick = -1;   // page picked in the side menu; 0 = advanced, -1 = none
     private final Runnable autoCheck = new Runnable() {
         public void run() {
@@ -396,8 +407,7 @@ public class MainActivity extends Activity {
             pairStep = 0;
             render();
         } else if (prefs.loggedIn() && screen != SCREEN_HOME) {
-            screen = backTarget();
-            render();
+            goBack();
         } else {
             super.onBackPressed();
         }
@@ -480,8 +490,7 @@ public class MainActivity extends Activity {
             Ui.setBg(b, Ui.rounded(this, Ui.card2, 22, 0, 0));
             b.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    screen = backTarget();
-                    render();
+                    goBack();
                 }
             });
             LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 44));
@@ -514,6 +523,7 @@ public class MainActivity extends Activity {
             Ui.setBg(b, Ui.rounded(this, Ui.card2, 22, 0, 0));
             b.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
+                    settingsPage = SP_HUB;
                     screen = SCREEN_SETTINGS;
                     render();
                 }
@@ -1358,7 +1368,7 @@ public class MainActivity extends Activity {
         Button go = Ui.button(this, t(R.string.upd_banner_btn), 1);
         go.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                settingsPick = R.string.grp_app;
+                settingsPage = SP_UPDATES;
                 screen = SCREEN_SETTINGS;
                 render();
             }
@@ -2239,12 +2249,22 @@ public class MainActivity extends Activity {
     // ---------------- settings ----------------
 
     private void showSettings() {
-        header(t(R.string.settings), null, true, false);
+        updStatus = null; updBtn = null; updBar = null; bakOut = null;
+        final int pg = (settingsPage == SP_ADVANCED && !adv()) ? SP_HUB : settingsPage;
+        int titleId = pg == SP_ACCOUNT ? R.string.sec_account
+                : pg == SP_INTERFACE ? R.string.sec_mode
+                : pg == SP_WAKING ? R.string.grp_waking
+                : pg == SP_UPDATES ? R.string.sec_updates
+                : pg == SP_ADVANCED ? R.string.adv_title : R.string.settings;
+        header(t(titleId), null, true, false);
         final boolean host = Prefs.MODE_HOST.equals(prefs.mode());
         final boolean guest = prefs.guest();
+        if (pg == SP_HUB) {
+            settingsHub(host, guest);
+            return;
+        }
 
-        // ----- account -----
-        Ui.add(root, sectionTitle(t(R.string.sec_account)), 16);
+        if (pg == SP_ACCOUNT) {
         LinearLayout ag = Ui.group(this);
         Ui.addRow(ag, Ui.row(this, guest ? t(R.string.guest_label) : t(R.string.account_line, prefs.user()),
                 adv() ? t(host ? R.string.mode_box : R.string.mode_phone) : null, null));
@@ -2317,8 +2337,20 @@ public class MainActivity extends Activity {
         }
         Ui.add(root, ag, 8);
 
+        // danger zone: deleting the account lives here, away from the everyday settings
+        Ui.add(root, sectionTitle(t(R.string.danger_title)), 40);
+        Button del = Ui.button(this, t(R.string.btn_delete_account), 2);
+        del.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                confirmDeleteAccount();
+            }
+        });
+        Ui.add(root, del, 12);
+        return;
+        }
+
         // ----- interface: simple / advanced, theme, colour, language -----
-        Ui.add(root, sectionTitle(t(R.string.sec_mode)), 24);
+        if (pg == SP_INTERFACE) {
         LinearLayout md = Ui.card(this);
         Ui.add(md, Ui.segmented(this, new String[]{t(R.string.mode_simple), t(R.string.mode_advanced)}, adv() ? 1 : 0, new Ui.Pick() {
             public void on(int i) {
@@ -2353,10 +2385,13 @@ public class MainActivity extends Activity {
             }
         }), 8);
         Ui.add(root, md, 8);
+        return;
+        }
 
-        // ----- alerts -----
+        // ----- alerts + waking -----
+        if (pg == SP_WAKING) {
         if (!host && !guest) {
-            Ui.add(root, sectionTitle(t(R.string.sec_alerts)), 24);
+            Ui.add(root, sectionTitle(t(R.string.sec_alerts)), 8);
             LinearLayout ng = Ui.group(this);
             View alertSwitch = Ui.switchRow(this, t(R.string.alert_title), t(adv() ? R.string.alert_desc : R.string.s_alert_desc), prefs.monitor(), new Toggle.OnChange() {
                 public void on(boolean v) {
@@ -2420,8 +2455,10 @@ public class MainActivity extends Activity {
             }));
             Ui.add(root, wg, 8);
         }
+        return;
+        }
 
-        Ui.add(root, sectionTitle(t(R.string.sec_updates)), 24);
+        if (pg == SP_UPDATES) {
         // updates: look for a new version and install it over the current one - the account is kept
         LinearLayout up = Ui.group(this);
         LinearLayout upInfo = new LinearLayout(this);
@@ -2458,7 +2495,10 @@ public class MainActivity extends Activity {
         }
         Ui.add(root, up, 8);
         refreshUpdateViews();
+        return;
+        }
 
+        // ----- advanced page -----
         // backup server: used automatically when the main one (ntfy.sh) is down
         final boolean isHost = Prefs.MODE_HOST.equals(prefs.mode());
         LinearLayout bk = Ui.card(this);
@@ -2504,8 +2544,7 @@ public class MainActivity extends Activity {
             Ui.add(bk, Ui.tv(this, t(R.string.bak_active, act), 12, Ui.text2, false), 8);
         }
         // ----- advanced only: log, how it works, backup server -----
-        if (adv()) {
-            Ui.add(root, sectionTitle(t(R.string.adv_title)), 24);
+        {
             LinearLayout xg = Ui.group(this);
             Ui.addRow(xg, Ui.row(this, t(R.string.btn_log), null, new View.OnClickListener() {
                 public void onClick(View v) {
@@ -2521,22 +2560,58 @@ public class MainActivity extends Activity {
             Ui.add(root, bk, 12);
         }
 
+    }
+
+    /** The Settings menu: a short list of pages instead of one long scroll. */
+    private void settingsHub(boolean host, boolean guest) {
+        LinearLayout g = Ui.group(this);
+        Ui.addRow(g, hubRow(t(R.string.sec_account), guest ? t(R.string.guest_label) : t(R.string.account_line, prefs.user()), SP_ACCOUNT));
+        Ui.addRow(g, hubRow(t(R.string.sec_mode), null, SP_INTERFACE));
+        if (!host) Ui.addRow(g, hubRow(t(R.string.grp_waking), null, SP_WAKING));
+        Ui.addRow(g, hubRow(t(R.string.sec_updates), t(R.string.version_line, Updater.installedName(this)), SP_UPDATES));
+        if (adv()) Ui.addRow(g, hubRow(t(R.string.adv_title), null, SP_ADVANCED));
+        Ui.add(root, g, 16);
         Button out = Ui.button(this, t(R.string.btn_logout), 1);
         out.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 confirmLogout();
             }
         });
-        Ui.add(root, out, 28);
-        if (adv()) {
-            Button del = Ui.button(this, t(R.string.btn_delete_account), 2);
-            del.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    confirmDeleteAccount();
-                }
-            });
-            Ui.add(root, del, 12);
-        }
+        Ui.add(root, out, 24);
+    }
+
+    private View hubRow(String title, String sub, final int page) {
+        return Ui.row(this, title, sub, new View.OnClickListener() {
+            public void onClick(View v) {
+                settingsPage = page;
+                render();
+            }
+        });
+    }
+
+    /** Last safety step before deleting: the person has to type a word, so a stray tap cannot delete anything. */
+    private void askTypeToDelete() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(this, 20);
+        box.setPadding(pad, pad / 2, pad, 0);
+        Ui.add(box, body(t(R.string.del_type_msg, t(R.string.del_type_word))), 8);
+        final EditText word = Ui.input(this, t(R.string.del_type_word), false);
+        Ui.add(box, word, 10);
+        new Dlg(this)
+                .setTitle(t(R.string.del_type_title))
+                .setView(box)
+                .setNegativeButton(t(R.string.del_cancel), null)
+                .setPositiveButton(t(R.string.del_go), new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        if (word.getText().toString().trim().equalsIgnoreCase(t(R.string.del_type_word))) {
+                            doDeleteAccount();
+                        } else {
+                            toast(t(R.string.del_type_mismatch));
+                        }
+                    }
+                })
+                .show();
     }
 
     /** Explains what deleting the account does (it cannot be undone) and asks for confirmation. */
@@ -2550,7 +2625,7 @@ public class MainActivity extends Activity {
                 .setNegativeButton(t(R.string.del_cancel), null)
                 .setPositiveButton(t(R.string.del_go), new android.content.DialogInterface.OnClickListener() {
                     public void onClick(android.content.DialogInterface d, int w) {
-                        doDeleteAccount();
+                        askTypeToDelete();
                     }
                 })
                 .show();
