@@ -586,7 +586,7 @@ public class MainActivity extends Activity {
     private void foldSections() {
         if (settingsPick <= 0) settingsPick = R.string.sec_account;
         int[] ids = settingsPick == R.string.grp_prefs
-                ? new int[]{R.string.sec_alerts, R.string.sec_wake, R.string.sec_appearance}
+                ? new int[]{R.string.sec_mode, R.string.sec_alerts, R.string.sec_wake, R.string.sec_appearance}
                 : settingsPick == R.string.grp_app ? new int[]{R.string.sec_updates}
                 : new int[]{R.string.sec_account};
         boolean app = settingsPick == R.string.grp_app;
@@ -1189,6 +1189,11 @@ public class MainActivity extends Activity {
         return Ui.accent;
     }
 
+    /** True in Advanced mode: every technical detail is shown. Simple mode hides them. */
+    private boolean adv() {
+        return prefs.advanced();
+    }
+
     private void refreshHero() {
         if (power != null) {
             power.setStyle(heroColor(), Ui.accentText);
@@ -1196,7 +1201,7 @@ public class MainActivity extends Activity {
         }
         if (chain != null) {
             chain.setStates(linkBox, linkPc);
-            chain.setVisibility(!sending && linkBox == 2 && linkPc == 2 ? View.GONE : View.VISIBLE);
+            chain.setVisibility(!adv() || (!sending && linkBox == 2 && linkPc == 2) ? View.GONE : View.VISIBLE);
         }
         if (hintView != null) {
             String h;
@@ -1229,11 +1234,13 @@ public class MainActivity extends Activity {
                 stepNoteView[i].setText(stepNote[i]);
                 stepNoteView[i].setVisibility(stepNote[i].length() == 0 ? View.GONE : View.VISIBLE);
             }
-            stepsBox.setVisibility(any && (sending || !allOk) ? View.VISIBLE : View.GONE);
+            stepsBox.setVisibility(adv() && any && (sending || !allOk) ? View.VISIBLE : View.GONE);
         }
         if (detailBox != null) {
             boolean show = sending || lastResult.length() > 0 || lastTitle.length() > 0;
             for (int i = 0; i < 4; i++) if (stepState[i] != 0) show = true;
+            // simple mode: the card appears only for a result, or while waiting for the PC (it holds "Stop waiting")
+            if (!adv()) show = (sending && stepState[3] == 1) || lastResult.length() > 0 || lastTitle.length() > 0;
             detailBox.setVisibility(show ? View.VISIBLE : View.GONE);
         }
         if (stopLink != null) stopLink.setVisibility(sending && stepState[3] == 1 ? View.VISIBLE : View.GONE);
@@ -1273,7 +1280,8 @@ public class MainActivity extends Activity {
     private void showHome() {
         final boolean host = Prefs.MODE_HOST.equals(prefs.mode());
         header(t(R.string.app_name),
-                (prefs.guest() ? t(R.string.guest_label) : t(R.string.account_line, prefs.user())) + "  ·  " + (host ? t(R.string.mode_box) : t(R.string.mode_phone)),
+                adv() ? (prefs.guest() ? t(R.string.guest_label) : t(R.string.account_line, prefs.user())) + "  ·  " + (host ? t(R.string.mode_box) : t(R.string.mode_phone))
+                        : (host || prefs.guest() ? null : ""),   // simple mode: no technical line (the box status still uses this slot)
                 false, true);
         showUpdateBanner();
         if (host) showHostHome(); else showControllerHome();
@@ -1431,7 +1439,7 @@ public class MainActivity extends Activity {
 
     private void showControllerHome() {
         final boolean guest = prefs.guest();
-        if (!guest && prefs.key().length() == 0) {
+        if (adv() && !guest && prefs.key().length() == 0) {
             LinearLayout w = Ui.card(this);
             w.addView(Ui.tv(this, t(R.string.sec_off_phone), 13, Ui.warn, false));
             Ui.add(root, w, 16);
@@ -1460,7 +1468,7 @@ public class MainActivity extends Activity {
                 refreshPcStatus(true);
             }
         });
-        srow.addView(chk);
+        if (adv()) srow.addView(chk);
         sc.addView(srow);
         boxSub = Ui.tv(this, "", 12, Ui.text2, false);
         boxSub.setLineSpacing(0, 1.15f);
@@ -1611,7 +1619,7 @@ public class MainActivity extends Activity {
             Ui.add(mc, scan, 8);
             Ui.add(mc, nameIn, 10);
             Ui.add(mc, mac, 8);
-            Ui.add(mc, pcIp, 8);
+            if (adv()) Ui.add(mc, pcIp, 8);   // simple mode: the app finds the address by itself
             Button save = Ui.button(this, t(R.string.btn_save), 0);
             save.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
@@ -1736,10 +1744,12 @@ public class MainActivity extends Activity {
         String macLine = known.size() > 1 ? t(R.string.host_pcs, known.size())
                 : (known.size() == 1 ? t(R.string.host_mac, known.get(0).mac)
                 : (m.length() > 0 ? t(R.string.host_mac, m) : t(R.string.host_mac_none)));
-        Ui.add(card, body(macLine), 10);
-        Ui.add(card, body(t(R.string.host_sched, Schedule.decode(prefs.boxSched()).size())), 10);
-        Ui.add(card, Ui.tv(this, prefs.key().length() > 0 ? t(R.string.sec_on_box) : t(R.string.sec_off_box), 13,
-                prefs.key().length() > 0 ? Ui.ok : Ui.warn, false), 10);
+        if (adv()) {
+            Ui.add(card, body(macLine), 10);
+            Ui.add(card, body(t(R.string.host_sched, Schedule.decode(prefs.boxSched()).size())), 10);
+            Ui.add(card, Ui.tv(this, prefs.key().length() > 0 ? t(R.string.sec_on_box) : t(R.string.sec_off_box), 13,
+                    prefs.key().length() > 0 ? Ui.ok : Ui.warn, false), 10);
+        }
         Ui.add(root, card, 16);
 
         Button b1 = Ui.button(this, t(R.string.btn_battery), 1);
@@ -1756,7 +1766,7 @@ public class MainActivity extends Activity {
                 toast(t(R.string.done));
             }
         });
-        Ui.add(root, b2, 8);
+        if (adv()) Ui.add(root, b2, 8);
 
         final boolean hiddenNow = Stealth.isHidden(this);
         Button b3 = Ui.button(this, t(hiddenNow ? R.string.btn_show_icon : R.string.btn_hide_icon), 1);
@@ -2077,8 +2087,8 @@ public class MainActivity extends Activity {
 
         Ui.add(root, sectionTitle(t(R.string.sec_account)), 22);
         LinearLayout acc = Ui.card(this);
-        acc.addView(Ui.tv(this, (prefs.guest() ? t(R.string.guest_label) : t(R.string.account_line, prefs.user())) + "  ·  "
-                + (Prefs.MODE_HOST.equals(prefs.mode()) ? t(R.string.mode_box) : t(R.string.mode_phone)), 15, Ui.text, false));
+        acc.addView(Ui.tv(this, (prefs.guest() ? t(R.string.guest_label) : t(R.string.account_line, prefs.user()))
+                + (adv() ? "  ·  " + (Prefs.MODE_HOST.equals(prefs.mode()) ? t(R.string.mode_box) : t(R.string.mode_phone)) : ""), 15, Ui.text, false));
         if (Prefs.MODE_HOST.equals(prefs.mode()) && prefs.pairCode().length() == 12) {
             Button addPhone = Ui.button(this, t(R.string.btn_add_phone), 0);
             addPhone.setOnClickListener(new View.OnClickListener() {
@@ -2164,6 +2174,18 @@ public class MainActivity extends Activity {
         }
         Ui.add(root, acc, 8);
 
+        // Simple / Advanced: the user chooses how much of the app is shown
+        Ui.add(root, sectionTitle(t(R.string.sec_mode)), 22);
+        LinearLayout md = Ui.card(this);
+        Ui.add(md, Ui.segmented(this, new String[]{t(R.string.mode_simple), t(R.string.mode_advanced)}, adv() ? 1 : 0, new Ui.Pick() {
+            public void on(int i) {
+                prefs.setAdvanced(i == 1);
+                render();
+            }
+        }), 0);
+        Ui.add(md, body(t(adv() ? R.string.mode_desc_adv : R.string.mode_desc_simple)), 10);
+        Ui.add(root, md, 8);
+
         if (Prefs.MODE_CONTROLLER.equals(prefs.mode()) && !prefs.guest()) {
             Ui.add(root, sectionTitle(t(R.string.sec_alerts)), 22);
             LinearLayout al = Ui.card(this);
@@ -2183,7 +2205,7 @@ public class MainActivity extends Activity {
 
             Ui.add(root, sectionTitle(t(R.string.sec_wake)), 22);
             LinearLayout dr = Ui.card(this);
-            dr.addView(Ui.switchRow(this, t(R.string.direct_title), t(R.string.direct_desc), prefs.direct(), new Toggle.OnChange() {
+            if (adv()) dr.addView(Ui.switchRow(this, t(R.string.direct_title), t(R.string.direct_desc), prefs.direct(), new Toggle.OnChange() {
                 public void on(boolean v) {
                     prefs.setDirect(v);
                 }
@@ -2216,7 +2238,7 @@ public class MainActivity extends Activity {
                     render();
                 }
             });
-            Ui.add(dr, testBtn, 10);
+            if (adv()) Ui.add(dr, testBtn, 10);
             Button pinBtn = Ui.button(this, t(R.string.btn_shortcut), 1);
             pinBtn.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
@@ -2235,7 +2257,7 @@ public class MainActivity extends Activity {
                     render();
                 }
             });
-            tools.addView(gTest);
+            if (adv()) tools.addView(gTest);
             Button gPin = Ui.button(this, t(R.string.btn_shortcut), 1);
             gPin.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
@@ -2282,7 +2304,7 @@ public class MainActivity extends Activity {
         Ui.add(root, sectionTitle(t(R.string.sec_updates)), 22);
         // updates: look for a new version and install it over the current one - the account is kept
         LinearLayout up = Ui.card(this);
-        up.addView(Ui.tv(this, t(R.string.upd_current, Updater.installedName(this), Updater.installedCode(this)), 15, Ui.text, false));
+        up.addView(Ui.tv(this, adv() ? t(R.string.upd_current, Updater.installedName(this), Updater.installedCode(this)) : t(R.string.version_line, Updater.installedName(this)), 15, Ui.text, false));
         updStatus = body("");
         Ui.add(up, updStatus, 12);
         updBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
@@ -2361,12 +2383,12 @@ public class MainActivity extends Activity {
                 render();
             }
         });
-        Ui.add(advBox, lgBtn, 0);
+        if (adv()) Ui.add(advBox, lgBtn, 0);
         LinearLayout about = Ui.card(this);
         about.addView(Ui.tv(this, t(R.string.about_title), 16, Ui.text, true));
         Ui.add(about, body(t(R.string.about_text)), 8);
         Ui.add(advBox, about, 12);
-        Ui.add(advBox, bk, 12);
+        if (adv()) Ui.add(advBox, bk, 12);
         advBox.setVisibility(View.GONE);   // opened by the "Advanced" link
         Button out = Ui.button(this, t(R.string.btn_logout), 1);
         out.setOnClickListener(new View.OnClickListener() {
@@ -2387,7 +2409,7 @@ public class MainActivity extends Activity {
         LinearLayout moreRow = new LinearLayout(this);
         moreRow.setOrientation(LinearLayout.HORIZONTAL);
         moreRow.setGravity(Gravity.CENTER);
-        moreRow.addView(Ui.link(this, t(R.string.adv_title), new View.OnClickListener() {
+        moreRow.addView(Ui.link(this, t(adv() ? R.string.adv_title : R.string.btn_more_options), new View.OnClickListener() {
             public void onClick(View v) {
                 advBox.setVisibility(advBox.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
             }
@@ -3041,7 +3063,7 @@ public class MainActivity extends Activity {
                 color = Ui.text2;
                 text = t(R.string.box_unknown);
             }
-            if (boxCheckedAt > 0 && boxState != BOX_CHECKING && boxState != BOX_UNKNOWN) {
+            if (adv() && boxCheckedAt > 0 && boxState != BOX_CHECKING && boxState != BOX_UNKNOWN) {
                 String when = new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date(boxCheckedAt));
                 String line = t(R.string.box_checked_at, when);
                 sub = sub.length() > 0 ? sub + "\n" + line : line;

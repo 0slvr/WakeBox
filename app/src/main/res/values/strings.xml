@@ -552,4 +552,9 @@
     <string name="acct_err_pass_new">The password of a new account needs at least 8 characters</string>
     <string name="grp_prefs">Preferences</string>
     <string name="grp_app">App</string>
+    <string name="sec_mode">Mode</string>
+    <string name="mode_simple">Simple</string>
+    <string name="mode_advanced">Advanced</string>
+    <string name="mode_desc_simple">Only what you need: one button to wake your PC.</string>
+    <string name="mode_desc_adv">Shows every detail: connection steps, timings, tests, logs and server options.</string>
 </resources>

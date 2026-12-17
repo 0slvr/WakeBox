@@ -120,6 +120,10 @@ public class Prefs {
     public void setAccent(int i) { sp.edit().putInt("accent", i).commit(); }
     /** Wake straight from the phone when it is on the same Wi-Fi as the computer (no internet, no home box). */
     public boolean direct() { return sp.getBoolean("direct", true); }
+
+    /** Simple mode (default): only what a normal user needs. Advanced mode: every detail of the app. */
+    public boolean advanced() { return sp.getBoolean("adv_mode", false); }
+    public void setAdvanced(boolean v) { sp.edit().putBoolean("adv_mode", v).apply(); }
     public void setDirect(boolean v) { sp.edit().putBoolean("direct", v).commit(); }
     /** Which steps of the wake-on-LAN setup guide the user has ticked (ids joined by commas). */
     public boolean guideDone(String id) { return ("," + sp.getString("guide", "") + ",").contains("," + id + ","); }
