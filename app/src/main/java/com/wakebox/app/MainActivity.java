@@ -547,11 +547,9 @@ public class MainActivity extends Activity {
         list.addView(head);
 
         LinearLayout menu = Ui.card(this);
-        for (int id : new int[]{R.string.sec_account, R.string.sec_alerts, R.string.sec_wake,
-                R.string.sec_appearance, R.string.sec_updates}) {
+        for (int id : new int[]{R.string.sec_account, R.string.grp_prefs, R.string.grp_app}) {
             addMenuRow(menu, id, id);
         }
-        addMenuRow(menu, R.string.adv_title, 0);
         Ui.add(list, menu, 20);
         Button out = Ui.button(this, t(R.string.btn_logout), 1);
         out.setOnClickListener(new View.OnClickListener() {
@@ -584,34 +582,25 @@ public class MainActivity extends Activity {
         drawer = null;
     }
 
-    /** Settings is one card of rows; a row opens that section as its own page. */
+    /** Shows only the sections of the group picked in the side panel. */
     private void foldSections() {
-        boolean list = settingsPick < 0, more = settingsPick == 0;
-        String picked = settingsPick > 0 ? t(settingsPick).toUpperCase(java.util.Locale.getDefault()) : "";
-        LinearLayout menu = Ui.card(this);
+        if (settingsPick <= 0) settingsPick = R.string.sec_account;
+        int[] ids = settingsPick == R.string.grp_prefs
+                ? new int[]{R.string.sec_alerts, R.string.sec_wake, R.string.sec_appearance}
+                : settingsPick == R.string.grp_app ? new int[]{R.string.sec_updates}
+                : new int[]{R.string.sec_account};
+        boolean app = settingsPick == R.string.grp_app;
         for (int i = 1; i < root.getChildCount(); i++) {
             View child = root.getChildAt(i);
             if ("section".equals(child.getTag()) && i + 1 < root.getChildCount()) {
                 final String name = ((TextView) child).getText().toString();
-                for (int id : new int[]{R.string.sec_account, R.string.sec_alerts, R.string.sec_wake,
-                        R.string.sec_appearance, R.string.sec_updates}) {
-                    if (name.equals(t(id).toUpperCase(java.util.Locale.getDefault()))) addMenuRow(menu, id, id);
-                }
-                boolean mine = name.equals(picked);
-                child.setVisibility(View.GONE);
+                boolean mine = false;
+                for (int id : ids) mine |= name.equals(t(id).toUpperCase(java.util.Locale.getDefault()));
+                child.setVisibility(mine && ids.length > 1 ? View.VISIBLE : View.GONE);
                 root.getChildAt(++i).setVisibility(mine ? View.VISIBLE : View.GONE);
-            } else if ("logout".equals(child.getTag())) {
-                child.setVisibility(list ? View.VISIBLE : View.GONE);
-            } else if ("more".equals(child.getTag()) || !more) {
+            } else if (!app || "logout".equals(child.getTag())) {
                 child.setVisibility(View.GONE);
             }
-        }
-        if (list) {
-            addMenuRow(menu, R.string.adv_title, 0);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.topMargin = Ui.dp(this, 16);
-            root.addView(menu, 1, lp);
         }
     }
 
@@ -1302,7 +1291,7 @@ public class MainActivity extends Activity {
         Button go = Ui.button(this, t(R.string.upd_banner_btn), 1);
         go.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                settingsPick = R.string.sec_updates;
+                settingsPick = R.string.grp_app;
                 screen = SCREEN_SETTINGS;
                 render();
             }
@@ -2084,7 +2073,7 @@ public class MainActivity extends Activity {
     // ---------------- settings ----------------
 
     private void showSettings() {
-        header(t(settingsPick > 0 ? settingsPick : settingsPick == 0 ? R.string.adv_title : R.string.settings), null, true, false);
+        header(t(settingsPick > 0 ? settingsPick : R.string.sec_account), null, true, false);
 
         Ui.add(root, sectionTitle(t(R.string.sec_account)), 22);
         LinearLayout acc = Ui.card(this);
@@ -2378,7 +2367,7 @@ public class MainActivity extends Activity {
         Ui.add(about, body(t(R.string.about_text)), 8);
         Ui.add(advBox, about, 12);
         Ui.add(advBox, bk, 12);
-        advBox.setVisibility(settingsPick == 0 ? View.VISIBLE : View.GONE);
+        advBox.setVisibility(View.GONE);   // opened by the "Advanced" link
         Button out = Ui.button(this, t(R.string.btn_logout), 1);
         out.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {

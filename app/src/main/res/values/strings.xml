@@ -550,4 +550,6 @@
     <string name="btn_stop_wait">Stop waiting</string>
     <string name="wake_confirm">Wake the computer now?</string>
     <string name="acct_err_pass_new">The password of a new account needs at least 8 characters</string>
+    <string name="grp_prefs">Preferences</string>
+    <string name="grp_app">App</string>
 </resources>

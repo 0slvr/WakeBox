@@ -544,4 +544,6 @@
     <string name="btn_stop_wait">إيقاف الانتظار</string>
     <string name="wake_confirm">تشغّل الحاسبة هسه؟</string>
     <string name="acct_err_pass_new">كلمة سر الحساب الجديد لازم تكون 8 أحرف على الأقل</string>
+    <string name="grp_prefs">التفضيلات</string>
+    <string name="grp_app">التطبيق</string>
 </resources>
