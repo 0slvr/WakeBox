@@ -125,8 +125,8 @@ public class Ui {
             View line = new View(c);
             line.setBackgroundColor(stroke);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1);
-            lp.leftMargin = dp(c, 18);
-            lp.rightMargin = dp(c, 18);
+            lp.leftMargin = dp(c, 20);
+            lp.rightMargin = dp(c, 20);
             group.addView(line, lp);
         }
         group.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -137,8 +137,8 @@ public class Ui {
         LinearLayout row = new LinearLayout(c);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(c, 18), dp(c, 15), dp(c, 18), dp(c, 15));
-        row.setMinimumHeight(dp(c, 58));
+        row.setPadding(dp(c, 20), dp(c, 14), dp(c, 20), dp(c, 14));
+        row.setMinimumHeight(dp(c, 64));
         LinearLayout col = new LinearLayout(c);
         col.setOrientation(LinearLayout.VERTICAL);
         col.addView(tv(c, title, 16, text, false));
@@ -153,13 +153,19 @@ public class Ui {
         row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         if (l != null) {
             row.addView(tv(c, rtl(c) ? "\u2039" : "\u203A", 26, text2, false));
-            StateListDrawable sld = new StateListDrawable();
-            sld.addState(new int[]{android.R.attr.state_pressed}, rounded(c, card2, 0, 0, 0));
-            sld.addState(new int[]{}, rounded(c, 0, 0, 0, 0));
-            setBg(row, sld);
+            pressable(row);
             row.setOnClickListener(l);
         }
         return row;
+    }
+
+    /** Transparent background that turns grey while the finger is down (rows, text actions inside a list card). */
+    public static void pressable(View v) {
+        Context c = v.getContext();
+        StateListDrawable sld = new StateListDrawable();
+        sld.addState(new int[]{android.R.attr.state_pressed}, rounded(c, card2, 0, 0, 0));
+        sld.addState(new int[]{}, rounded(c, 0, 0, 0, 0));
+        setBg(v, sld);
     }
 
     /** Rounded pill used to pick one item from a short row (for example the computer to wake). */
@@ -228,7 +234,7 @@ public class Ui {
         row.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout col = new LinearLayout(c);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.addView(tv(c, title, 15, text, true));
+        col.addView(tv(c, title, 16, text, false));
         if (desc != null && desc.length() > 0) {
             TextView d = tv(c, desc, 13, text2, false);
             d.setLineSpacing(0, 1.15f);

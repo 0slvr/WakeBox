@@ -557,7 +557,7 @@
     <string name="s_manual_mac">أكتب العنوان بنفسي</string>
     <string name="s_need_scan">اضغط «ابحث عن جهازي تلقائياً» أول.</string>
     <string name="s_no_pc">ما أضفت جهاز لسه. اضغط «ابحث عن جهازي تلقائياً».</string>
-    <string name="s_ready">جاهز</string>
+    <string name="s_ready">جهاز البيت جاهز</string>
     <string name="s_box_off">جهاز البيت مطفّى</string>
     <string name="s_box_hint">تأكد إنه شغّال وعليه إنترنت.</string>
     <string name="s_setup_title">يحتاج إعداد</string>

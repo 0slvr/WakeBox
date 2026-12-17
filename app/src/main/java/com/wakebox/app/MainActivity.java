@@ -90,7 +90,7 @@ public class MainActivity extends Activity {
     // updates
     private TextView updStatus;
     private ProgressBar updBar;
-    private Button updBtn;
+    private TextView updBtn;
     private boolean autoInstall = false;   // the user pressed "Download and install": install as soon as the file is ready
     private boolean bannerShown = false;
 
@@ -657,12 +657,17 @@ public class MainActivity extends Activity {
         else if (pairStep == 4) accountCard(false);
         else pairChooseCard();
 
+        if (pairStep == 0) {
+            TextView ll = Ui.tv(this, t(R.string.lang_title), 13, Ui.text2, true);
+            ll.setGravity(Gravity.CENTER);
+            Ui.add(root, ll, 22);
+        }
         Ui.add(root, Ui.segmented(this, Lang.NAMES, Lang.index(this), new Ui.Pick() {
             public void on(int i) {
                 Lang.set(MainActivity.this, Lang.CODES[i]);
                 recreate();
             }
-        }), 18);
+        }), pairStep == 0 ? 6 : 18);
         if (pairStep == 0) {
             // choose Simple or Advanced before anything else: it changes how the whole app looks
             TextView ml = Ui.tv(this, t(R.string.sec_mode), 13, Ui.text2, true);
@@ -832,14 +837,13 @@ public class MainActivity extends Activity {
         card.addView(Ui.tv(this, t(R.string.pair_title), 18, Ui.text, true));
         Ui.add(card, body(t(R.string.pair_intro)), 8);
 
-        Button box = Ui.button(this, t(adv() ? R.string.pair_btn_box : R.string.s_pair_box), 0);
+        Button box = Ui.button(this, t(adv() ? R.string.pair_btn_box : R.string.s_pair_box), 1);
         box.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 pairStep = 1;
                 render();
             }
         });
-        Ui.add(card, box, 18);
 
         Button phone = Ui.button(this, t(adv() ? R.string.pair_btn_phone : R.string.s_pair_phone), 0);
         phone.setOnClickListener(new View.OnClickListener() {
@@ -848,7 +852,8 @@ public class MainActivity extends Activity {
                 render();
             }
         });
-        Ui.add(card, phone, 12);
+        Ui.add(card, phone, 18);
+        Ui.add(card, box, 12);
 
         if (!adv() && !loginMore) {
             // simple mode: only the two basic choices; account and guest start are one tap further
@@ -1471,7 +1476,10 @@ public class MainActivity extends Activity {
         }
     }
 
+    private LinearLayout simpleGroup;   // simple home: the card holding Edit / Add / Setup guide
+
     private void showControllerHome() {
+        simpleGroup = null;
         final boolean guest = prefs.guest();
         if (adv() && !guest && prefs.key().length() == 0) {
             LinearLayout w = Ui.card(this);
@@ -1772,13 +1780,22 @@ public class MainActivity extends Activity {
         Ui.add(root, mc, 8);
         }
 
-        TextView help = Ui.link(this, t(R.string.btn_guide), new View.OnClickListener() {
+        View.OnClickListener openHelp = new View.OnClickListener() {
             public void onClick(View v) {
                 openGuide();
             }
-        });
-        help.setGravity(Gravity.CENTER);
-        Ui.add(root, help, 16);
+        };
+        if (adv()) {
+            TextView help = Ui.link(this, t(R.string.btn_guide), openHelp);
+            help.setGravity(Gravity.CENTER);
+            Ui.add(root, help, 16);
+        } else {
+            if (simpleGroup == null) {
+                simpleGroup = Ui.group(this);
+                Ui.add(root, simpleGroup, 24);
+            }
+            Ui.addRow(simpleGroup, Ui.row(this, t(R.string.btn_guide), null, openHelp));
+        }
         refreshPcStatus(false);
 
         refreshBox();
@@ -1817,22 +1834,20 @@ public class MainActivity extends Activity {
             hs.addView(chips);
             Ui.add(root, hs, 24);
         }
-        LinearLayout acts = new LinearLayout(this);
-        acts.setOrientation(LinearLayout.HORIZONTAL);
-        acts.setGravity(Gravity.CENTER);
-        acts.addView(Ui.link(this, t(R.string.btn_pc_edit), new View.OnClickListener() {
+        simpleGroup = Ui.group(this);
+        Ui.addRow(simpleGroup, Ui.row(this, t(R.string.btn_pc_edit), prefs.pcName(), new View.OnClickListener() {
             public void onClick(View v) {
                 pcEdit = prefs.pcSel();
                 render();
             }
         }));
-        acts.addView(Ui.link(this, t(R.string.btn_pc_add_short), new View.OnClickListener() {
+        Ui.addRow(simpleGroup, Ui.row(this, t(R.string.btn_pc_add_short), null, new View.OnClickListener() {
             public void onClick(View v) {
                 pcEdit = -2;
                 render();
             }
         }));
-        Ui.add(root, acts, 12);
+        Ui.add(root, simpleGroup, 24);
     }
 
     private void showHostHome() {
@@ -2336,7 +2351,7 @@ public class MainActivity extends Activity {
                     toast(t(v ? R.string.alert_enabled : R.string.alert_disabled));
                 }
             });
-            alertSwitch.setPadding(Ui.dp(this, 18), Ui.dp(this, 16), Ui.dp(this, 18), Ui.dp(this, 16));
+            alertSwitch.setPadding(Ui.dp(this, 20), Ui.dp(this, 14), Ui.dp(this, 20), Ui.dp(this, 14));
             Ui.addRow(ng, alertSwitch);
             Ui.add(root, ng, 8);
         }
@@ -2352,7 +2367,7 @@ public class MainActivity extends Activity {
                             prefs.setDirect(v);
                         }
                     });
-                    directSwitch.setPadding(Ui.dp(this, 18), Ui.dp(this, 16), Ui.dp(this, 18), Ui.dp(this, 16));
+                    directSwitch.setPadding(Ui.dp(this, 20), Ui.dp(this, 14), Ui.dp(this, 20), Ui.dp(this, 14));
                     Ui.addRow(wg, directSwitch);
                 }
                 Ui.addRow(wg, Ui.row(this, t(R.string.sched_btn), null, new View.OnClickListener() {
@@ -2389,28 +2404,38 @@ public class MainActivity extends Activity {
 
         Ui.add(root, sectionTitle(t(R.string.sec_updates)), 24);
         // updates: look for a new version and install it over the current one - the account is kept
-        LinearLayout up = Ui.card(this);
-        up.addView(Ui.tv(this, adv() ? t(R.string.upd_current, Updater.installedName(this), Updater.installedCode(this)) : t(R.string.version_line, Updater.installedName(this)), 15, Ui.text, false));
+        LinearLayout up = Ui.group(this);
+        LinearLayout upInfo = new LinearLayout(this);
+        upInfo.setOrientation(LinearLayout.VERTICAL);
+        upInfo.setPadding(Ui.dp(this, 20), Ui.dp(this, 16), Ui.dp(this, 20), Ui.dp(this, 16));
+        upInfo.addView(Ui.tv(this, adv() ? t(R.string.upd_current, Updater.installedName(this), Updater.installedCode(this)) : t(R.string.version_line, Updater.installedName(this)), 16, Ui.text, false));
         updStatus = body("");
-        Ui.add(up, updStatus, 12);
+        Ui.add(upInfo, updStatus, 4);
         updBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         updBar.setMax(100);
         if (Build.VERSION.SDK_INT >= 21) updBar.setProgressTintList(ColorStateList.valueOf(Ui.accent));
         updBar.setVisibility(View.GONE);
-        Ui.add(up, updBar, 8);
-        updBtn = Ui.button(this, "", 1);
+        Ui.add(upInfo, updBar, 10);
+        Ui.addRow(up, upInfo);
+        updBtn = Ui.tv(this, "", 16, Ui.accent, true);
+        updBtn.setGravity(Gravity.CENTER_VERTICAL);
+        updBtn.setMinHeight(Ui.dp(this, 64));
+        updBtn.setPadding(Ui.dp(this, 20), Ui.dp(this, 14), Ui.dp(this, 20), Ui.dp(this, 14));
+        Ui.pressable(updBtn);
         updBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 onUpdateButton();
             }
         });
-        Ui.add(up, updBtn, 10);
+        Ui.addRow(up, updBtn);
         if (Updater.configured(this)) {
-            Ui.add(up, Ui.switchRow(this, t(R.string.upd_auto_title), null, prefs.autoUpdate(), new Toggle.OnChange() {
+            View autoSwitch = Ui.switchRow(this, t(R.string.upd_auto_title), null, prefs.autoUpdate(), new Toggle.OnChange() {
                 public void on(boolean v) {
                     prefs.setAutoUpdate(v);
                 }
-            }), 18);
+            });
+            autoSwitch.setPadding(Ui.dp(this, 20), Ui.dp(this, 14), Ui.dp(this, 20), Ui.dp(this, 14));
+            Ui.addRow(up, autoSwitch);
         }
         Ui.add(root, up, 8);
         refreshUpdateViews();

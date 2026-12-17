@@ -563,7 +563,7 @@
     <string name="s_manual_mac">Enter the address myself</string>
     <string name="s_need_scan">Tap “Find my PC automatically” first.</string>
     <string name="s_no_pc">No computer added yet. Tap “Find my PC automatically”.</string>
-    <string name="s_ready">Ready</string>
+    <string name="s_ready">Home box ready</string>
     <string name="s_box_off">The box at home is off</string>
     <string name="s_box_hint">Make sure it is plugged in and has internet.</string>
     <string name="s_setup_title">Setup needed</string>
