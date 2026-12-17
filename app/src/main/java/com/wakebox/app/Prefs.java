@@ -31,17 +31,6 @@ public class Prefs {
         if (topic().length() > 0) AccountSafe.snapshot(appCtx, sp);
     }
 
-    // ---- updates (see Updater). These keys are only ever written by the updater; logout leaves them alone. ----
-
-    /** Look for a new version on our own now and then (default on). */
-    public boolean autoUpdate() { return sp.getBoolean("upd_auto", true); }
-    public void setAutoUpdate(boolean v) { sp.edit().putBoolean("upd_auto", v).commit(); }
-    public long updCheckedAt() { return sp.getLong("upd_checked", 0); }
-    public void setUpdCheckedAt(long t) { sp.edit().putLong("upd_checked", t).commit(); }
-    /** The newest release found so far, as JSON ("" = none). */
-    public String updInfo() { return sp.getString("upd_info", ""); }
-    public void setUpdInfo(String j) { sp.edit().putString("upd_info", j).commit(); }
-
     /** Signing key made from the password at login ("" if logged in before secure mode existed). */
     public String key() { return sp.getString("key", ""); }
     public void setKey(String k) { sp.edit().putString("key", k).commit(); AccountSafe.snapshot(appCtx, sp); }

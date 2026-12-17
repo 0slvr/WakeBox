@@ -4,12 +4,11 @@ plugins {
 
 // Filled in by GitHub Actions (see .github/workflows/build.yml). A local build just gets the defaults.
 def runNumber = System.getenv("GITHUB_RUN_NUMBER")
-def repoSlug = System.getenv("GITHUB_REPOSITORY") ?: (project.findProperty("repoSlug") ?: "")
 def keystoreFile = System.getenv("KEYSTORE_FILE")
 
 android {
     namespace 'com.wakebox.app'
-    compileSdk 34
+    compileSdk 36
 
     buildFeatures {
         buildConfig true
@@ -20,13 +19,11 @@ android {
         // 21 (Android 5.0): the native Google sign-in libraries (Credential Manager) need it. Devices below 21 can no
         // longer install this version; they keep working on the previous one.
         minSdk 21
-        targetSdk 34
+        targetSdk 36
         // Every release gets a higher build number than the one before it. That is what lets an update be
         // installed OVER the old app (keeping the user's account) and lets the app know a newer one exists.
         versionCode runNumber ? 100 + runNumber.toInteger() : 11
         versionName "2.1"
-        // "owner/repo" whose GitHub releases hold the updates (empty = in-app updates are off in this build)
-        resValue "string", "update_repo", repoSlug
         // Google OAuth client secret: comes from the GOOGLE_CLIENT_SECRET environment variable (GitHub secret),
         // never written in the source code. Empty when building locally without it.
         buildConfigField "String", "GOOGLE_CLIENT_SECRET", "\"${System.getenv('GOOGLE_CLIENT_SECRET') ?: ''}\""

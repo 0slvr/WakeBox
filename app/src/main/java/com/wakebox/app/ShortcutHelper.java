@@ -26,13 +26,7 @@ public class ShortcutHelper {
         if (Build.VERSION.SDK_INT >= 26) {
             return pinModern(c, target, label);
         }
-        Intent add = new Intent("com.android.launcher.action.INSTALL_SHORTCUT");
-        add.putExtra(Intent.EXTRA_SHORTCUT_INTENT, target);
-        add.putExtra(Intent.EXTRA_SHORTCUT_NAME, label);
-        Bitmap b = icon(c);
-        if (b != null) add.putExtra(Intent.EXTRA_SHORTCUT_ICON, b);
-        c.sendBroadcast(add);
-        return true;
+        return false;   // Android 5-7: the old launcher broadcast needs an exported activity, which we do not allow
     }
 
     private static boolean pinModern(Context c, Intent target, String label) {

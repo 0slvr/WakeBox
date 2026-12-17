@@ -11,8 +11,6 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />
 
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.wifi" android:required="false" />
@@ -29,7 +27,13 @@
 
         <activity
             android:name=".MainActivity"
-            android:exported="true" />
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
 
         <!-- Phone only: scans the QR code shown on the home box -->
         <activity
@@ -37,22 +41,9 @@
             android:exported="false"
             android:screenOrientation="portrait" />
 
-        <!-- The launcher icon lives in an alias so it can be hidden on the home box (see Stealth.java) -->
-        <activity-alias
-            android:name=".Launcher"
-            android:targetActivity=".MainActivity"
-            android:enabled="true"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
         <activity
             android:name=".WakeActivity"
-            android:exported="true"
+            android:exported="false"
             android:excludeFromRecents="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
@@ -80,11 +71,6 @@
             android:name=".MonitorJob"
             android:exported="true"
             android:permission="android.permission.BIND_JOB_SERVICE" />
-
-        <!-- Android's installer reports back here after an in-app update (see Updater.java) -->
-        <receiver
-            android:name=".UpdateReceiver"
-            android:exported="false" />
 
         <receiver
             android:name=".WatchdogReceiver"

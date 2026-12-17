@@ -111,12 +111,6 @@ public class MainActivity extends Activity {
     private final TextView[] stepNoteView = new TextView[4];
     private long boxMs = 0;
 
-    // updates
-    private TextView updStatus;
-    private ProgressBar updBar;
-    private TextView updBtn;
-    private boolean autoInstall = false;   // the user pressed "Download and install": install as soon as the file is ready
-    private boolean bannerShown = false;
 
     // home box status (controller only)
     private static final int BOX_UNKNOWN = 0;
@@ -196,6 +190,7 @@ public class MainActivity extends Activity {
         root.setPadding(p, p, p, p);
         sv.addView(root, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         setContentView(sv);
+        Ui.insets(sv, true, true);
         applyBars();
         render();
         syncFromAccount();
@@ -232,15 +227,6 @@ public class MainActivity extends Activity {
             ui.removeCallbacks(autoCheck);
             ui.postDelayed(autoCheck, AUTO_MS);
         }
-        Updater.setListener(new Updater.Listener() {
-            public void changed() {
-                onUpdateChanged();
-            }
-        });
-        if (prefs.loggedIn()) {
-            Updater.autoCheckIfDue(this);
-            onUpdateChanged();   // the installer may have finished or been cancelled while we were away
-        }
     }
 
     @Override
@@ -248,7 +234,6 @@ public class MainActivity extends Activity {
         super.onPause();
         ui.removeCallbacks(autoCheck);
         stopInvites();
-        Updater.setListener(null);
         prefs.snapshot();   // keep the private safety copy of the account up to date
     }
 
@@ -450,9 +435,6 @@ public class MainActivity extends Activity {
         retryLink = null;
         stopLink = null;
         boxCard = null;
-        updStatus = null;
-        updBar = null;
-        updBtn = null;
         if (!prefs.loggedIn() || boxPairing) showLogin();
         else if (screen == SCREEN_LOG) showLog();
         else if (screen == SCREEN_TEST) showTest();
@@ -1352,158 +1334,7 @@ public class MainActivity extends Activity {
                 adv() ? (prefs.guest() ? t(R.string.guest_label) : t(R.string.account_line, prefs.user())) + "  ·  " + (host ? t(R.string.mode_box) : t(R.string.mode_phone))
                         : (host || prefs.guest() ? null : ""),   // simple mode: no technical line (the box status still uses this slot)
                 false, true);
-        showUpdateBanner();
         if (host) showHostHome(); else showControllerHome();
-    }
-
-    // ---------------- updates ----------------
-
-    /** On the home screen: a short note when a newer version is waiting. */
-    private void showUpdateBanner() {
-        Updater.Info in = Updater.newer(this);
-        bannerShown = in != null;
-        if (in == null) return;
-        LinearLayout b = Ui.card(this);
-        b.addView(Ui.tv(this, t(R.string.upd_banner, in.name), 15, Ui.accent, true));
-        Button go = Ui.button(this, t(R.string.upd_banner_btn), 1);
-        go.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                settingsPage = SP_UPDATES;
-                screen = SCREEN_SETTINGS;
-                render();
-            }
-        });
-        Ui.add(b, go, 10);
-        Ui.add(root, b, 12);
-    }
-
-    private void onUpdateChanged() {
-        if (!prefs.loggedIn()) return;
-        if (autoInstall && Updater.state == Updater.ST_READY) {
-            autoInstall = false;
-            startInstall();
-        }
-        if (Updater.state == Updater.ST_IDLE && Updater.error != Updater.ERR_NONE) autoInstall = false;
-        if (screen == SCREEN_SETTINGS) {
-            refreshUpdateViews();
-        } else if (screen == SCREEN_HOME && (Updater.newer(this) != null) != bannerShown) {
-            render();
-        }
-    }
-
-    private void startInstall() {
-        final Context app = getApplicationContext();
-        new Thread(new Runnable() {
-            public void run() {
-                final int r = Updater.install(app);
-                ui.post(new Runnable() {
-                    public void run() {
-                        if (r == Updater.ERR_PERM) {
-                            // Android 8+: the user has to allow this app to install apps, once
-                            toast(t(R.string.upd_err_perm));
-                            try {
-                                Intent pi = Updater.permissionIntent(MainActivity.this);
-                                if (pi != null) startActivity(pi);
-                            } catch (Exception e) {
-                                toast(t(R.string.upd_err_perm_manual));
-                            }
-                        }
-                        refreshUpdateViews();
-                    }
-                });
-            }
-        }).start();
-    }
-
-    private String updErrorText() {
-        switch (Updater.error) {
-            case Updater.ERR_NOREPO: return t(R.string.upd_err_norepo);
-            case Updater.ERR_NET: return t(R.string.upd_err_net);
-            case Updater.ERR_RATE: return t(R.string.upd_err_rate);
-            case Updater.ERR_NOREL: return t(R.string.upd_err_norel);
-            case Updater.ERR_NOAPK: return t(R.string.upd_err_noapk);
-            case Updater.ERR_DOWNLOAD: return t(R.string.upd_err_download);
-            case Updater.ERR_CORRUPT: return t(R.string.upd_err_corrupt);
-            case Updater.ERR_BADAPK: return t(R.string.upd_err_badapk);
-            case Updater.ERR_PKG: return t(R.string.upd_err_pkg);
-            case Updater.ERR_OLD: return t(R.string.upd_err_old);
-            case Updater.ERR_SIG: return t(R.string.upd_err_sig);
-            case Updater.ERR_PERM: return t(R.string.upd_err_perm);
-            case Updater.ERR_INSTALL: return t(R.string.upd_err_install, Updater.errorDetail);
-            case Updater.ERR_CANCELLED: return t(R.string.upd_cancelled);
-            default: return "";
-        }
-    }
-
-    /** Shows the current state of the updater (it can change while the screen is open, so this redraws in place). */
-    private void refreshUpdateViews() {
-        if (updStatus == null || updBtn == null) return;
-        int st = Updater.state;
-        Updater.Info in = Updater.newer(this);
-        StringBuilder sb = new StringBuilder();
-        String btn;
-        boolean enabled = true;
-        boolean ready = false;
-        if (!Updater.configured(this)) {
-            sb.append(t(R.string.upd_err_norepo));
-            btn = t(R.string.upd_btn_check);
-            enabled = false;
-        } else if (st == Updater.ST_CHECKING) {
-            sb.append(t(R.string.upd_checking));
-            btn = t(R.string.upd_btn_wait);
-            enabled = false;
-        } else if (st == Updater.ST_DOWNLOADING) {
-            sb.append(t(R.string.upd_downloading, Updater.percent));
-            btn = t(R.string.upd_btn_wait);
-            enabled = false;
-        } else if (st == Updater.ST_INSTALLING) {
-            sb.append(t(R.string.upd_installing));
-            btn = t(R.string.upd_btn_wait);
-            enabled = false;
-        } else if (st == Updater.ST_READY) {
-            if (Updater.error != Updater.ERR_NONE) sb.append(updErrorText()).append("\n\n");
-            sb.append(t(R.string.upd_ready));
-            btn = t(R.string.upd_btn_install);
-        } else {
-            if (Updater.error != Updater.ERR_NONE) sb.append(updErrorText()).append("\n\n");
-            if (in != null) {
-                sb.append(t(R.string.upd_available, in.name));
-                if (in.notes.length() > 0) {
-                    String n = in.notes.length() > 600 ? in.notes.substring(0, 600) + "…" : in.notes;
-                    sb.append("\n\n").append(t(R.string.upd_notes_title)).append("\n").append(n);
-                }
-                btn = t(R.string.upd_btn_download);
-            } else {
-                long at = prefs.updCheckedAt();
-                if (Updater.upToDate) sb.append(t(R.string.upd_latest));
-                else if (at > 0) sb.append(t(R.string.upd_checked_ago, BoxAgo.of(this, System.currentTimeMillis() - at)));
-                else sb.append(t(R.string.upd_never));
-                btn = t(R.string.upd_btn_check);
-            }
-        }
-        updStatus.setText(sb.toString());
-        updBtn.setText(btn);
-        updBtn.setEnabled(enabled);
-        updBtn.setAlpha(enabled ? 1f : 0.5f);
-        if (updBar != null) {
-            boolean dl = st == Updater.ST_DOWNLOADING;
-            updBar.setVisibility(dl ? View.VISIBLE : View.GONE);
-            updBar.setProgress(Updater.percent);
-        }
-    }
-
-    private void onUpdateButton() {
-        int st = Updater.state;
-        if (st == Updater.ST_READY) {
-            startInstall();
-        } else if (st == Updater.ST_IDLE) {
-            if (Updater.newer(this) != null) {
-                autoInstall = true;           // download, then go straight to the installer
-                Updater.startDownload(this);
-            } else {
-                Updater.startCheck(this);
-            }
-        }
     }
 
     private LinearLayout simpleGroup;   // simple home: the card holding Edit / Add / Setup guide
@@ -1931,20 +1762,6 @@ public class MainActivity extends Activity {
             }
         });
         if (adv()) Ui.add(root, b2, 8);
-
-        final boolean hiddenNow = Stealth.isHidden(this);
-        Button b3 = Ui.button(this, t(hiddenNow ? R.string.btn_show_icon : R.string.btn_hide_icon), 1);
-        b3.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                Stealth.setHidden(MainActivity.this, !hiddenNow);
-                toast(t(hiddenNow ? R.string.icon_shown : R.string.icon_hidden));
-                render();
-            }
-        });
-        if (adv()) {
-            Ui.add(root, b3, 8);
-            Ui.add(root, body(t(R.string.hide_hint)), 8);
-        }
     }
 
     /** Android 13+: asks the system to add the wake tile to the Quick Settings panel (the user confirms). */
@@ -2249,7 +2066,7 @@ public class MainActivity extends Activity {
     // ---------------- settings ----------------
 
     private void showSettings() {
-        updStatus = null; updBtn = null; updBar = null; bakOut = null;
+        bakOut = null;
         final int pg = (settingsPage == SP_ADVANCED && !adv()) ? SP_HUB : settingsPage;
         int titleId = pg == SP_ACCOUNT ? R.string.sec_account
                 : pg == SP_INTERFACE ? R.string.sec_mode
@@ -2453,42 +2270,26 @@ public class MainActivity extends Activity {
         }
 
         if (pg == SP_UPDATES) {
-        // updates: look for a new version and install it over the current one - the account is kept
+        // about: version only (updates come through Google Play)
         LinearLayout up = Ui.group(this);
         LinearLayout upInfo = new LinearLayout(this);
         upInfo.setOrientation(LinearLayout.VERTICAL);
         upInfo.setPadding(Ui.dp(this, 20), Ui.dp(this, 16), Ui.dp(this, 20), Ui.dp(this, 16));
-        upInfo.addView(Ui.tv(this, adv() ? t(R.string.upd_current, Updater.installedName(this), Updater.installedCode(this)) : t(R.string.version_line, Updater.installedName(this)), 16, Ui.text, false));
-        updStatus = body("");
-        Ui.add(upInfo, updStatus, 4);
-        updBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        updBar.setMax(100);
-        if (Build.VERSION.SDK_INT >= 21) updBar.setProgressTintList(ColorStateList.valueOf(Ui.accent));
-        updBar.setVisibility(View.GONE);
-        Ui.add(upInfo, updBar, 10);
+        upInfo.addView(Ui.tv(this, adv() ? t(R.string.upd_current, AppInfo.installedName(this), AppInfo.installedCode(this)) : t(R.string.version_line, AppInfo.installedName(this)), 16, Ui.text, false));
         Ui.addRow(up, upInfo);
-        updBtn = Ui.tv(this, "", 16, Ui.accent, true);
-        updBtn.setGravity(Gravity.CENTER_VERTICAL);
-        updBtn.setMinHeight(Ui.dp(this, 64));
-        updBtn.setPadding(Ui.dp(this, 20), Ui.dp(this, 14), Ui.dp(this, 20), Ui.dp(this, 14));
-        Ui.pressable(updBtn);
-        updBtn.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                onUpdateButton();
-            }
-        });
-        Ui.addRow(up, updBtn);
-        if (Updater.configured(this)) {
-            View autoSwitch = Ui.switchRow(this, t(R.string.upd_auto_title), null, prefs.autoUpdate(), new Toggle.OnChange() {
-                public void on(boolean v) {
-                    prefs.setAutoUpdate(v);
+        final String projectUrl = getString(R.string.project_url).trim();
+        if (projectUrl.startsWith("https://")) {
+            Ui.addRow(up, Ui.row(this, t(R.string.link_project), null, new View.OnClickListener() {
+                public void onClick(View v) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(projectUrl)));
+                    } catch (Exception e) {
+                        toast(projectUrl);
+                    }
                 }
-            });
-            autoSwitch.setPadding(Ui.dp(this, 20), Ui.dp(this, 14), Ui.dp(this, 20), Ui.dp(this, 14));
-            Ui.addRow(up, autoSwitch);
+            }));
         }
         Ui.add(root, up, 8);
-        refreshUpdateViews();
         return;
         }
 
@@ -2572,7 +2373,7 @@ public class MainActivity extends Activity {
         Ui.addRow(g, hubRow(t(R.string.sec_account), guest ? t(R.string.guest_label) : t(R.string.account_line, prefs.user()), SP_ACCOUNT));
         Ui.addRow(g, hubRow(t(R.string.sec_mode), null, SP_INTERFACE));
         if (!host) Ui.addRow(g, hubRow(t(R.string.grp_waking), null, SP_WAKING));
-        Ui.addRow(g, hubRow(t(R.string.sec_updates), t(R.string.version_line, Updater.installedName(this)), SP_UPDATES));
+        Ui.addRow(g, hubRow(t(R.string.sec_updates), t(R.string.version_line, AppInfo.installedName(this)), SP_UPDATES));
         if (adv()) Ui.addRow(g, hubRow(t(R.string.adv_title), null, SP_ADVANCED));
         Ui.add(root, g, 16);
         Button out = Ui.button(this, t(R.string.btn_logout), 1);
@@ -2755,7 +2556,6 @@ public class MainActivity extends Activity {
         Watchdog.cancel(this);
         if (Build.VERSION.SDK_INT >= 21) MonitorJob.cancel(this);
         stopService(new Intent(this, HostService.class));
-        Stealth.setHidden(this, false);
         prefs.logout();
         prefs.fbSignOut();
         if (clearHistory) {

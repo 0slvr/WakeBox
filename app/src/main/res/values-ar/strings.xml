@@ -161,11 +161,6 @@
     <string name="btn_check">فحص</string>
 
     <!-- Hide / always-on -->
-    <string name="btn_hide_icon">إخفاء أيقونة التطبيق</string>
-    <string name="btn_show_icon">إظهار أيقونة التطبيق</string>
-    <string name="icon_hidden">تم إخفاء الأيقونة. التطبيق يبقى شغّالاً.</string>
-    <string name="icon_shown">تم إظهار الأيقونة.</string>
-    <string name="hide_hint">مع إخفاء الأيقونة تقدر تفتح التطبيق من إشعاره الصغير (اسحب شريط الإشعارات). حذف الحساب يرجّع الأيقونة. التطبيق يشتغل لحاله بعد كل إعادة تشغيل أو انقطاع كهرباء، بشرط ما يكون على البوكس قفل شاشة.</string>
 
     <!-- Detailed status -->
     <string name="pair_btn_guest">المتابعة كضيف (بدون ربط)</string>
@@ -304,40 +299,7 @@
     <string name="step_net_backup">أُرسل عبر السيرفر الاحتياطي</string>
 
     <!-- التحديثات -->
-    <string name="upd_title">التحديثات</string>
     <string name="upd_current">الإصدار المثبّت: %1$s (بناء %2$d)</string>
-    <string name="upd_safe">التحديث يُثبَّت فوق التطبيق الحالي. حسابك وحاسباتك وإعداداتك تبقى كما هي تماماً.</string>
-    <string name="upd_btn_check">ابحث عن تحديث</string>
-    <string name="upd_btn_download">نزّل وثبّت</string>
-    <string name="upd_btn_install">ثبّت الآن</string>
-    <string name="upd_btn_wait">يرجى الانتظار…</string>
-    <string name="upd_checking">جاري البحث عن تحديث…</string>
-    <string name="upd_latest">عندك آخر إصدار.</string>
-    <string name="upd_checked_ago">لا يوجد إصدار جديد. آخر فحص: %1$s</string>
-    <string name="upd_never">لم يُفحص بعد.</string>
-    <string name="upd_available">يوجد إصدار جديد: %1$s</string>
-    <string name="upd_notes_title">الجديد في هذا الإصدار:</string>
-    <string name="upd_downloading">جاري التنزيل… %1$d%%</string>
-    <string name="upd_ready">تم التنزيل والتحقق منه (نفس التطبيق ونفس مفتاح التوقيع). جاهز للتثبيت.</string>
-    <string name="upd_installing">بانتظار أندرويد حتى يُكمل التثبيت…</string>
-    <string name="upd_auto_title">البحث التلقائي</string>
-    <string name="upd_banner">يوجد تحديث: %1$s</string>
-    <string name="upd_banner_btn">عرض التحديث</string>
-    <string name="upd_cancelled">أُلغي التثبيت. تطبيقك الحالي وحسابك لم يتأثرا.</string>
-    <string name="upd_err_norepo">التحديثات غير مفعّلة في هذه النسخة (ما بيها عنوان تحديث).</string>
-    <string name="upd_err_net">تعذّر الوصول إلى سيرفر التحديثات (GitHub). تأكد من الإنترنت وأعد المحاولة.</string>
-    <string name="upd_err_rate">GitHub يحدّد الطلبات حالياً. أعد المحاولة بعد دقائق.</string>
-    <string name="upd_err_norel">لم أجد أي إصدار على سيرفر التحديثات.</string>
-    <string name="upd_err_noapk">آخر إصدار ما بيه ملف APK.</string>
-    <string name="upd_err_download">فشل التنزيل أو انقطع. لم يُثبَّت شيء. أعد المحاولة.</string>
-    <string name="upd_err_corrupt">الملف المنزَّل تالف (بصمته لا تطابق). لم يُثبَّت شيء. أعد المحاولة.</string>
-    <string name="upd_err_badapk">الملف المنزَّل ليس حزمة تطبيق صالحة. لم يُثبَّت شيء.</string>
-    <string name="upd_err_pkg">الملف المنزَّل يخص تطبيقاً آخر. لم يُثبَّت شيء.</string>
-    <string name="upd_err_old">الإصدار المنزَّل ليس أحدث من المثبّت. لم يُثبَّت شيء.</string>
-    <string name="upd_err_sig">هذا التحديث موقَّع بمفتاح مختلف عن تطبيقك الحالي. أندرويد لن يقبله إلا بعد حذف التطبيق الحالي، وهذا يمسح حسابك على هذا الجهاز — لذلك لم يُثبَّت. ثبّته يدوياً مرة واحدة، وبعدها التحديثات تثبّت بشكل طبيعي.</string>
-    <string name="upd_err_perm">اسمح لـ WakeBox بتثبيت التطبيقات في الشاشة اللي انفتحت، ارجع واضغط «ثبّت الآن».</string>
-    <string name="upd_err_perm_manual">فعّل «تثبيت التطبيقات غير المعروفة» لـ WakeBox من إعدادات أندرويد، ثم اضغط «ثبّت الآن».</string>
-    <string name="upd_err_install">أندرويد لم يستطع تثبيت التحديث: %1$s. تطبيقك الحالي وحسابك لم يتأثرا.</string>
     <string name="ago_now">الآن</string>
     <string name="ago_min">قبل %1$d دقيقة</string>
     <string name="ago_hour">قبل %1$d ساعة</string>
@@ -582,4 +544,5 @@
     <string name="del_type_word">حذف</string>
     <string name="del_type_mismatch">الكلمة غير مطابقة. لم يُحذف شيء.</string>
     <string name="accent_per_mode">لكل وضع (بسيط ومتقدم) لونه الخاص. التغيير هنا يخص الوضع الحالي.</string>
+    <string name="link_project">المشروع على GitHub</string>
 </resources>

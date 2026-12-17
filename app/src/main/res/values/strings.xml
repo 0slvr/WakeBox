@@ -167,11 +167,6 @@
     <string name="btn_check">Check</string>
 
     <!-- Hide / always-on -->
-    <string name="btn_hide_icon">Hide app icon</string>
-    <string name="btn_show_icon">Show app icon</string>
-    <string name="icon_hidden">Icon hidden. The app keeps running.</string>
-    <string name="icon_shown">Icon shown again.</string>
-    <string name="hide_hint">With the icon hidden you can still open the app by tapping its small notification (pull down the notification shade). Deleting the account shows the icon again. The app starts by itself after every restart or power cut, as long as the box has no screen lock.</string>
 
     <!-- Detailed status -->
     <string name="pair_btn_guest">Continue as guest (no link)</string>
@@ -310,40 +305,7 @@
     <string name="step_net_backup">Sent through the backup server</string>
 
     <!-- Updates -->
-    <string name="upd_title">Updates</string>
     <string name="upd_current">Installed version: %1$s (build %2$d)</string>
-    <string name="upd_safe">Updates are installed over the current app. Your account, computers and settings stay exactly as they are.</string>
-    <string name="upd_btn_check">Check for updates</string>
-    <string name="upd_btn_download">Download and install</string>
-    <string name="upd_btn_install">Install now</string>
-    <string name="upd_btn_wait">Please wait…</string>
-    <string name="upd_checking">Checking for updates…</string>
-    <string name="upd_latest">You have the latest version.</string>
-    <string name="upd_checked_ago">No new version. Last checked: %1$s</string>
-    <string name="upd_never">Not checked yet.</string>
-    <string name="upd_available">New version available: %1$s</string>
-    <string name="upd_notes_title">What’s new:</string>
-    <string name="upd_downloading">Downloading… %1$d%%</string>
-    <string name="upd_ready">Downloaded and verified (same app, same signing key). Ready to install.</string>
-    <string name="upd_installing">Waiting for Android to finish the installation…</string>
-    <string name="upd_auto_title">Check automatically</string>
-    <string name="upd_banner">Update available: %1$s</string>
-    <string name="upd_banner_btn">See the update</string>
-    <string name="upd_cancelled">The installation was cancelled. Your current app and account are untouched.</string>
-    <string name="upd_err_norepo">Updates aren’t set up in this build (it has no update address).</string>
-    <string name="upd_err_net">Couldn’t reach the update server (GitHub). Check the internet connection and try again.</string>
-    <string name="upd_err_rate">GitHub is limiting requests right now. Try again in a few minutes.</string>
-    <string name="upd_err_norel">No release was found on the update server.</string>
-    <string name="upd_err_noapk">The latest release has no APK file.</string>
-    <string name="upd_err_download">The download failed or was interrupted. Nothing was installed. Try again.</string>
-    <string name="upd_err_corrupt">The downloaded file is damaged (its checksum doesn’t match). Nothing was installed. Try again.</string>
-    <string name="upd_err_badapk">The downloaded file isn’t a valid app package. Nothing was installed.</string>
-    <string name="upd_err_pkg">The downloaded file belongs to a different app. Nothing was installed.</string>
-    <string name="upd_err_old">The downloaded version isn’t newer than the one installed. Nothing was installed.</string>
-    <string name="upd_err_sig">This update is signed with a different key than the app you have. Android would only accept it after uninstalling the current app, which would erase your account on this device — so it was NOT installed. Install it manually once; after that, updates install normally.</string>
-    <string name="upd_err_perm">Allow WakeBox to install apps on the screen that just opened, come back, and tap “Install now”.</string>
-    <string name="upd_err_perm_manual">Allow “Install unknown apps” for WakeBox in Android settings, then tap “Install now”.</string>
-    <string name="upd_err_install">Android couldn’t install the update: %1$s. Your current app and account are untouched.</string>
     <string name="ago_now">just now</string>
     <string name="ago_min">%1$d min ago</string>
     <string name="ago_hour">%1$d h ago</string>
@@ -588,4 +550,7 @@
     <string name="del_type_word">DELETE</string>
     <string name="del_type_mismatch">The word did not match. Nothing was deleted.</string>
     <string name="accent_per_mode">Simple and Advanced each keep their own color. This changes the one you are in now.</string>
+    <!-- Put the project page here (e.g. https://github.com/owner/repo). Leave empty to hide the link. -->
+    <string name="project_url" translatable="false">https://github.com/0slvr/WakeBox</string>
+    <string name="link_project">Project on GitHub</string>
 </resources>

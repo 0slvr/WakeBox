@@ -38,7 +38,7 @@ public class AccountSafe {
                 AppLog.add(c, "account restored from the safety copy");
                 in = true;
             }
-            int code = Updater.installedCode(c);
+            int code = AppInfo.installedCode(c);
             int last = sp.getInt("upd_lastcode", 0);
             if (last != 0 && last != code) {
                 AppLog.add(c, "app updated from build " + last + " to build " + code + (in ? ": account and settings kept" : ""));

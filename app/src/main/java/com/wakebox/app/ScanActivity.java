@@ -118,6 +118,7 @@ public class ScanActivity extends Activity implements SurfaceHolder.Callback, Ca
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT);
         bp.gravity = Gravity.BOTTOM;
         frame.addView(bottom, bp);
+        Ui.insets(bottom, false, true);
 
         setContentView(frame);
     }

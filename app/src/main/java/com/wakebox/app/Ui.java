@@ -24,6 +24,29 @@ public class Ui {
     public static final int[] ACCENTS = {0xFF2DD4BF, 0xFF60A5FA, 0xFFA78BFA, 0xFFF472B6, 0xFFFB923C, 0xFFFACC15, 0xFF4ADE80, 0xFFF87171};
     public static int bg, card, card2, text, text2, accent, accentText, danger, warn, ok, stroke;
 
+    /** Edge-to-edge (forced from targetSdk 35): keeps this view's content clear of the system bars and cutouts. */
+    public static void insets(final View v, final boolean top, final boolean bottom) {
+        if (Build.VERSION.SDK_INT < 20) return;
+        final int l = v.getPaddingLeft(), t = v.getPaddingTop(), r = v.getPaddingRight(), b = v.getPaddingBottom();
+        v.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @SuppressWarnings("deprecation")
+            public android.view.WindowInsets onApplyWindowInsets(View view, android.view.WindowInsets in) {
+                int il, it, ir, ib;
+                if (Build.VERSION.SDK_INT >= 30) {
+                    android.graphics.Insets x = in.getInsets(android.view.WindowInsets.Type.systemBars()
+                            | android.view.WindowInsets.Type.displayCutout());
+                    il = x.left; it = x.top; ir = x.right; ib = x.bottom;
+                } else {
+                    il = in.getSystemWindowInsetLeft(); it = in.getSystemWindowInsetTop();
+                    ir = in.getSystemWindowInsetRight(); ib = in.getSystemWindowInsetBottom();
+                }
+                view.setPadding(l + il, t + (top ? it : 0), r + ir, b + (bottom ? ib : 0));
+                return in;
+            }
+        });
+        v.requestApplyInsets();
+    }
+
     public interface Pick {
         void on(int index);
     }
