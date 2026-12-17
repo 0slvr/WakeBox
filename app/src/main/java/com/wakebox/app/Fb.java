@@ -28,7 +28,7 @@ public class Fb {
      * Google Cloud project of this Firebase project and paste its id and secret here. Empty = the Google buttons
      * tell the user it is not set up. (For this client type Google itself says the secret is not confidential.)
      */
-    public static final String GOOGLE_CLIENT_ID = "51150740942-n8k0b5nv58hu00rbs9bo6uiv7dg4aour.apps.googleusercontent.com";
+    public static final String GOOGLE_CLIENT_ID = "51150740942-q4r0219tmnrhqs75c8chk7vm5b79oknl.apps.googleusercontent.com";
     public static final String GOOGLE_CLIENT_SECRET = BuildConfig.GOOGLE_CLIENT_SECRET;
 
     public static boolean googleReady() {
