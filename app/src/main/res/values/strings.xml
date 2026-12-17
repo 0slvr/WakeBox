@@ -376,7 +376,7 @@
     <string name="acct_btn_login">Log in</string>
     <string name="acct_btn_create">Create account</string>
     <string name="acct_forgot">Forgot password?</string>
-    <string name="acct_reset_sent">We sent a password reset link to %1$s</string>
+    <string name="acct_reset_sent">We sent a password reset link to %1$s. Check Spam too. After changing the password, log in once with your email (not the username). You can then change the email from My account.</string>
     <string name="acct_need_email">Type your account email first. Accounts without an email cannot reset the password.</string>
     <string name="acct_err_email">That email address is not valid</string>
     <string name="acct_err_pass">The password needs at least 6 characters</string>

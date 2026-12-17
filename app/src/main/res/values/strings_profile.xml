@@ -28,7 +28,8 @@
     <string name="prof_email_verify">We sent a confirmation link to the new email. Open it to finish the change, then log in again.</string>
 
     <string name="prof_phone">Mobile number</string>
-    <string name="prof_phone_hint">With country code, e.g. +9647700000000</string>
+    <string name="prof_phone_hint">Number without country code, e.g. 7700000000</string>
+    <string name="prof_country_search">Search country or code</string>
     <string name="prof_phone_msg">Kept in your account as a contact number. It is not verified by SMS. Leave it empty to remove it.</string>
 
     <string name="prof_pw_change">Change password</string>

@@ -3525,6 +3525,7 @@ public class MainActivity extends Activity {
             if (initial != null && initial[i] != null) f[i].setText(initial[i]);
             if (!secret[i]) f[i].setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
             Ui.add(box, f[i], 10);
+            if (secret[i] && t(R.string.prof_pw_current).equals(hints[i])) Ui.add(box, forgotButton(), 8);
         }
         new Dlg(this)
                 .setTitle(title)
@@ -3562,6 +3563,43 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    /** "Forgot password?" inside the account dialogs: mails a reset link to the account email. */
+    private Button forgotButton() {
+        Button b = Ui.button(this, t(R.string.acct_forgot), 1);
+        b.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                sendReset(prefs.fbEmail());
+            }
+        });
+        return b;
+    }
+
+    private void sendReset(final String email) {
+        if (!validEmail(email) || Fb.isNoMail(email)) {
+            toast(t(R.string.acct_need_email));
+            return;
+        }
+        final Context app = getApplicationContext();
+        toast(t(R.string.saving));
+        new Thread(new Runnable() {
+            public void run() {
+                final Fb.Res r = Fb.resetPassword(app, email);
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (!r.ok) {
+                            toast(acctError(r.error));
+                            return;
+                        }
+                        new Dlg(MainActivity.this)
+                                .setMessage(t(R.string.acct_reset_sent, email))
+                                .setPositiveButton(android.R.string.ok, null)
+                                .show();
+                    }
+                });
+            }
+        }).start();
+    }
+
     private void askNick() {
         formDialog(t(R.string.prof_nick), t(R.string.prof_nick_msg), new String[]{t(R.string.prof_nick_hint)}, new boolean[]{false},
                 new String[]{prefs.fbNick()}, t(R.string.prof_saved), false, new Job() {
@@ -3575,16 +3613,121 @@ public class MainActivity extends Activity {
     }
 
     private void askPhone() {
-        formDialog(t(R.string.prof_phone), t(R.string.prof_phone_msg), new String[]{t(R.string.prof_phone_hint)}, new boolean[]{false},
-                new String[]{prefs.fbPhone()}, t(R.string.prof_saved), false, new Job() {
-                    public String run(Context app, String[] v) {
-                        String n = v[0].replaceAll("[\\s\\-()]", "");
+        final String lang = Lang.code(this);
+        final String saved = prefs.fbPhone();
+        final int found = CountryCodes.match(saved);
+        final int[] pick = {found < 0 ? 0 : found};
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(this, 20);
+        box.setPadding(pad, pad / 2, pad, 0);
+        Ui.add(box, body(t(R.string.prof_phone_msg)), 8);
+        final Button country = Ui.button(this, CountryCodes.label(pick[0], lang), 1);
+        country.setAllCaps(false);
+        Ui.add(box, country, 10);
+        final EditText num = Ui.input(this, t(R.string.prof_phone_hint), false);
+        num.setInputType(InputType.TYPE_CLASS_PHONE);
+        num.setTextDirection(View.TEXT_DIRECTION_LTR);
+        if (found >= 0) num.setText(saved.substring(CountryCodes.dial(found).length()));
+        Ui.add(box, num, 10);
+        country.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                pickCountry(lang, pick, country);
+            }
+        });
+
+        new Dlg(this)
+                .setTitle(t(R.string.prof_phone))
+                .setView(box)
+                .setNegativeButton(t(R.string.pair_back), null)
+                .setPositiveButton(t(R.string.acct_btn_save), new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        String n = num.getText().toString().replaceAll("[\\s\\-()./]", "");
                         if (n.startsWith("00")) n = "+" + n.substring(2);
-                        if (n.length() > 0 && !n.matches("\\+[1-9][0-9]{7,14}")) return "BAD_PHONE";
-                        Fb.Res r = Fb.setPhone(app, prefs, n);
-                        return r.ok ? null : r.error;
+                        // a local number loses its leading zero (Italy keeps it); a full +number is used as typed
+                        if (n.length() > 0 && !n.startsWith("+")) {
+                            if (n.startsWith("0") && !"+39".equals(CountryCodes.dial(pick[0]))) n = n.substring(1);
+                            n = CountryCodes.dial(pick[0]) + n;
+                        }
+                        savePhone(n);
+                    }
+                })
+                .show();
+    }
+
+    private void savePhone(final String n) {
+        if (n.length() > 0 && !n.matches("\\+[1-9][0-9]{7,14}")) {
+            toast(acctError("BAD_PHONE"));
+            return;
+        }
+        toast(t(R.string.saving));
+        final Context app = getApplicationContext();
+        new Thread(new Runnable() {
+            public void run() {
+                final Fb.Res r = Fb.setPhone(app, prefs, n);
+                ui.post(new Runnable() {
+                    public void run() {
+                        toast(r.ok ? t(R.string.prof_saved) : acctError(r.error));
+                        if (screen == SCREEN_PROFILE) render();
                     }
                 });
+            }
+        }).start();
+    }
+
+    /** Searchable list of countries (by name or dialing code). */
+    private void pickCountry(final String lang, final int[] pick, final Button target) {
+        final String[] labels = new String[CountryCodes.ALL.length];
+        for (int i = 0; i < labels.length; i++) labels[i] = CountryCodes.label(i, lang);
+        final java.util.List<Integer> shown = new java.util.ArrayList<Integer>();
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(this, 16);
+        box.setPadding(pad, pad, pad, 0);
+        final EditText search = Ui.input(this, t(R.string.prof_country_search), false);
+        Ui.add(box, search, 0);
+        final android.widget.ListView list = new android.widget.ListView(this);
+        final android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<String>(
+                Dlg.themed(this), android.R.layout.simple_list_item_1, new java.util.ArrayList<String>());
+        list.setAdapter(adapter);
+        box.addView(list, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 320)));
+        final Runnable filter = new Runnable() {
+            public void run() {
+                String q = search.getText().toString().trim().toLowerCase(new java.util.Locale(lang));
+                shown.clear();
+                adapter.clear();
+                for (int i = 0; i < labels.length; i++) {
+                    if (labels[i].toLowerCase(new java.util.Locale(lang)).contains(q)) {
+                        shown.add(i);
+                        adapter.add(labels[i]);
+                    }
+                }
+            }
+        };
+        filter.run();
+        search.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {
+            }
+
+            public void onTextChanged(CharSequence s, int a, int b, int c) {
+                filter.run();
+            }
+
+            public void afterTextChanged(android.text.Editable e) {
+            }
+        });
+        final android.app.AlertDialog dlg = new Dlg(this)
+                .setView(box)
+                .setNegativeButton(t(R.string.pair_back), null)
+                .show();
+        list.setOnItemClickListener(new android.widget.AdapterView.OnItemClickListener() {
+            public void onItemClick(android.widget.AdapterView<?> parent, View v, int position, long id) {
+                pick[0] = shown.get(position);
+                target.setText(labels[pick[0]]);
+                dlg.dismiss();
+            }
+        });
     }
 
     private void askChangePassword() {
@@ -4074,22 +4217,7 @@ public class MainActivity extends Activity {
             Button forgot = Ui.button(this, t(R.string.acct_forgot), 1);
             forgot.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    final String em = email.getText().toString().trim();
-                    if (!validEmail(em) || Fb.isNoMail(em)) {
-                        toast(t(R.string.acct_need_email));
-                        return;
-                    }
-                    final Context app = getApplicationContext();
-                    new Thread(new Runnable() {
-                        public void run() {
-                            final Fb.Res r = Fb.resetPassword(app, em);
-                            ui.post(new Runnable() {
-                                public void run() {
-                                    toast(r.ok ? t(R.string.acct_reset_sent, em) : acctError(r.error));
-                                }
-                            });
-                        }
-                    }).start();
+                    sendReset(email.getText().toString().trim());
                 }
             });
             Ui.add(card, forgot, 8);

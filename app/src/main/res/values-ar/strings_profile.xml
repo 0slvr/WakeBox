@@ -28,7 +28,8 @@
     <string name="prof_email_verify">أرسلنا رابط تأكيد للإيميل الجديد. افتحه حتى يكتمل التغيير، وبعدها سجّل دخول من جديد.</string>
 
     <string name="prof_phone">رقم الموبايل</string>
-    <string name="prof_phone_hint">مع رمز الدولة، مثال +9647700000000</string>
+    <string name="prof_phone_hint">الرقم بدون رمز الدولة، مثال 7700000000</string>
+    <string name="prof_country_search">ابحث عن الدولة أو الرمز</string>
     <string name="prof_phone_msg">ينحفظ بحسابك كرقم تواصل. ما يتحقق منه برسالة SMS. اتركه فارغ إذا تريد تحذفه.</string>
 
     <string name="prof_pw_change">تغيير كلمة السر</string>

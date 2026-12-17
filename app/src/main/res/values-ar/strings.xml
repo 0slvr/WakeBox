@@ -370,7 +370,7 @@
     <string name="acct_btn_login">دخول</string>
     <string name="acct_btn_create">إنشاء الحساب</string>
     <string name="acct_forgot">نسيت كلمة السر؟</string>
-    <string name="acct_reset_sent">أرسلنا رابط استعادة كلمة السر إلى %1$s</string>
+    <string name="acct_reset_sent">أرسلنا رابط تغيير كلمة السر إلى %1$s. شوف البريد غير المرغوب (Spam) هم. بعد ما تغيّرها سجّل دخول مرة وحدة بالإيميل (مو باسم المستخدم)، وبعدها تكدر تغيّر الإيميل من «حسابي».</string>
     <string name="acct_need_email">اكتب إيميل الحساب أول. الحسابات بدون إيميل ما تكدر تستعيد كلمة السر.</string>
     <string name="acct_err_email">البريد الإلكتروني غير صحيح</string>
     <string name="acct_err_pass">كلمة السر لازم تكون 6 أحرف على الأقل</string>
