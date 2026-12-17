@@ -2311,7 +2311,7 @@ public class MainActivity extends Activity {
         Ui.add(about, body(t(R.string.about_text)), 8);
         Ui.add(advBox, about, 12);
         Ui.add(advBox, bk, 12);
-        advBox.setVisibility(settingsPick == 0 || prefs.backupServer().length() > 0 ? View.VISIBLE : View.GONE);
+        advBox.setVisibility(View.GONE);   // opened by the "Advanced" link at the bottom
         Button out = Ui.button(this, t(R.string.btn_logout), 1);
         out.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -2349,7 +2349,7 @@ public class MainActivity extends Activity {
         TextView vt = Ui.tv(this, t(R.string.version_line, ver), 12, Ui.text2, false);
         vt.setGravity(Gravity.CENTER);
         Ui.add(root, vt, 16);
-        foldSections();
+        // all sections stay on one page
     }
 
     /** Explains what deleting the account does (it cannot be undone) and asks for confirmation. */
