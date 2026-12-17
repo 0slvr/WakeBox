@@ -551,4 +551,27 @@
     <string name="mode_advanced">متقدم</string>
     <string name="mode_desc_simple">فقط الأساسيات: زر واحد لتشغيل جهازك.</string>
     <string name="mode_desc_adv">يعرض كل التفاصيل: خطوات الاتصال والتوقيتات والاختبارات والسجلات وخيارات السيرفر.</string>
+    <string name="s_pair_box">جهاز البيت (يبقى شغّال)</string>
+    <string name="s_pair_phone">جوالي (أتحكم منه بجهازي)</string>
+    <string name="s_find_pc">ابحث عن جهازي تلقائياً</string>
+    <string name="s_manual_mac">أكتب العنوان بنفسي</string>
+    <string name="s_need_scan">اضغط «ابحث عن جهازي تلقائياً» أول.</string>
+    <string name="s_no_pc">ما أضفت جهاز لسه. اضغط «ابحث عن جهازي تلقائياً».</string>
+    <string name="s_ready">جاهز</string>
+    <string name="s_box_off">جهاز البيت مطفّى</string>
+    <string name="s_box_hint">تأكد إنه شغّال وعليه إنترنت.</string>
+    <string name="s_setup_title">يحتاج إعداد</string>
+    <string name="s_setup_hint">افتح المساعدة لحل المشكلة.</string>
+    <string name="s_no_net_title">ما فيه إنترنت</string>
+    <string name="s_net_hint">وصّل جوالك بالواي فاي أو البيانات وجرّب مرة ثانية.</string>
+    <string name="s_try_later">صار خطأ</string>
+    <string name="s_try_later_msg">انتظر دقيقة وجرّب مرة ثانية.</string>
+    <string name="s_pc_on">جهازك اشتغل ✓</string>
+    <string name="s_pc_already">جهازك شغّال من قبل</string>
+    <string name="s_sent">انرسلت الإشارة</string>
+    <string name="s_sent_msg">انتظر دقيقة. إذا ما اشتغل الجهاز اضغط المساعدة.</string>
+    <string name="s_pc_down">الجهاز ما اشتغل</string>
+    <string name="s_pc_down_msg">اضغط المساعدة لتشوف شنو تفحص.</string>
+    <string name="s_time_title">ساعة جوالك غلط</string>
+    <string name="s_time_msg">شغّل التاريخ والوقت التلقائي من إعدادات الجوال.</string>
 </resources>

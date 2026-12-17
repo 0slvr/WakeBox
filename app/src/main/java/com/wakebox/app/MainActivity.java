@@ -124,6 +124,7 @@ public class MainActivity extends Activity {
     private String scannedCode = null;   // code read from the home box's QR code, waiting to be put in the field
     private int pairStep = 0;        // login screen: 0 = choose, 1 = home box, 2 = phone, 4 = account
     private String pairCode = "";   // code generated for the home box (12 chars)
+    private boolean loginMore = false;   // simple mode: the extra start options (account, guest) are unfolded
     // rotating pairing invite shown on the home box
     private volatile int inviteGen = 0;
     private boolean inviteRunning = false;
@@ -655,6 +656,19 @@ public class MainActivity extends Activity {
                 recreate();
             }
         }), 18);
+        if (pairStep == 0) {
+            // choose Simple or Advanced before anything else: it changes how the whole app looks
+            TextView ml = Ui.tv(this, t(R.string.sec_mode), 13, Ui.text2, true);
+            ml.setGravity(Gravity.CENTER);
+            Ui.add(root, ml, 16);
+            Ui.add(root, Ui.segmented(this, new String[]{t(R.string.mode_simple), t(R.string.mode_advanced)}, adv() ? 1 : 0, new Ui.Pick() {
+                public void on(int i) {
+                    prefs.setAdvanced(i == 1);
+                    loginMore = false;
+                    render();
+                }
+            }), 6);
+        }
     }
 
 
@@ -811,7 +825,7 @@ public class MainActivity extends Activity {
         card.addView(Ui.tv(this, t(R.string.pair_title), 18, Ui.text, true));
         Ui.add(card, body(t(R.string.pair_intro)), 8);
 
-        Button box = Ui.button(this, t(R.string.pair_btn_box), 0);
+        Button box = Ui.button(this, t(adv() ? R.string.pair_btn_box : R.string.s_pair_box), 0);
         box.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 pairStep = 1;
@@ -820,7 +834,7 @@ public class MainActivity extends Activity {
         });
         Ui.add(card, box, 18);
 
-        Button phone = Ui.button(this, t(R.string.pair_btn_phone), 0);
+        Button phone = Ui.button(this, t(adv() ? R.string.pair_btn_phone : R.string.s_pair_phone), 0);
         phone.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 pairStep = 2;
@@ -829,6 +843,19 @@ public class MainActivity extends Activity {
         });
         Ui.add(card, phone, 12);
 
+        if (!adv() && !loginMore) {
+            // simple mode: only the two basic choices; account and guest start are one tap further
+            TextView more = Ui.link(this, t(R.string.btn_more_options), new View.OnClickListener() {
+                public void onClick(View v) {
+                    loginMore = true;
+                    render();
+                }
+            });
+            more.setGravity(Gravity.CENTER);
+            Ui.add(card, more, 14);
+            Ui.add(root, card, 18);
+            return;
+        }
         TextView or = Ui.tv(this, t(R.string.pair_or), 13, Ui.text2, false);
         or.setGravity(Gravity.CENTER);
         Ui.add(card, or, 14);
@@ -1594,7 +1621,7 @@ public class MainActivity extends Activity {
             Ui.add(mc, prow, 0);
         }
         if (pcList.isEmpty()) {
-            Ui.add(mc, body(fetching ? t(R.string.mac_fetching) : t(R.string.mac_none)), 8);
+            Ui.add(mc, body(fetching ? t(R.string.mac_fetching) : t(adv() ? R.string.mac_none : R.string.s_no_pc)), 8);
         }
         if (pcEdit != -1 || pcList.isEmpty()) {
             final boolean isNew = pcEdit < 0 || pcEdit >= pcList.size();
@@ -1610,7 +1637,7 @@ public class MainActivity extends Activity {
                 mac.setTextDirection(View.TEXT_DIRECTION_LTR);
                 pcIp.setTextDirection(View.TEXT_DIRECTION_LTR);
             }
-            Button scan = Ui.button(this, t(R.string.btn_scan), 1);
+            Button scan = Ui.button(this, t(adv() ? R.string.btn_scan : R.string.s_find_pc), 1);
             scan.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     scanNetwork(nameIn, mac, pcIp, (Button) v);
@@ -1619,7 +1646,20 @@ public class MainActivity extends Activity {
             Ui.add(mc, scan, 8);
             Ui.add(mc, nameIn, 10);
             Ui.add(mc, mac, 8);
-            if (adv()) Ui.add(mc, pcIp, 8);   // simple mode: the app finds the address by itself
+            if (adv()) {
+                Ui.add(mc, pcIp, 8);
+            } else {
+                // simple mode: the app finds the address by itself; typing it is one tap away
+                mac.setVisibility(View.GONE);
+                final TextView manual = Ui.link(this, t(R.string.s_manual_mac), null);
+                manual.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        mac.setVisibility(View.VISIBLE);
+                        v.setVisibility(View.GONE);
+                    }
+                });
+                Ui.add(mc, manual, 4);
+            }
             Button save = Ui.button(this, t(R.string.btn_save), 0);
             save.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
@@ -1627,7 +1667,7 @@ public class MainActivity extends Activity {
                     String ipIn = pcIp.getText().toString().trim();
                     String nm = Pc.cleanName(nameIn.getText().toString());
                     if (m == null) {
-                        toast(t(R.string.err_mac_invalid));
+                        toast(t(adv() ? R.string.err_mac_invalid : R.string.s_need_scan));
                         return;
                     }
                     if (ipIn.length() > 0 && !NetTest.isIp(ipIn)) {
@@ -1657,7 +1697,7 @@ public class MainActivity extends Activity {
                 }
             });
             Ui.add(mc, save, 10);
-            if (!guest) {
+            if (!guest && adv()) {
                 Ui.add(mc, Ui.link(this, t(R.string.btn_pcs_sync_short), new View.OnClickListener() {
                     public void onClick(View v) {
                         fetchPcsFromHost();
@@ -1752,6 +1792,17 @@ public class MainActivity extends Activity {
         }
         Ui.add(root, card, 16);
 
+        if (!adv() && Prefs.MODE_HOST.equals(prefs.mode()) && prefs.pairCode().length() == 12) {
+            // simple mode: adding a phone is the one thing a home box is for, so it sits right here
+            Button addPhone = Ui.button(this, t(R.string.btn_add_phone), 0);
+            addPhone.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    screen = SCREEN_INVITE;
+                    render();
+                }
+            });
+            Ui.add(root, addPhone, 12);
+        }
         Button b1 = Ui.button(this, t(R.string.btn_battery), 1);
         b1.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -1777,8 +1828,10 @@ public class MainActivity extends Activity {
                 render();
             }
         });
-        Ui.add(root, b3, 8);
-        Ui.add(root, body(t(R.string.hide_hint)), 8);
+        if (adv()) {
+            Ui.add(root, b3, 8);
+            Ui.add(root, body(t(R.string.hide_hint)), 8);
+        }
     }
 
     /** Android 13+: asks the system to add the wake tile to the Quick Settings panel (the user confirms). */
@@ -2108,7 +2161,7 @@ public class MainActivity extends Activity {
                 }
             });
             Ui.add(acc, lk, 10);
-        } else if (!Prefs.MODE_HOST.equals(prefs.mode())) {
+        } else if (adv() && !Prefs.MODE_HOST.equals(prefs.mode())) {
             Button cb = Ui.button(this, t(R.string.btn_change_box), 1);
             cb.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
@@ -2217,7 +2270,7 @@ public class MainActivity extends Activity {
                 }
             });
             Ui.add(dr, schedBtn, 10);
-            if (Build.VERSION.SDK_INT >= 24) {   // Quick Settings tiles exist from Android 7
+            if (adv() && Build.VERSION.SDK_INT >= 24) {   // Quick Settings tiles exist from Android 7
                 Ui.add(dr, Ui.tv(this, t(R.string.tile_title), 15, Ui.text, true), 18);
                 if (Build.VERSION.SDK_INT >= 33) {
                     Button tileBtn = Ui.button(this, t(R.string.tile_add), 1);
@@ -2415,9 +2468,11 @@ public class MainActivity extends Activity {
             }
         }));
         moreRow.setTag("more");
-        Ui.add(root, moreRow, 8);
-        Ui.add(root, advBox, 8);
-        Ui.add(advBox, del, 12);
+        if (adv()) {   // simple mode: no technical section and no delete-account button
+            Ui.add(root, moreRow, 8);
+            Ui.add(root, advBox, 8);
+            Ui.add(advBox, del, 12);
+        }
         String ver = "";
         try {
             ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
@@ -3068,6 +3123,14 @@ public class MainActivity extends Activity {
                 String line = t(R.string.box_checked_at, when);
                 sub = sub.length() > 0 ? sub + "\n" + line : line;
             }
+            if (!adv()) {
+                // simple mode: one plain sentence, no technical hints
+                if (boxState == Waker.PING_ONLINE) { text = t(R.string.s_ready); sub = ""; }
+                else if (boxState == Waker.PING_OFFLINE) { text = t(R.string.s_box_off); sub = t(R.string.s_box_hint); }
+                else if (boxState == Waker.PING_DENIED) { text = t(R.string.s_setup_title); sub = t(R.string.s_setup_hint); }
+                else if (boxState == Waker.PING_NO_NET && !Waker.serverRefused) { text = t(R.string.s_no_net_title); sub = t(R.string.s_net_hint); }
+                else if (boxState == Waker.PING_NO_NET) { text = t(R.string.s_try_later); sub = t(R.string.s_try_later_msg); }
+            }
             boxDot.setTextColor(color);
             if (boxCard != null && headSub != null) {
                 boolean online = boxState == Waker.PING_ONLINE;
@@ -3138,6 +3201,7 @@ public class MainActivity extends Activity {
                         applyOutcome(o);
                         lastTitle = o.title;
                         lastResult = o.msg;
+                        if (!adv()) simplify(o);
                         // what we just learned about the home box
                         if (prefs.guest()) {
                             refreshBox();
@@ -3160,6 +3224,40 @@ public class MainActivity extends Activity {
                 });
             }
         }).start();
+    }
+
+    /** Simple mode: replaces the technical result text with one short, plain sentence. */
+    private void simplify(Waker.Outcome o) {
+        int title;
+        int msg = 0;
+        if (o.reason == Waker.R_OK) {
+            if (o.stepPc == 2) {
+                title = o.title.equals(t(R.string.title_pc_already)) ? R.string.s_pc_already : R.string.s_pc_on;
+            } else {
+                title = R.string.s_sent;
+                msg = R.string.s_sent_msg;
+            }
+        } else if (o.reason == Waker.R_PC_DOWN) {
+            title = R.string.s_pc_down;
+            msg = R.string.s_pc_down_msg;
+        } else if (o.reason == Waker.R_BOX_NO_REPLY) {
+            title = R.string.s_box_off;
+            msg = R.string.s_box_hint;
+        } else if (o.reason == Waker.R_PHONE_NET) {
+            title = R.string.s_no_net_title;
+            msg = R.string.s_net_hint;
+        } else if (o.reason == Waker.R_SERVER) {
+            title = R.string.s_try_later;
+            msg = R.string.s_try_later_msg;
+        } else if (o.reason == Waker.R_TIME) {
+            title = R.string.s_time_title;
+            msg = R.string.s_time_msg;
+        } else {
+            title = R.string.s_setup_title;
+            msg = R.string.s_setup_hint;
+        }
+        lastTitle = t(title);
+        lastResult = msg == 0 ? "" : t(msg);
     }
 
     /** Stops and starts the listening service again (the home box, after the backup server changed). */

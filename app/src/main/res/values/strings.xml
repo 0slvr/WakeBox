@@ -557,4 +557,27 @@
     <string name="mode_advanced">Advanced</string>
     <string name="mode_desc_simple">Only what you need: one button to wake your PC.</string>
     <string name="mode_desc_adv">Shows every detail: connection steps, timings, tests, logs and server options.</string>
+    <string name="s_pair_box">The box at home (stays on)</string>
+    <string name="s_pair_phone">My phone (to control my PC)</string>
+    <string name="s_find_pc">Find my PC automatically</string>
+    <string name="s_manual_mac">Enter the address myself</string>
+    <string name="s_need_scan">Tap “Find my PC automatically” first.</string>
+    <string name="s_no_pc">No computer added yet. Tap “Find my PC automatically”.</string>
+    <string name="s_ready">Ready</string>
+    <string name="s_box_off">The box at home is off</string>
+    <string name="s_box_hint">Make sure it is plugged in and has internet.</string>
+    <string name="s_setup_title">Setup needed</string>
+    <string name="s_setup_hint">Open Help to fix this.</string>
+    <string name="s_no_net_title">No internet</string>
+    <string name="s_net_hint">Connect your phone to Wi‑Fi or mobile data and try again.</string>
+    <string name="s_try_later">Something went wrong</string>
+    <string name="s_try_later_msg">Wait a minute and try again.</string>
+    <string name="s_pc_on">Your PC is on ✓</string>
+    <string name="s_pc_already">Your PC is already on</string>
+    <string name="s_sent">Signal sent</string>
+    <string name="s_sent_msg">Wait a minute. If the PC doesn’t start, tap Help.</string>
+    <string name="s_pc_down">The PC didn’t start</string>
+    <string name="s_pc_down_msg">Tap Help to see what to check.</string>
+    <string name="s_time_title">Your phone’s clock is wrong</string>
+    <string name="s_time_msg">Turn on automatic date &amp; time in your phone settings.</string>
 </resources>
