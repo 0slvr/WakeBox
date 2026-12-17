@@ -49,6 +49,7 @@ public class Rtdb {
             con.setReadTimeout(15000);
             write(con, j.toString());
             r.code = con.getResponseCode();
+            Net.learnTime(con);
             if (r.code == 200) {
                 r.ok = true;
                 r.id = new JSONObject(readAll(con.getInputStream())).optString("name");
@@ -93,6 +94,26 @@ public class Rtdb {
                     con.getResponseCode();
                 } catch (Exception e) {
                     // cleaning can wait for the next time
+                } finally {
+                    if (con != null) con.disconnect();
+                }
+            }
+        }).start();
+    }
+
+    /** Removes a whole one-time channel after the other side had time to read it. */
+    public static void deleteLater(final Context c, final String server, final String topic) {
+        new Thread(new Runnable() {
+            public void run() {
+                HttpURLConnection con = null;
+                try {
+                    Thread.sleep(60000);
+                    con = Net.open(c, node(server, topic));
+                    con.setRequestMethod("POST");
+                    con.setRequestProperty("X-HTTP-Method-Override", "DELETE");
+                    con.getResponseCode();
+                } catch (Exception e) {
+                    // best effort
                 } finally {
                     if (con != null) con.disconnect();
                 }

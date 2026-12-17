@@ -264,6 +264,19 @@ public class Prefs {
     }
 
     /** Forget the account but keep language and theme. */
+    /** Secret carried by our own shortcut and widget, so another app cannot wake the PC silently. */
+    public synchronized String wakeToken() {
+        String t = sp.getString("wake_tok", "");
+        if (t.length() == 0) {
+            t = java.util.UUID.randomUUID().toString();
+            sp.edit().putString("wake_tok", t).commit();
+        }
+        return t;
+    }
+
+    public String seenSigs() { return sp.getString("seen_sigs", ""); }
+    public void setSeenSigs(String s) { sp.edit().putString("seen_sigs", s).commit(); }
+
     public void logout() {
         AccountSafe.forget(appCtx);   // a real logout: the safety copy must go too
         sp.edit().remove("guest").remove("user").remove("topic").remove("mode").remove("mac").remove("pcip").remove("boxseen").remove("key").remove("paircode").remove("boxcode")

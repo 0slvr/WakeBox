@@ -36,6 +36,36 @@ public class Net {
     }
 
     /** Result of publishing a message. */
+    /** Server clock minus this device's clock (ms), learned from the servers' answers. */
+    public static volatile long clockOffset = 0;
+
+    private static volatile boolean timeKnown = false;
+
+    /** Asks the server for the time once, before the first signed command. Blocking. */
+    static void syncTime(Context c, String server) {
+        if (timeKnown) return;
+        HttpURLConnection con = null;
+        try {
+            con = open(c, Rtdb.is(server) ? server + "/m/time.json" : server + "/v1/health");
+            con.setConnectTimeout(5000);
+            con.setReadTimeout(5000);
+            con.getResponseCode();
+            learnTime(con);
+        } catch (Exception e) {
+            // the device clock is used
+        } finally {
+            if (con != null) con.disconnect();
+        }
+    }
+
+    static void learnTime(HttpURLConnection con) {
+        long d = con.getDate();
+        if (d > 0) {
+            clockOffset = d + 500 - System.currentTimeMillis();
+            timeKnown = true;
+        }
+    }
+
     public static class Res {
         public boolean ok;
         public String id = "";
@@ -124,6 +154,7 @@ public class Net {
             o.write(d);
             o.close();
             r.code = con.getResponseCode();
+            learnTime(con);
             if (r.code == 200) {
                 r.ok = true;
                 try {

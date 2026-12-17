@@ -542,4 +542,6 @@
     <string name="day_yesterday">أمس</string>
     <string name="btn_retry">أعد المحاولة</string>
     <string name="btn_stop_wait">إيقاف الانتظار</string>
+    <string name="wake_confirm">تشغّل الحاسبة هسه؟</string>
+    <string name="acct_err_pass_new">كلمة سر الحساب الجديد لازم تكون 8 أحرف على الأقل</string>
 </resources>

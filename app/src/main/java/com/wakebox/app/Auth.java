@@ -24,6 +24,31 @@ public class Auth {
 
     private static final Map<String, Long> seen = new LinkedHashMap<String, Long>();
 
+    public static String dump() {
+        synchronized (seen) {
+            StringBuilder sb = new StringBuilder();
+            long now = System.currentTimeMillis();
+            for (Map.Entry<String, Long> e : seen.entrySet()) {
+                if (now - e.getValue() <= 600000L) sb.append(e.getKey()).append(':').append(e.getValue()).append(';');
+            }
+            return sb.toString();
+        }
+    }
+
+    public static void load(String s) {
+        synchronized (seen) {
+            for (String item : s.split(";")) {
+                int i = item.indexOf(':');
+                if (i < 0) continue;
+                try {
+                    seen.put(item.substring(0, i), Long.parseLong(item.substring(i + 1)));
+                } catch (NumberFormatException e) {
+                    // skip
+                }
+            }
+        }
+    }
+
     private static String hmac(String key, String data) throws Exception {
         Mac m = Mac.getInstance("HmacSHA256");
         m.init(new SecretKeySpec(key.getBytes("UTF-8"), "HmacSHA256"));
@@ -37,7 +62,7 @@ public class Auth {
     public static String sign(String key, String body) {
         if (key == null || key.length() == 0) return body;
         try {
-            String payload = body + "|" + (System.currentTimeMillis() / 1000L);
+            String payload = body + "|" + ((System.currentTimeMillis() + Net.clockOffset) / 1000L);
             return payload + "|" + hmac(key, payload);
         } catch (Exception e) {
             return body;

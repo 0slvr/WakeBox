@@ -48,6 +48,7 @@ public class Invite {
             return null;
         }
         String id = Integer.toString((int) (Math.random() * Integer.MAX_VALUE), 36);
+        Net.syncTime(c, Rtdb.URL);
         String msg = Auth.sign(key, "JOIN|" + id);
         String server = null;
         String sinceId = "";
@@ -147,6 +148,9 @@ public class Invite {
             } catch (InterruptedException e) {
                 // ignore
             }
+        }
+        for (String srv : order) {
+            if (Rtdb.is(srv)) Rtdb.deleteLater(c, srv, s.topic);
         }
         return joined.get();
     }

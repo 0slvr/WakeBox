@@ -180,12 +180,18 @@ public class MainActivity extends Activity {
         out.putInt("screen", screen);
     }
 
+    private static boolean batteryAsked = false;
+
     @Override
     protected void onResume() {
         super.onResume();
         if (inviteShown) startInvites();
         if (prefs.loggedIn() && Prefs.MODE_HOST.equals(prefs.mode())) {
             HostService.start(this);
+            if (!batteryAsked) {
+                batteryAsked = true;
+                askBattery();
+            }
         }
         if (prefs.loggedIn() && Prefs.MODE_CONTROLLER.equals(prefs.mode()) && prefs.monitor()) {
             if (Build.VERSION.SDK_INT >= 33 && !prefs.notifAsked()) {
@@ -641,7 +647,7 @@ public class MainActivity extends Activity {
                                         }
                                         prefs.logout();
                                         go.setEnabled(true);
-                                        if (r == Waker.PING_NO_NET) toast(t(R.string.pair_nonet) + "\n" + Waker.lastFail);
+                                        if (r == Waker.PING_NO_NET) toast(t(Waker.serverRefused ? R.string.title_server : R.string.pair_nonet) + "\n" + Waker.lastFail);
                                         else if (r == Waker.PING_DENIED) toast(t(R.string.pair_denied));
                                         else askLinkAnyway(u, pw, m, go);
                                     }
@@ -1109,7 +1115,7 @@ public class MainActivity extends Activity {
                     public void run() {
                         if (r == Waker.PING_ONLINE) toast(t(R.string.pair_ok));
                         else if (r == Waker.PING_DENIED) toast(t(R.string.pair_denied));
-                        else if (r == Waker.PING_NO_NET) toast(t(R.string.pair_nonet) + "\n" + Waker.lastFail);
+                        else if (r == Waker.PING_NO_NET) toast(t(Waker.serverRefused ? R.string.title_server : R.string.pair_nonet) + "\n" + Waker.lastFail);
                         else toast(t(R.string.pair_nobox));
                     }
                 });
@@ -1140,7 +1146,7 @@ public class MainActivity extends Activity {
             String h;
             if (sending) h = stepState[3] == 1 ? t(R.string.hero_waiting_pc) : t(R.string.hero_sending);
             else if (boxState == Waker.PING_OFFLINE) h = t(R.string.hero_hint_offline);
-            else if (boxState == Waker.PING_NO_NET) h = t(R.string.hero_hint_nonet);
+            else if (boxState == Waker.PING_NO_NET) h = t(Waker.serverRefused ? R.string.title_server : R.string.hero_hint_nonet);
             else if (pcUp.get(prefs.mac()) != null && pcUp.get(prefs.mac()) == 1) h = t(R.string.hero_pc_on);
             else if (prefs.pcCount() > 1) h = t(R.string.hero_hint_pc, prefs.pcName());
             else h = t(R.string.hero_hint);
@@ -2973,8 +2979,8 @@ public class MainActivity extends Activity {
                 sub = t("time".equals(Waker.lastDenied) ? R.string.box_denied_time : R.string.box_denied_auth);
             } else if (boxState == Waker.PING_NO_NET) {
                 color = Ui.warn;
-                text = t(R.string.box_no_net);
-                sub = t(R.string.box_no_net_hint);
+                text = t(Waker.serverRefused ? R.string.title_server : R.string.box_no_net);
+                sub = Waker.serverRefused ? Waker.lastFail : t(R.string.box_no_net_hint);
             } else {
                 color = Ui.text2;
                 text = t(R.string.box_unknown);
@@ -3396,6 +3402,10 @@ public class MainActivity extends Activity {
                     toast(t(R.string.acct_err_pass));
                     return;
                 }
+                if (create && pw.length() < 8) {
+                    toast(t(R.string.acct_err_pass_new));
+                    return;
+                }
                 if (create && !pw.equals(confirm.getText().toString())) {
                     toast(t(R.string.pair_mismatch));
                     return;
@@ -3573,10 +3583,16 @@ public class MainActivity extends Activity {
                     added = true;
                 }
                 final int sel = Math.max(0, at);
-                final boolean push = added;
+                final boolean push = added && remote != null;
+                final boolean unknown = remote == null;
                 ui.post(new Runnable() {
                     public void run() {
-                        prefs.savePcs(list);
+                        if (unknown) Fb.quiet = true;   // an unreadable list must not replace the saved one
+                        try {
+                            prefs.savePcs(list);
+                        } finally {
+                            Fb.quiet = false;
+                        }
                         prefs.setPcSel(sel);
                         if (push) pushPcs();
                         if (screen == SCREEN_HOME) render();

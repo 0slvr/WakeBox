@@ -48,7 +48,7 @@ public class HostService extends Service {
                 c.startService(i);
             }
         } catch (Exception e) {
-            // system refused to start it right now
+            AppLog.add(c, "could not start the box service (" + e.getClass().getSimpleName() + "): allow it to ignore battery saving");
         }
     }
 
@@ -86,6 +86,7 @@ public class HostService extends Service {
         Watchdog.schedule(this);
         if (!running) {
             running = true;
+            Auth.load(p.seenSigs());
             AppLog.add(this, "home box: listening started");
             startLoop(p.server());
             startScheduler();
@@ -182,6 +183,7 @@ public class HostService extends Service {
                 reject(p, a, auth);
                 return;
             }
+            if ("WAKE".equals(a[0]) || a[0].startsWith("SET")) p.setSeenSigs(Auth.dump());   // saved before acting
             if ("WAKE".equals(a[0]) && a.length >= 3) {
                 // fields: WAKE|mac|id|ip|device [|timestamp|signature]; older phones send no device name
                 int need = p.key().length() > 0 ? 7 : 5;

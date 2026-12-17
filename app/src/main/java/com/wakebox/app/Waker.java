@@ -43,6 +43,7 @@ public class Waker {
 
     /** Publishes a command, signed with the key from the password. */
     private static Net.Res send(Context c, Prefs p, String body) {
+        Net.syncTime(c, p.server());
         return Net.send(c, p, Auth.sign(p.key(), body));
     }
 
@@ -393,6 +394,8 @@ public class Waker {
     public static final int PING_OFFLINE = 3;  // the message went out, but the home box did not answer
     /** Why the last ping could not even reach the message server (in the user's language). */
     public static volatile String lastFail = "";
+    /** True when the last failed ping got an answer from the server (so the phone does have internet). */
+    public static volatile boolean serverRefused = false;
     public static final int PING_NO_NET = 4;   // the phone itself could not reach the server
     public static final int PING_DENIED = 5;   // the home box is there, but rejected the security signature
 
@@ -412,6 +415,7 @@ public class Waker {
         Net.Res r = send(c, p, "PING|" + id);
         if (!r.ok) {
             lastFail = r.reason(c);
+            serverRefused = r.code > 0;
             return PING_NO_NET;
         }
         String rep = Net.waitFor(c, p, r, "PONG|" + id + "|", 8);
@@ -428,6 +432,7 @@ public class Waker {
     /** Checks that the home box answers on one specific server (used to test the backup server). */
     public static int pingVia(Context c, Prefs p, String server) {
         String id = newId();
+        Net.syncTime(c, server);
         Net.Res r = Net.publish(c, server, p.topic(), Auth.sign(p.key(), "PING|" + id));
         if (!r.ok) return PING_NO_NET;
         r.server = server;

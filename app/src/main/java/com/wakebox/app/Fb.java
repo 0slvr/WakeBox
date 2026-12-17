@@ -246,7 +246,8 @@ public class Fb {
         a.code = strField(fields, "boxCode");
         a.pcs = strField(fields, "pcs");
         a.username = strField(fields, "username");
-        if (fields != null) {
+        a.ts = serverTime(r.json);
+        if (a.ts == 0 && fields != null) {
             JSONObject t = fields.optJSONObject("updatedAt");
             if (t != null) {
                 try {
@@ -257,6 +258,22 @@ public class Fb {
             }
         }
         return a;
+    }
+
+    /** The time Firestore itself last changed the document (ms), so phone clocks do not matter. 0 if unknown. */
+    private static long serverTime(JSONObject doc) {
+        if (doc == null) return 0;
+        String s = doc.optString("updateTime", "");
+        if (s.length() < 20) return 0;
+        try {
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US);
+            f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+            long ms = f.parse(s.substring(0, 19)).getTime();
+            if (s.charAt(19) == '.') ms += Integer.parseInt((s.substring(20).replace("Z", "") + "000").substring(0, 3));
+            return ms;
+        } catch (Exception e) {
+            return 0;
+        }
     }
 
     /** Saves this phone's box code and computer list to the account. */
@@ -274,7 +291,7 @@ public class Fb {
             JSONObject body = new JSONObject().put("fields", fields);
             String url = docUrl(p) + "?updateMask.fieldPaths=boxCode&updateMask.fieldPaths=pcs&updateMask.fieldPaths=updatedAt";
             Res r = callJson(c, "PATCH", url, tok, body);
-            if (r.ok) p.fbSetSynced(now);
+            if (r.ok) p.fbSetSynced(serverTime(r.json) > 0 ? serverTime(r.json) : now);
             return r;
         } catch (Exception e) {
             return bad;
@@ -399,10 +416,9 @@ public class Fb {
     // ---------------- delete the whole online account ----------------
 
     /**
-     * Permanently deletes the online account: the sign-in account first (it is the step that can ask for a recent
-     * login, so nothing is lost if it fails), then the saved data (users/uid) and the username (usernames/name),
-     * using the token we already hold. error = CREDENTIAL_TOO_OLD_LOGIN_AGAIN when a fresh login is needed,
-     * NETWORK when there is no connection.
+     * Permanently deletes the online account. A recent sign-in is checked first; then the saved data and the
+     * username are removed, and the sign-in account last. error = CREDENTIAL_TOO_OLD_LOGIN_AGAIN when a fresh
+     * login is needed, NETWORK when there is no connection.
      */
     public static Res deleteAccount(Context c, Prefs p) {
         Res bad = new Res();
@@ -412,10 +428,24 @@ public class Fb {
         String name = p.fbUser();
         String uid = p.fbUid();
         try {
+            // deleting needs a recent sign-in: check first, so nothing is removed if it would be refused
+            String part = tok.split("\\.")[1];
+            JSONObject claims = new JSONObject(new String(android.util.Base64.decode(part, android.util.Base64.URL_SAFE), "UTF-8"));
+            if (System.currentTimeMillis() / 1000L - claims.optLong("auth_time") > 240) {
+                bad.error = "CREDENTIAL_TOO_OLD_LOGIN_AGAIN";
+                return bad;
+            }
+            // the data first, while we are certainly still allowed to remove it
+            if (name.length() > 0) {
+                Res d = call(c, "DELETE", DOCS + "usernames/" + name, tok, "", "application/json; charset=UTF-8");
+                if (!d.ok && d.code != 404) return d;
+            }
+            if (uid.length() > 0) {
+                Res d = call(c, "DELETE", DOCS + "users/" + uid, tok, "", "application/json; charset=UTF-8");
+                if (!d.ok && d.code != 404) return d;
+            }
             Res r = callJson(c, "POST", AUTH + "accounts:delete?key=" + API_KEY, null, new JSONObject().put("idToken", tok));
             if (!r.ok && !"USER_NOT_FOUND".equals(r.error)) return r;
-            if (name.length() > 0) call(c, "DELETE", DOCS + "usernames/" + name, tok, "", "application/json; charset=UTF-8");
-            if (uid.length() > 0) call(c, "DELETE", DOCS + "users/" + uid, tok, "", "application/json; charset=UTF-8");
             Res done = new Res();
             done.ok = true;
             done.code = 200;

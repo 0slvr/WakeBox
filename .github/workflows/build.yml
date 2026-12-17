@@ -29,8 +29,8 @@ jobs:
       - name: Download certs
         run: |
           mkdir -p app/src/main/res/raw
-          curl -fsSL https://letsencrypt.org/certs/isrgrootx1.pem -o app/src/main/res/raw/isrgrootx1.pem || true
-          curl -fsSL https://letsencrypt.org/certs/isrg-root-x2.pem -o app/src/main/res/raw/isrgrootx2.pem || true
+          curl -fsSL https://letsencrypt.org/certs/isrgrootx1.pem -o app/src/main/res/raw/isrgrootx1.pem
+          curl -fsSL https://letsencrypt.org/certs/isrg-root-x2.pem -o app/src/main/res/raw/isrgrootx2.pem
 
       - name: Check signing secrets
         env:

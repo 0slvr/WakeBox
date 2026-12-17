@@ -16,6 +16,7 @@ public class WakeWidget extends AppWidgetProvider {
             v.setTextViewText(R.id.widget_label, Lang.str(c, R.string.widget_label));
             Intent in = new Intent(c, WakeActivity.class);
             in.setAction("com.wakebox.app.WAKE");
+            in.putExtra("tok", new Prefs(c).wakeToken());
             int f = PendingIntent.FLAG_UPDATE_CURRENT;
             if (Build.VERSION.SDK_INT >= 23) f |= PendingIntent.FLAG_IMMUTABLE;
             v.setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(c, 0, in, f));

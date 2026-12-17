@@ -21,6 +21,7 @@ public class ShortcutHelper {
     public static boolean pin(Context c) {
         Intent target = new Intent(c, WakeActivity.class);
         target.setAction(Intent.ACTION_MAIN);
+        target.putExtra("tok", new Prefs(c).wakeToken());
         String label = Lang.str(c, R.string.sc_label);
         if (Build.VERSION.SDK_INT >= 26) {
             return pinModern(c, target, label);
