@@ -29,6 +29,9 @@ jobs:
             if [ $rc -gt 1 ] && [ $rc -ne 11 ]; then exit $rc; fi
             rm "$z"
           done
+          # fix permissions of extracted files (zip may carry mode 000)
+          find . -path ./.git -prune -o -type d -exec chmod u+rwx {} +
+          find . -path ./.git -prune -o -type f -exec chmod u+rw {} +
           git config user.name github-actions
           git config user.email github-actions@github.com
           git add -A
