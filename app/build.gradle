@@ -17,7 +17,9 @@ android {
 
     defaultConfig {
         applicationId "com.wakebox.app"
-        minSdk 16
+        // 21 (Android 5.0): the native Google sign-in libraries (Credential Manager) need it. Devices below 21 can no
+        // longer install this version; they keep working on the previous one.
+        minSdk 21
         targetSdk 34
         // Every release gets a higher build number than the one before it. That is what lets an update be
         // installed OVER the old app (keeping the user's account) and lets the app know a newer one exists.
@@ -64,4 +66,10 @@ android {
 dependencies {
     // QR code generation + decoding. Pure Java (no Google Play Services, no AndroidX), works down to Android 4.1.
     implementation 'com.google.zxing:core:3.3.3'
+
+    // Native Google sign-in (account picker sheet, no code to type). Needs Google Play services on the phone;
+    // without them the app falls back to the code method automatically (see GoogleNative.java).
+    implementation 'androidx.credentials:credentials:1.3.0'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.3.0'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
 }

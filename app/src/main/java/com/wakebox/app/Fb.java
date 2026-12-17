@@ -35,6 +35,15 @@ public class Fb {
         return GOOGLE_CLIENT_ID.length() > 0 && GOOGLE_CLIENT_SECRET.length() > 0;
     }
 
+    /**
+     * Native Google sign-in (the account picker sheet). Paste here the "Web client ID" of the Firebase project
+     * (Firebase console > Authentication > Sign-in method > Google > Web SDK configuration). It is NOT secret.
+     * The phone also needs an OAuth client of type "Android" (package com.wakebox.app + SHA-1 of the signing key)
+     * in the same Google Cloud project; that one needs no id in the code. See GOOGLE_SIGNIN.md.
+     * Empty = native sign-in is off and the code method (device flow above) is used.
+     */
+    public static final String GOOGLE_WEB_CLIENT_ID = "51150740942-q9nvqeks7lvq9rd61r1i9sadm1d6h0gp.apps.googleusercontent.com";
+
     public static final String PROJECT = "wakebox-b55dd";
     private static final String AUTH = "https://identitytoolkit.googleapis.com/v1/";
     private static final String TOKEN = "https://securetoken.googleapis.com/v1/token?key=" + API_KEY;

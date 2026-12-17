@@ -3908,8 +3908,34 @@ public class MainActivity extends Activity {
         });
     }
 
-    /** Asks Google for a code, shows it, and waits (in the background) until the user has approved it in the browser. */
+    /**
+     * Gets a Google id_token. First choice: the native account picker (needs Play services + the web client id).
+     * If that is not possible, or fails for any reason other than the user closing it, the code method is used.
+     */
     private void askGoogle(final IdTokenCb cb) {
+        if (GoogleNative.available(this)) {
+            final Context app = getApplicationContext();
+            GoogleNative.signIn(this, new GoogleNative.Cb() {
+                public void ok(String idToken) {
+                    cb.got(idToken);
+                }
+
+                public void cancelled() {
+                    // the user closed the sheet: nothing to do
+                }
+
+                public void failed(String why) {
+                    AppLog.add(app, "Google native sign-in failed (" + why + "), using the code method");
+                    askGoogleByCode(cb);
+                }
+            });
+            return;
+        }
+        askGoogleByCode(cb);
+    }
+
+    /** Asks Google for a code, shows it, and waits (in the background) until the user has approved it in the browser. */
+    private void askGoogleByCode(final IdTokenCb cb) {
         if (!Fb.googleReady()) {
             toast(t(R.string.g_not_ready));
             return;
