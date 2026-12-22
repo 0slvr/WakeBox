@@ -1,7 +1,7 @@
-- عنوان الإصدار صار يبيّن رقم النسخة ورقم البناء
-- الإصدارات الجديدة تنزل تجريبية لحد ما تنفحص
-- ترجمة شاشة التحديث للتركية والفارسية
-- زر «البحث التلقائي» صار مفتاح تشغيل
-- مسافة أوضح تحت عناوين الصفحات
-- «جهاز تحكم» صارت «موبايلي»
-- رقم الإصدار صار 2.2 ويزيد تلقائياً ويا كل بناء
+- Release titles now show the version and build number
+- New builds are published as pre-releases until tested
+- Update screen translated into Turkish and Persian
+- “Check automatically” is now an on/off switch
+- More space below page titles
+- “Controller” is now “My phone”
+- Version is now 2.2 and increases automatically with every build
