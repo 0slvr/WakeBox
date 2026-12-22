@@ -131,8 +131,26 @@ public class MainActivity extends Activity {
     private static int settingsPick = -1;   // page picked in the side menu; 0 = advanced, -1 = none
     private final Runnable autoCheck = new Runnable() {
         public void run() {
-            if (isControllerHome()) checkBox(false);
+            if (isControllerHome()) {
+                checkBox(false);
+                refreshPcStatus(false);   // so a computer that was shut down stops showing as on
+            }
             ui.postDelayed(this, AUTO_MS);
+        }
+    };
+
+    /** On the home Wi-Fi the phone probes the computers itself, so it can look often without sending messages. */
+    private final Runnable lanCheck = new Runnable() {
+        public void run() {
+            boolean allNear = isControllerHome();
+            if (allNear) {
+                List<Pc> l = prefs.pcs();
+                for (int i = 0; i < l.size(); i++) {
+                    if (!NetTest.isIp(l.get(i).ip) || !Discover.sameLan(l.get(i).ip)) allNear = false;
+                }
+            }
+            if (allNear) refreshPcStatus(true);
+            ui.postDelayed(this, 20000L);
         }
     };
 
@@ -234,6 +252,9 @@ public class MainActivity extends Activity {
             checkBox(false);
             ui.removeCallbacks(autoCheck);
             ui.postDelayed(autoCheck, AUTO_MS);
+            refreshPcStatus(true);   // the computer may have changed while the app was in the background
+            ui.removeCallbacks(lanCheck);
+            ui.postDelayed(lanCheck, 20000L);
         }
     }
 
@@ -241,6 +262,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         ui.removeCallbacks(autoCheck);
+        ui.removeCallbacks(lanCheck);
         stopInvites();
         prefs.snapshot();   // keep the private safety copy of the account up to date
     }
@@ -307,6 +329,12 @@ public class MainActivity extends Activity {
                         pcUpAt = System.currentTimeMillis();
                         pcUp.clear();
                         pcUp.putAll(res);
+                        // the computer went off: drop the old "it is on" message from the last wake
+                        Integer sel = res.get(prefs.mac());
+                        if (sel != null && sel == 2 && !sending && t(R.string.title_pc_up).equals(lastTitle)) {
+                            lastTitle = "";
+                            lastResult = "";
+                        }
                         if (changed && pcEdit == -1 && isControllerHome()) render();
                         else updatePcDots();
                     }

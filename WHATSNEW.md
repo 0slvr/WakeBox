@@ -1,7 +1,1 @@
-- Release titles now show the version and build number
-- New builds are published as pre-releases until tested
-- Update screen translated into Turkish and Persian
-- “Check automatically” is now an on/off switch
-- More space below page titles
-- “Controller” is now “My phone”
-- Version is now 2.2 and increases automatically with every build
+- Fixed: the computer no longer keeps showing as on after it is shut down
