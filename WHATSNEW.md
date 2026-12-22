@@ -1,1 +1,2 @@
 - Fixed: the computer no longer keeps showing as on after it is shut down
+- Internal cleanup: the main screen code is split into smaller files
