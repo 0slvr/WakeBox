@@ -21,6 +21,8 @@ class BoxPicker {
         void pick(String boxId, String mac);
         void add();
         void changed();
+        /** Link this box entry to another physical device. */
+        void relink(String boxId);
     }
 
     static String label(Context c, List<Boxes.Box> all, String id) {
@@ -98,10 +100,10 @@ class BoxPicker {
                 host.add();
             }
         }));
-        Ui.addRow(actions, Ui.row(c, c.getString(R.string.box_edit), label(c, all, cur), new View.OnClickListener() {
+        Ui.addRow(actions, Ui.row(c, c.getString(R.string.mg_title), null, new View.OnClickListener() {
             public void onClick(View v) {
                 dlg[0].dismiss();
-                edit(c, p, host, cur);
+                BoxManage.show(c, p, host);
             }
         }));
         Ui.add(root, actions, 18);

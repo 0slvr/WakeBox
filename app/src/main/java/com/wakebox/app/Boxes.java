@@ -24,7 +24,7 @@ public class Boxes {
     }
 
     private static final String[] STR = {"user", "topic", "mode", "key", "mac", "pcip", "paircode", "boxcode",
-            "pcs", "boxpcs", "boxsched", "boxseen", "activesrv"};
+            "pcs", "boxpcs", "boxsched", "boxseen", "activesrv", "pcdirty"};
     private static final String[] OTHER = {"pcsel", "activeat", "sch_last"};
 
     private static JSONArray load(SharedPreferences sp) {
@@ -223,6 +223,47 @@ public class Boxes {
             }
             if (!hasMain) n.getJSONObject(0).put("main", true);
             p.sp().edit().putString("boxes", n.toString()).commit();
+            p.snapshot();
+        } catch (Exception e) {
+            // ignore
+        }
+    }
+
+    public static void move(Prefs p, String id, int step) {
+        try {
+            JSONArray a = load(p.sp());
+            for (int i = 0; i < a.length(); i++) {
+                int to = i + step;
+                if (!id.equals(a.getJSONObject(i).optString("id")) || to < 0 || to >= a.length()) continue;
+                JSONObject x = a.getJSONObject(i);
+                a.put(i, a.getJSONObject(to));
+                a.put(to, x);
+                break;
+            }
+            p.sp().edit().putString("boxes", a.toString()).commit();
+            p.snapshot();
+        } catch (Exception e) {
+            // ignore
+        }
+    }
+
+    /** Changes the computers of any box. "pcdirty" makes the app send the new list to that box when it is in use. */
+    public static void setPcs(Prefs p, String id, List<Pc> list) {
+        try {
+            if (id.equals(activeId(p.sp()))) {
+                p.sp().edit().putString("pcdirty", "1").putInt("pcsel", 0).commit();
+                p.savePcs(list);
+                return;
+            }
+            JSONArray a = load(p.sp());
+            JSONObject o = find(a, id);
+            if (o == null) return;
+            JSONObject d = o.optJSONObject("data");
+            if (d == null) return;
+            JSONArray l = new JSONArray();
+            for (Pc x : list) l.put(new JSONObject().put("n", x.name).put("m", x.mac).put("i", x.ip == null ? "" : x.ip));
+            d.put("pcs", l.toString()).put("pcsel", 0).put("pcdirty", "1");
+            p.sp().edit().putString("boxes", a.toString()).commit();
             p.snapshot();
         } catch (Exception e) {
             // ignore

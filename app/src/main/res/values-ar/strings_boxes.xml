@@ -17,4 +17,20 @@
     <string name="box_switch_hint">اضغط حتى تبدّل أو تضيف بوكس</string>
     <string name="box_try_twin">جرّب «%1$s» بنفس البيت</string>
     <string name="box_local_only">البوكسات الإضافية تنحفظ على هذا الموبايل فقط</string>
+    <string name="mg_title">إدارة البوكسات والبيوت</string>
+    <string name="mg_home">بيت: %1$s</string>
+    <string name="mg_box">بوكس: %1$s</string>
+    <string name="mg_rename">تغيير الاسم</string>
+    <string name="mg_merge_into">دمج ويا «%1$s»</string>
+    <string name="mg_home_delete">حذف هذا البيت</string>
+    <string name="mg_home_delete_msg">البوكسات تبقى، بس ينشال اسم البيت.</string>
+    <string name="mg_use">استخدم هذا البوكس هسه</string>
+    <string name="mg_pcs">حاسباته</string>
+    <string name="mg_up">صعّد لفوك</string>
+    <string name="mg_down">نزّل لجوه</string>
+    <string name="mg_merge">دمج ويا بوكس ثاني</string>
+    <string name="mg_merge_msg">حاسبات «%1$s» تنتقل إلى «%2$s» وبعدها ينحذف «%1$s». سوّيها بس إذا الاثنين على نفس الشبكة.</string>
+    <string name="mg_relink">ربطه بجهاز ثاني</string>
+    <string name="mg_move_to">انقلها إلى «%1$s»</string>
+    <string name="mg_copy_to">انسخها إلى «%1$s»</string>
 </resources>
