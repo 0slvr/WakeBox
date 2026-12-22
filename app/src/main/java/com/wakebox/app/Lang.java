@@ -12,7 +12,7 @@ public class Lang {
     public static final String[] NAMES = new String[]{"English", "العربية", "Türkçe", "فارسی"};
 
     public static String code(Context c) {
-        return c.getSharedPreferences("wakebox", Context.MODE_PRIVATE).getString("lang", "en");
+        return c.getSharedPreferences("wakebox", Context.MODE_PRIVATE).getString("lang", "en").replace("ar-IQ", "ar"); // removed Iraqi option
     }
 
     public static void set(Context c, String code) {
@@ -27,7 +27,8 @@ public class Lang {
 
     /** Wrap a context so its resources use the chosen language. */
     public static Context wrap(Context base) {
-        Locale loc = new Locale(code(base));
+        String[] part = code(base).split("-");
+        Locale loc = part.length > 1 ? new Locale(part[0], part[1]) : new Locale(part[0]);
         Locale.setDefault(loc);
         Configuration cfg = new Configuration(base.getResources().getConfiguration());
         if (Build.VERSION.SDK_INT >= 17) {

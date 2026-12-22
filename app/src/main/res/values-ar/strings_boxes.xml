@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="box_n">الصندوق %1$d</string>
-    <string name="box_pick">شنو تريد تشغّل؟</string>
+    <string name="box_pick">ماذا تريد أن تشغّل؟</string>
     <string name="box_add">أضف صندوق ثاني</string>
     <string name="box_edit">اسم وبيت هذا الصندوق</string>
     <string name="box_delete">حذف الصندوق</string>
     <string name="box_delete_msg">تحذف «%1$s» من هذا الموبايل؟</string>
     <string name="box_no_home">بدون بيت</string>
     <string name="box_no_pc">بعد ما مضاف حاسبة</string>
-    <string name="box_many">%1$d صندوقات تكدر تشغّلها</string>
+    <string name="box_many">يمكن لـ %1$d صناديق تشغيلها</string>
     <string name="box_name_hint">اسم الصندوق (مثلاً الصالة)</string>
     <string name="box_home_hint">بأي بيت؟ (مثلاً بيتي)</string>
     <string name="home_house">بيتي</string>
@@ -29,7 +29,7 @@
     <string name="mg_up">صعّد لفوك</string>
     <string name="mg_down">نزّل لجوه</string>
     <string name="mg_merge">دمج ويا صندوق ثاني</string>
-    <string name="mg_merge_msg">حاسبات «%1$s» تنتقل إلى «%2$s» وبعدها ينحذف «%1$s». سوّيها بس إذا الاثنين على نفس الشبكة.</string>
+    <string name="mg_merge_msg">تنتقل حاسبات «%1$s» إلى «%2$s» ثم يُحذف «%1$s». افعل ذلك فقط إن كانا على الشبكة نفسها.</string>
     <string name="mg_relink">استبدال هذا الصندوق</string>
     <string name="mg_move_to">انقلها إلى «%1$s»</string>
     <string name="mg_copy_to">انسخها إلى «%1$s»</string>

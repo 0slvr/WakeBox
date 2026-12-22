@@ -2012,7 +2012,7 @@ public class MainActivity extends Activity {
     private String daysLabel(int days) {
         if ((days & Schedule.ALL_DAYS) == Schedule.ALL_DAYS) return t(R.string.sched_every_day);
         String[] names = getResources().getStringArray(R.array.sched_days_short);
-        String sep = "ar".equals(Lang.code(this)) ? "، " : ", ";
+        String sep = Lang.code(this).startsWith("ar") ? "، " : ", ";
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < 7 && i < names.length; i++) {
             if (((days >> i) & 1) == 1) {
@@ -3623,7 +3623,7 @@ public class MainActivity extends Activity {
     }
 
     private void askPhone() {
-        final String lang = Lang.code(this);
+        final String lang = Lang.code(this).split("-")[0];
         final String saved = prefs.fbPhone();
         final int found = CountryCodes.match(saved);
         final int[] pick = {found < 0 ? 0 : found};

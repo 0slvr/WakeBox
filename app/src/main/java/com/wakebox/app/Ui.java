@@ -321,7 +321,8 @@ public class Ui {
 
     public static LinearLayout segmented(final Context c, String[] labels, int selected, final Pick cb) {
         final LinearLayout row = new LinearLayout(c);
-        row.setOrientation(LinearLayout.HORIZONTAL);
+        final boolean stack = labels.length > 3;
+        row.setOrientation(stack ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         int pad = dp(c, 4);
         row.setPadding(pad, pad, pad, pad);
         setBg(row, rounded(c, card2, 18, 0, 0));
@@ -332,7 +333,9 @@ public class Ui {
             t.setGravity(Gravity.CENTER);
             t.setTextSize(14);
             t.setPadding(dp(c, 6), dp(c, 12), dp(c, 6), dp(c, 12));
-            row.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            row.addView(t, stack
+                    ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    : new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             t.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     styleSeg(c, row, idx);
