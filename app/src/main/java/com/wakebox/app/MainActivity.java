@@ -180,6 +180,7 @@ public class MainActivity extends Activity {
         super.onCreate(s);
         ui = new Handler(Looper.getMainLooper());
         if (s != null) screen = s.getInt("screen", SCREEN_HOME);
+        if (s != null && Boxes.adding(prefs)) pairStep = s.getInt("pairstep", 0);   // keep "add a box" open across a rotation
 
         ScrollView sv = new ScrollView(this);
         sv.setFillViewport(true);
@@ -201,6 +202,7 @@ public class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putInt("screen", screen);
+        out.putInt("pairstep", pairStep);
     }
 
     private static boolean batteryAsked = false;
@@ -414,6 +416,19 @@ public class MainActivity extends Activity {
         if (screen != lastRendered) {
             cameFrom = lastRendered;
             lastRendered = screen;
+        }
+        if (pairStep == 0 && Boxes.adding(prefs)) {
+            if (prefs.loggedIn()) {
+                Boxes.finishAdd(prefs);
+                ui.post(new Runnable() {
+                    public void run() {
+                        BoxPicker.edit(MainActivity.this, prefs, boxHost, Boxes.currentId(prefs));
+                        toast(t(R.string.box_local_only));
+                    }
+                });
+            } else {
+                Boxes.restore(prefs);
+            }
         }
         root.removeAllViews();
         inviteShown = false;
@@ -1338,6 +1353,45 @@ public class MainActivity extends Activity {
         if (host) showHostHome(); else showControllerHome();
     }
 
+    private TextView twinLink;       // shown when this box is offline and another one in the same home can do the job
+
+    private final BoxPicker.Host boxHost = new BoxPicker.Host() {
+        public void pick(String boxId, String mac) {
+            if (sending || fetching) return;
+            Boxes.switchTo(prefs, boxId);
+            List<Pc> l = prefs.pcs();
+            for (int i = 0; i < l.size(); i++) if (l.get(i).mac.equals(mac)) prefs.setPcSel(i);
+            changed();
+        }
+
+        public void add() {
+            if (!Boxes.beginAdd(prefs)) return;
+            resetBoxView();
+            pendingPcs = null;
+            pairCode = "";
+            pairStep = 2;
+            screen = SCREEN_HOME;
+            render();
+        }
+
+        public void changed() {
+            resetBoxView();
+            screen = SCREEN_HOME;
+            render();
+            if (Boxes.activeIsMain(prefs)) Fb.pushAsync(getApplicationContext(), prefs);
+        }
+    };
+
+    /** Forget everything on screen that belonged to the previous box. */
+    private void resetBoxView() {
+        boxState = BOX_UNKNOWN;
+        boxCheckedAt = 0;
+        pcUp.clear();
+        pcUpAt = 0;
+        pcEdit = -1;
+        resetResult();
+    }
+
     private LinearLayout simpleGroup;   // simple home: the card holding Edit / Add / Setup guide
 
     private void showControllerHome() {
@@ -1354,6 +1408,34 @@ public class MainActivity extends Activity {
             gc.addView(Ui.tv(this, t(R.string.guest_box_title), 16, Ui.text, true));
             Ui.add(gc, body(t(R.string.guest_box_desc)), 6);
             Ui.add(root, gc, 16);
+        }
+        twinLink = null;
+        if (!guest) {
+            Boxes.ensure(prefs);
+            List<Boxes.Box> boxes = Boxes.list(prefs);
+            String id = Boxes.currentId(prefs);
+            String where = BoxPicker.label(this, boxes, id);
+            for (Boxes.Box b : boxes) if (b.id.equals(id) && b.home.length() > 0) where = b.home + " · " + where;
+            LinearLayout bg = Ui.group(this);
+            Ui.addRow(bg, Ui.row(this, where, t(R.string.box_switch_hint), new View.OnClickListener() {
+                public void onClick(View v) {
+                    if (sending || fetching) return;
+                    BoxPicker.show(MainActivity.this, prefs, boxHost);
+                }
+            }));
+            Ui.add(root, bg, 16);
+            final Boxes.Box twin = Boxes.twin(prefs);
+            if (twin != null) {
+                twinLink = Ui.link(this, getString(R.string.box_try_twin, BoxPicker.label(this, boxes, twin.id)),
+                        new View.OnClickListener() {
+                            public void onClick(View v) {
+                                if (sending || fetching) return;
+                                boxHost.pick(twin.id, prefs.mac());
+                            }
+                        });
+                twinLink.setVisibility(View.GONE);
+                Ui.add(root, twinLink, 4);
+            }
         }
         LinearLayout sc = Ui.card(this);
         LinearLayout srow = new LinearLayout(this);
@@ -2560,6 +2642,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 21) MonitorJob.cancel(this);
         stopService(new Intent(this, HostService.class));
         prefs.logout();
+        Boxes.clear(prefs);
         prefs.fbSignOut();
         if (clearHistory) {
             History.clear(this);
@@ -2989,6 +3072,7 @@ public class MainActivity extends Activity {
         if (!force && boxCheckedAt > 0 && System.currentTimeMillis() - boxCheckedAt < 15000) return;
         final Context app = getApplicationContext();
         final int before = boxState;
+        final String forTopic = prefs.topic();
         boxState = BOX_CHECKING;
         if (!sending && lastResult.length() == 0) {
             linkBox = 1;
@@ -3000,6 +3084,7 @@ public class MainActivity extends Activity {
                 final int r = Waker.ping(app, prefs);
                 ui.post(new Runnable() {
                     public void run() {
+                        if (!forTopic.equals(prefs.topic())) return;
                         boxState = r;
                         boxCheckedAt = System.currentTimeMillis();
                         if (r == Waker.PING_ONLINE) boxMs = Waker.lastPingMs;
@@ -3032,6 +3117,7 @@ public class MainActivity extends Activity {
     }
 
     private void refreshBox() {
+        if (twinLink != null) twinLink.setVisibility(boxState == Waker.PING_OFFLINE ? View.VISIBLE : View.GONE);
         if (boxText != null && boxDot != null && boxSub != null) {
             int color;
             String text;
@@ -3260,6 +3346,7 @@ public class MainActivity extends Activity {
     private void fetchPcsFromHost() {
         if (prefs.guest()) return;
         final Context app = getApplicationContext();
+        final String forTopic = prefs.topic();
         fetching = true;
         render();
         new Thread(new Runnable() {
@@ -3268,6 +3355,7 @@ public class MainActivity extends Activity {
                 ui.post(new Runnable() {
                     public void run() {
                         fetching = false;
+                        if (!forTopic.equals(prefs.topic())) return;
                         List<Pc> got = list == null ? new ArrayList<Pc>() : Pc.decode(list);
                         if (!got.isEmpty()) {
                             prefs.savePcs(got);
@@ -4309,8 +4397,9 @@ public class MainActivity extends Activity {
         final Context app = getApplicationContext();
         new Thread(new Runnable() {
             public void run() {
+                final String forTopic = prefs.topic();
                 final Fb.Acct a = Fb.pull(app, prefs);
-                if (!a.ok) return;
+                if (!a.ok || !Boxes.activeIsMain(prefs)) return;
                 if (!a.exists || a.code.length() != 12) {
                     if (prefs.boxCode().length() == 12) Fb.push(app, prefs);   // the account is still empty: fill it
                     return;
@@ -4331,6 +4420,7 @@ public class MainActivity extends Activity {
                 final String key = kk;
                 ui.post(new Runnable() {
                     public void run() {
+                        if (!forTopic.equals(prefs.topic())) return;
                         if (newBox) {
                             prefs.saveLogin(Pairing.USER, topic, Prefs.MODE_CONTROLLER, prefs.mac());
                             prefs.setKey(key);
@@ -4347,6 +4437,7 @@ public class MainActivity extends Activity {
 
     private void loginSync(final String m) {
         final Context app = getApplicationContext();
+        final String forTopic = prefs.topic();
         new Thread(new Runnable() {
             public void run() {
                 String remote = Waker.fetchPcs(app, prefs);   // null if the box did not answer
@@ -4364,6 +4455,7 @@ public class MainActivity extends Activity {
                 final boolean unknown = remote == null;
                 ui.post(new Runnable() {
                     public void run() {
+                        if (!forTopic.equals(prefs.topic())) return;
                         if (unknown) Fb.quiet = true;   // an unreadable list must not replace the saved one
                         try {
                             prefs.savePcs(list);

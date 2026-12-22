@@ -286,6 +286,12 @@ public class Fb {
                 }
             }
         }
+        if (!Boxes.activeIsMain(p)) {   // the saved link and computers belong to the main box, not this one
+            a.exists = true;
+            a.code = p.boxCode();
+            a.pcs = Pc.encode(p.pcs());
+            a.ts = 0;
+        }
         return a;
     }
 
@@ -309,6 +315,11 @@ public class Fb {
     public static Res push(Context c, Prefs p) {
         Res bad = new Res();
         bad.error = "NETWORK";
+        if (!Boxes.activeIsMain(p)) {   // extra boxes stay on this phone; the account keeps the main one
+            bad.ok = true;
+            bad.error = "";
+            return bad;
+        }
         String tok = token(c, p);
         if (tok == null) return bad;
         try {

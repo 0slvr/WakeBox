@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="box_n">البوكس %1$d</string>
+    <string name="box_pick">شنو تريد تشغّل؟</string>
+    <string name="box_add">أضف بوكس ثاني</string>
+    <string name="box_edit">اسم وبيت هذا البوكس</string>
+    <string name="box_delete">حذف البوكس</string>
+    <string name="box_delete_msg">تحذف «%1$s» من هذا الموبايل؟</string>
+    <string name="box_no_home">بدون بيت</string>
+    <string name="box_no_pc">بعد ما مضاف حاسبة</string>
+    <string name="box_many">%1$d بوكسات تكدر تشغّلها</string>
+    <string name="box_name_hint">اسم البوكس (مثلاً الصالة)</string>
+    <string name="box_home_hint">بأي بيت؟ (مثلاً بيتي)</string>
+    <string name="home_house">بيتي</string>
+    <string name="home_family">بيت الأهل</string>
+    <string name="home_work">الشغل</string>
+    <string name="box_switch_hint">اضغط حتى تبدّل أو تضيف بوكس</string>
+    <string name="box_try_twin">جرّب «%1$s» بنفس البيت</string>
+    <string name="box_local_only">البوكسات الإضافية تنحفظ على هذا الموبايل فقط</string>
+</resources>

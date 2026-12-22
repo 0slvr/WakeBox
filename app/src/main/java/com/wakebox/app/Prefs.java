@@ -26,6 +26,9 @@ public class Prefs {
         }
     }
 
+    SharedPreferences sp() { return sp; }
+    Context context() { return appCtx; }
+
     /** Refreshes the private safety copy of the account (see AccountSafe). */
     public void snapshot() {
         if (topic().length() > 0) AccountSafe.snapshot(appCtx, sp);

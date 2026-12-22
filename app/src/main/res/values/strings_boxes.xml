@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="box_n">Box %1$d</string>
+    <string name="box_pick">What do you want to wake?</string>
+    <string name="box_add">Add another box</string>
+    <string name="box_edit">Name / home of this box</string>
+    <string name="box_delete">Remove box</string>
+    <string name="box_delete_msg">Remove “%1$s” from this phone?</string>
+    <string name="box_no_home">No home set</string>
+    <string name="box_no_pc">No computer added yet</string>
+    <string name="box_many">%1$d boxes can wake it</string>
+    <string name="box_name_hint">Box name (e.g. living room)</string>
+    <string name="box_home_hint">Which home? (e.g. My house)</string>
+    <string name="home_house">My house</string>
+    <string name="home_family">Family house</string>
+    <string name="home_work">Work</string>
+    <string name="box_switch_hint">Tap to switch or add a box</string>
+    <string name="box_try_twin">Try “%1$s” in the same home</string>
+    <string name="box_local_only">Extra boxes are saved on this phone only</string>
+</resources>
