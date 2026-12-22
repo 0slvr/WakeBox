@@ -7,5 +7,6 @@ import android.widget.LinearLayout;
 class Updater {
     static void check(Activity a, boolean manual) {}
     static void resume(Activity a) {}
+    static android.view.View banner(Activity a) { return null; }
     static void addRow(Activity a, LinearLayout group) {}
 }

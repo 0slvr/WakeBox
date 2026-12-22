@@ -19,4 +19,7 @@
     <string name="update_on">مفعّل</string>
     <string name="update_off">متوقف</string>
     <string name="update_checking">جاري الفحص…</string>
+    <string name="update_tap">الإصدار %1$d جاهز. اضغط وشوف شنو الجديد</string>
+    <string name="update_notif">افتح WakeBox وشوف شنو الجديد</string>
+    <string name="update_channel">تحديثات التطبيق</string>
 </resources>

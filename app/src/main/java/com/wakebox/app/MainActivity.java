@@ -213,6 +213,8 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         Updater.resume(this);
+        if (!firstResume) Updater.check(this, false);   // also when coming back to an app left open
+        firstResume = false;
         if (inviteShown) startInvites();
         if (prefs.loggedIn() && Prefs.MODE_HOST.equals(prefs.mode())) {
             HostService.start(this);
@@ -1360,6 +1362,8 @@ public class MainActivity extends Activity {
                 adv() ? (prefs.guest() ? t(R.string.guest_label) : t(R.string.account_line, prefs.user())) + "  ·  " + (host ? t(R.string.mode_box) : t(R.string.mode_phone))
                         : (host || prefs.guest() ? null : ""),   // simple mode: no technical line (the box status still uses this slot)
                 false, true);
+        View update = Updater.banner(this);
+        if (update != null && pcEdit == -1) Ui.add(root, update, 16);
         if (host) showHostHome(); else showControllerHome();
     }
 
@@ -4517,6 +4521,13 @@ public class MainActivity extends Activity {
                 });
             }
         }).start();
+    }
+
+    private boolean firstResume = true;
+
+    /** A newer version appeared or was put off: redraw the screens that mention it. */
+    void updateChanged() {
+        if (!sending && pcEdit == -1 && (screen == SCREEN_HOME || screen == SCREEN_SETTINGS)) render();
     }
 
     private void askNotificationPermission() {

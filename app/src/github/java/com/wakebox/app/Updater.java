@@ -1,6 +1,12 @@
 package com.wakebox.app;
 
 import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.job.JobInfo;
+import android.app.job.JobScheduler;
+import android.content.ComponentName;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
@@ -51,7 +57,9 @@ class Updater {
     }
 
     static void addRow(final Activity a, LinearLayout group) {
-        Ui.addRow(group, Ui.row(a, a.getString(R.string.update_check), null, new View.OnClickListener() {
+        Release w = pending(a, false);
+        Ui.addRow(group, Ui.row(a, a.getString(R.string.update_check),
+                w == null ? null : a.getString(R.string.update_found), new View.OnClickListener() {
             public void onClick(View v) {
                 check(a, true);
             }
@@ -81,20 +89,26 @@ class Updater {
     static void check(final Activity a, final boolean manual) {
         if (BuildConfig.UPDATE_REPO.length() == 0 || checking || downloading) return;
         final SharedPreferences s = sp(a);
-        if (!manual && (!s.getBoolean("auto", true) || System.currentTimeMillis() < s.getLong("later", 0))) return;
+        if (!manual) {
+            schedule(a);
+            if (!s.getBoolean("auto", true) || System.currentTimeMillis() - s.getLong("last", 0) < 6 * 3600 * 1000L) return;
+        }
         checking = true;
         if (manual) toast(a, R.string.update_checking);
         new Thread(new Runnable() {
             public void run() {
                 try {
                     final Release r = latest();
-                    if (r.url != null && r.code > AppInfo.installedCode(a)) {
-                        if (manual || r.code != s.getInt("skip", 0)) a.runOnUiThread(new Runnable() {
-                            public void run() {
-                                if (!a.isFinishing()) new Panel(a, r).offer();
-                            }
-                        });
-                    } else if (manual) toast(a, R.string.update_none);
+                    save(a, r);
+                    final boolean newer = r.url != null && r.code > AppInfo.installedCode(a);
+                    a.runOnUiThread(new Runnable() {
+                        public void run() {
+                            if (a.isFinishing()) return;
+                            if (manual && newer) new Panel(a, r).offer();
+                            refresh(a);
+                        }
+                    });
+                    if (manual && !newer) toast(a, R.string.update_none);
                 } catch (Exception e) {
                     AppLog.add(a, "update check failed: " + e);
                     if (manual) toast(a, R.string.update_failed);
@@ -103,6 +117,88 @@ class Updater {
                 }
             }
         }).start();
+    }
+
+    private static void refresh(Activity a) {
+        if (a instanceof MainActivity) ((MainActivity) a).updateChanged();
+    }
+
+    private static void save(Context c, Release r) {
+        sp(c).edit().putLong("last", System.currentTimeMillis()).putInt("code", r.code).putLong("size", r.size)
+                .putString("url", r.url == null ? "" : r.url).putString("notes", r.notes).apply();
+    }
+
+    /** The newer version we know about, or null. quiet = also respect "skip" and "later". */
+    private static Release pending(Context c, boolean quiet) {
+        SharedPreferences s = sp(c);
+        Release r = new Release();
+        r.code = s.getInt("code", 0);
+        r.size = s.getLong("size", 0);
+        r.url = s.getString("url", "");
+        r.notes = s.getString("notes", "");
+        if (r.url.length() == 0 || r.code <= AppInfo.installedCode(c)) return null;
+        if (quiet && (r.code == s.getInt("skip", 0) || System.currentTimeMillis() < s.getLong("later", 0))) return null;
+        return r;
+    }
+
+    /** A calm card for the top of the home screen, or null when there is nothing to show. */
+    static View banner(final Activity a) {
+        final Release r = pending(a, true);
+        if (r == null) return null;
+        LinearLayout g = Ui.group(a);
+        Ui.setBg(g, Ui.rounded(a, Ui.card, 24, Ui.accent, 2));
+        Ui.addRow(g, Ui.row(a, a.getString(R.string.update_found), a.getString(R.string.update_tap, r.code),
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        new Panel(a, r).offer();
+                    }
+                }));
+        return g;
+    }
+
+    /** Background look (UpdateJob): one notification per new version, never repeated. Blocking. */
+    static void background(Context c) {
+        try {
+            SharedPreferences s = sp(c);
+            if (BuildConfig.UPDATE_REPO.length() == 0 || !s.getBoolean("auto", true)) return;
+            save(c, latest());
+            Release r = pending(c, true);
+            if (r == null || r.code == s.getInt("told", 0)) return;
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            Notification.Builder b;
+            if (Build.VERSION.SDK_INT >= 26) {
+                nm.createNotificationChannel(new NotificationChannel("updates",
+                        Lang.str(c, R.string.update_channel), NotificationManager.IMPORTANCE_DEFAULT));
+                b = new Notification.Builder(c, "updates");
+            } else {
+                b = new Notification.Builder(c);
+            }
+            int f = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= 23) f |= PendingIntent.FLAG_IMMUTABLE;
+            b.setContentTitle(Lang.str(c, R.string.update_found))
+                    .setContentText(Lang.str(c, R.string.update_notif))
+                    .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                    .setAutoCancel(true)
+                    .setContentIntent(PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), f));
+            nm.notify(80, b.build());
+            s.edit().putInt("told", r.code).apply();
+        } catch (Exception e) {
+            AppLog.add(c, "background update check failed: " + e);
+        }
+    }
+
+    private static void schedule(Context c) {
+        try {
+            JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+            for (JobInfo j : js.getAllPendingJobs()) if (j.getId() == UpdateJob.ID) return;
+            js.schedule(new JobInfo.Builder(UpdateJob.ID, new ComponentName(c, UpdateJob.class))
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setPeriodic(12 * 3600 * 1000L)
+                    .setPersisted(true)
+                    .build());
+        } catch (Exception e) {
+            // the check on app start still works
+        }
     }
 
     private static Release latest() throws Exception {
@@ -192,12 +288,14 @@ class Updater {
                 public void run() {
                     sp(a).edit().putLong("later", System.currentTimeMillis() + 24 * 3600 * 1000L).apply();
                     sheet.dismiss();
+                    refresh(a);
                 }
             }), 10);
             TextView skip = Ui.link(a, a.getString(R.string.update_skip), new View.OnClickListener() {
                 public void onClick(View v) {
                     sp(a).edit().putInt("skip", r.code).apply();
                     sheet.dismiss();
+                    refresh(a);
                     toast(a, R.string.update_skipped);
                 }
             });

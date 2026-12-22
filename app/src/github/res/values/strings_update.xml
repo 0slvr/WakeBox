@@ -19,4 +19,7 @@
     <string name="update_on">On</string>
     <string name="update_off">Off</string>
     <string name="update_checking">Checking…</string>
+    <string name="update_tap">Build %1$d is ready. Tap to see what is new</string>
+    <string name="update_notif">Open WakeBox to see what is new</string>
+    <string name="update_channel">App updates</string>
 </resources>
