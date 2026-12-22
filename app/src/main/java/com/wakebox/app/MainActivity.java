@@ -39,6 +39,7 @@ public class MainActivity extends Activity {
     private static final int SCREEN_PROFILE = 13;   // manage the online account: password, email, username, nickname, phone, Google
     private static final int SCREEN_ACCOUNT = 9;   // online account: log in / create (from Settings)
     private static final int SCREEN_HOME = 0;
+    private static final int SCREEN_BOXES = 14;   // phone: homes, boxes and their computers
     private static final int SCREEN_LOG = 1;
     private TextView bakOut;   // result line of the backup-server test
     private final java.util.HashMap<String, Integer> pcUp = new java.util.HashMap<String, Integer>();   // MAC -> 1 on, 2 off
@@ -460,6 +461,10 @@ public class MainActivity extends Activity {
         else if (screen == SCREEN_PROFILE) showProfile();
         else if (screen == SCREEN_INVITE) showInviteScreen();
         else if (screen == SCREEN_SCHEDULE) showSchedule();
+        else if (screen == SCREEN_BOXES) {
+            header(t(R.string.mg_title), null, true, false);
+            BoxManage.build(this, root, prefs, boxHost);
+        }
         else showHome();
         if (!inviteShown) stopInvites();
     }
@@ -1361,7 +1366,15 @@ public class MainActivity extends Activity {
             Boxes.switchTo(prefs, boxId);
             List<Pc> l = prefs.pcs();
             for (int i = 0; i < l.size(); i++) if (l.get(i).mac.equals(mac)) prefs.setPcSel(i);
+            screen = SCREEN_HOME;
             changed();
+        }
+
+        public void addPc(String boxId) {
+            if (sending || fetching) return;
+            pick(boxId, null);
+            pcEdit = -2;
+            render();
         }
 
         public void add() {
@@ -1376,7 +1389,6 @@ public class MainActivity extends Activity {
 
         public void changed() {
             resetBoxView();
-            screen = SCREEN_HOME;
             render();
             if (Boxes.activeIsMain(prefs)) Fb.pushAsync(getApplicationContext(), prefs);
             if (prefs.sp().contains("pcdirty")) {   // the list was edited on the phone: tell the box
@@ -1435,7 +1447,8 @@ public class MainActivity extends Activity {
             Ui.addRow(bg, Ui.row(this, where, t(R.string.box_switch_hint), new View.OnClickListener() {
                 public void onClick(View v) {
                     if (sending || fetching) return;
-                    BoxPicker.show(MainActivity.this, prefs, boxHost);
+                    screen = SCREEN_BOXES;
+                    render();
                 }
             }));
             Ui.add(root, bg, 16);
@@ -2202,7 +2215,8 @@ public class MainActivity extends Activity {
             Ui.addRow(ag, Ui.row(this, t(R.string.mg_title), null, new View.OnClickListener() {
                 public void onClick(View v) {
                     if (sending || fetching) return;
-                    BoxManage.show(MainActivity.this, prefs, boxHost);
+                    screen = SCREEN_BOXES;
+                    render();
                 }
             }));
             if (prefs.fbSignedIn()) {

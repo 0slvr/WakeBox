@@ -2,6 +2,10 @@ package com.wakebox.app;
 
 import android.content.Context;
 import android.content.DialogInterface;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
 import android.widget.EditText;
 
 import java.util.ArrayList;
@@ -19,28 +23,13 @@ class BoxManage {
         this.host = host;
     }
 
-    static void show(Context c, Prefs p, BoxPicker.Host host) {
+    /** Fills the page: every home, its boxes and their computers. */
+    static void build(Context c, LinearLayout root, Prefs p, BoxPicker.Host host) {
         Boxes.ensure(p);
-        new BoxManage(c, p, host).top();
-    }
-
-    /** A titled list of actions. */
-    private static class Menu {
-        final List<String> names = new ArrayList<String>();
-        final List<Runnable> acts = new ArrayList<Runnable>();
-        void add(String n, Runnable r) { names.add(n); acts.add(r); }
+        new BoxManage(c, p, host).page(root);
     }
 
     private String s(int id, Object... a) { return c.getString(id, a); }
-
-    private void open(String title, final Menu m) {
-        new Dlg(c).setTitle(title)
-                .setItems(m.names.toArray(new String[0]), new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) { m.acts.get(w).run(); }
-                })
-                .setNegativeButton(s(R.string.btn_pc_cancel), null)
-                .show();
-    }
 
     private void confirm(String title, String msg, final Runnable yes) {
         new Dlg(c).setTitle(title).setMessage(msg)
@@ -77,23 +66,106 @@ class BoxManage {
         return out;
     }
 
-    /** Something was edited: refresh the screen behind and come back to the list. */
+    /** Something was edited: draw the page again. */
     private void done() {
         host.changed();
-        top();
     }
 
-    private void top() {
-        Menu m = new Menu();
-        for (final String h : homes()) {
-            m.add(s(R.string.mg_home, h), new Runnable() { public void run() { home(h); } });
+    private void page(LinearLayout root) {
+        final String cur = Boxes.currentId(p);
+        List<Boxes.Box> all = Boxes.list(p);
+        List<String> groups = homes();
+        boolean loose = false;
+        for (Boxes.Box b : all) loose |= b.home.length() == 0;
+        if (loose) groups.add("");
+        for (final String h : groups) {
+            if (h.length() > 0 || groups.size() > 1) {
+                LinearLayout head = line();
+                head.addView(Ui.tv(c, h.length() > 0 ? h : s(R.string.box_no_home), 17, Ui.text, true), grow());
+                if (h.length() > 0) head.addView(Ui.link(c, s(R.string.btn_pc_edit), new View.OnClickListener() {
+                    public void onClick(View v) { home(h); }
+                }));
+                Ui.add(root, head, 24);
+            }
+            for (Boxes.Box b : all) {
+                if (b.home.equals(h)) Ui.add(root, card(b, b.id.equals(cur)), 12);
+            }
         }
-        for (final Boxes.Box b : Boxes.list(p)) {
-            String n = label(b.id) + (b.home.length() > 0 ? " (" + b.home + ")" : "");
-            m.add(s(R.string.mg_box, n), new Runnable() { public void run() { boxMenu(b.id); } });
+        android.widget.Button add = Ui.button(c, s(R.string.box_add), 0);
+        add.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { host.add(); }
+        });
+        Ui.add(root, add, 24);
+    }
+
+    private LinearLayout line() {
+        LinearLayout l = new LinearLayout(c);
+        l.setOrientation(LinearLayout.HORIZONTAL);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        return l;
+    }
+
+    private LinearLayout.LayoutParams grow() {
+        return new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+    }
+
+    private LinearLayout.LayoutParams square(int dp) {
+        return new LinearLayout.LayoutParams(Ui.dp(c, dp), Ui.dp(c, dp));
+    }
+
+    /** Icon, title (and grey line), optional three-dot button. */
+    private LinearLayout item(View icon, String title, String sub, int color,
+                              View.OnClickListener tap, View.OnClickListener more) {
+        LinearLayout r = line();
+        r.setPadding(Ui.dp(c, 16), Ui.dp(c, 10), Ui.dp(c, 8), Ui.dp(c, 10));
+        r.setMinimumHeight(Ui.dp(c, 60));
+        r.addView(icon, square(44));
+        LinearLayout col = new LinearLayout(c);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(Ui.dp(c, 14), 0, Ui.dp(c, 14), 0);
+        col.addView(Ui.tv(c, title, 16, color, sub != null));
+        if (sub != null) col.addView(Ui.tv(c, sub, 13, color == Ui.accent ? Ui.accent : Ui.text2, false));
+        r.addView(col, grow());
+        if (more != null) {
+            View dots = Glyph.view(c, Glyph.MORE, Ui.text2, 0, 44);
+            dots.setContentDescription(s(R.string.btn_more_options));
+            dots.setOnClickListener(more);
+            r.addView(dots, square(44));
         }
-        m.add(s(R.string.box_add), new Runnable() { public void run() { host.add(); } });
-        open(s(R.string.mg_title), m);
+        Ui.pressable(r);
+        r.setOnClickListener(tap);
+        return r;
+    }
+
+    private View card(final Boxes.Box b, boolean active) {
+        LinearLayout g = Ui.group(c);
+        if (active) Ui.setBg(g, Ui.rounded(c, Ui.card, 24, Ui.accent, 2));
+        String sub = active ? s(R.string.box_in_use) : s(R.string.box_pc_count, b.pcs.size());
+        View.OnClickListener menu = new View.OnClickListener() {
+            public void onClick(View v) { boxMenu(b.id); }
+        };
+        Ui.addRow(g, item(Glyph.view(c, Glyph.BOX, active ? Ui.accentText : Ui.accent, active ? Ui.accent : Ui.card2, 44),
+                label(b.id), sub, active ? Ui.accent : Ui.text, menu, menu));
+        for (int i = 0; i < b.pcs.size(); i++) {
+            final int at = i;
+            final Pc pc = b.pcs.get(i);
+            boolean on = active && pc.mac.equals(p.mac());
+            Ui.addRow(g, item(Glyph.view(c, Glyph.PC, on ? Ui.accent : Ui.text2, 0, 44), pc.name, null,
+                    on ? Ui.accent : Ui.text,
+                    new View.OnClickListener() {
+                        public void onClick(View v) { host.pick(b.id, pc.mac); }
+                    },
+                    new View.OnClickListener() {
+                        public void onClick(View v) { pcMenu(b.id, at); }
+                    }));
+        }
+        if (b.pcs.size() < Pc.MAX) {
+            Ui.addRow(g, item(Glyph.view(c, Glyph.PLUS, Ui.accent, 0, 44), s(R.string.mg_add_pc), null, Ui.accent,
+                    new View.OnClickListener() {
+                        public void onClick(View v) { host.addPc(b.id); }
+                    }, null));
+        }
+        return g;
     }
 
     private void moveHome(String from, String to) {
@@ -102,8 +174,8 @@ class BoxManage {
     }
 
     private void home(final String h) {
-        Menu m = new Menu();
-        m.add(s(R.string.mg_rename), new Runnable() {
+        Sheet m = new Sheet(c, h, null);
+        m.add(s(R.string.mg_rename), null, new Runnable() {
             public void run() {
                 ask(s(R.string.mg_rename), h, new Text() {
                     public void set(String v) { moveHome(h, v); }
@@ -112,45 +184,45 @@ class BoxManage {
         });
         for (final String other : homes()) {
             if (other.equals(h)) continue;
-            m.add(s(R.string.mg_merge_into, other), new Runnable() { public void run() { moveHome(h, other); } });
+            m.add(s(R.string.mg_merge_into, other), null, new Runnable() { public void run() { moveHome(h, other); } });
         }
-        m.add(s(R.string.mg_home_delete), new Runnable() {
+        m.danger(s(R.string.mg_home_delete), new Runnable() {
             public void run() {
                 confirm(s(R.string.mg_home_delete), s(R.string.mg_home_delete_msg), new Runnable() {
                     public void run() { moveHome(h, ""); }
                 });
             }
         });
-        open(h, m);
+        m.show();
     }
 
     private void boxMenu(final String id) {
-        Menu m = new Menu();
-        m.add(s(R.string.mg_use), new Runnable() {
-            public void run() { host.pick(id, null); }
-        });
-        m.add(s(R.string.box_edit), new Runnable() {
+        Sheet m = new Sheet(c, label(id), null);
+        if (!id.equals(Boxes.currentId(p))) {
+            m.add(s(R.string.mg_use), null, new Runnable() { public void run() { host.pick(id, null); } });
+        }
+        m.add(s(R.string.box_edit), null, new Runnable() {
             public void run() { BoxPicker.edit(c, p, host, id); }
         });
-        m.add(s(R.string.mg_pcs), new Runnable() { public void run() { pcs(id); } });
-        if (Boxes.list(p).size() > 1) {
-            m.add(s(R.string.mg_up), new Runnable() {
+        final List<Boxes.Box> all = Boxes.list(p);
+        if (all.size() > 1) {
+            if (!all.get(0).id.equals(id)) m.add(s(R.string.mg_up), null, new Runnable() {
                 public void run() { Boxes.move(p, id, -1); done(); }
             });
-            m.add(s(R.string.mg_down), new Runnable() {
+            if (!all.get(all.size() - 1).id.equals(id)) m.add(s(R.string.mg_down), null, new Runnable() {
                 public void run() { Boxes.move(p, id, 1); done(); }
             });
-            m.add(s(R.string.mg_merge), new Runnable() { public void run() { merge(id); } });
+            m.add(s(R.string.mg_merge), null, new Runnable() { public void run() { merge(id); } });
         }
-        m.add(s(R.string.mg_relink), new Runnable() {
+        m.add(s(R.string.mg_relink), null, new Runnable() {
             public void run() {
                 confirm(s(R.string.mg_relink), s(R.string.change_box_msg), new Runnable() {
                     public void run() { host.relink(id); }
                 });
             }
         });
-        if (Boxes.list(p).size() > 1) {
-            m.add(s(R.string.box_delete), new Runnable() {
+        if (all.size() > 1) {
+            m.danger(s(R.string.box_delete), new Runnable() {
                 public void run() {
                     confirm(s(R.string.box_delete), s(R.string.box_delete_msg, label(id)), new Runnable() {
                         public void run() { Boxes.delete(p, id); done(); }
@@ -158,14 +230,14 @@ class BoxManage {
                 }
             });
         }
-        open(label(id), m);
+        m.show();
     }
 
     private void merge(final String id) {
-        Menu m = new Menu();
+        Sheet m = new Sheet(c, s(R.string.mg_merge), label(id));
         for (final Boxes.Box to : Boxes.list(p)) {
             if (to.id.equals(id)) continue;
-            m.add(label(to.id), new Runnable() {
+            m.add(label(to.id), null, new Runnable() {
                 public void run() {
                     confirm(s(R.string.mg_merge), s(R.string.mg_merge_msg, label(id), label(to.id)), new Runnable() {
                         public void run() {
@@ -186,7 +258,7 @@ class BoxManage {
                 }
             });
         }
-        open(s(R.string.mg_merge), m);
+        m.show();
     }
 
     private static boolean has(List<Pc> l, String mac) {
@@ -194,28 +266,16 @@ class BoxManage {
         return false;
     }
 
-    private void pcs(final String id) {
-        Menu m = new Menu();
-        final Boxes.Box b = box(id);
-        for (int i = 0; i < b.pcs.size(); i++) {
-            final int at = i;
-            m.add(b.pcs.get(i).name, new Runnable() { public void run() { pcMenu(id, at); } });
-        }
-        if (b.pcs.isEmpty()) m.add(s(R.string.box_no_pc), new Runnable() { public void run() { boxMenu(id); } });
-        open(label(id), m);
-    }
-
     private void save(String id, List<Pc> l) {
         Boxes.setPcs(p, id, l);
         host.changed();
-        pcs(id);
     }
 
     private void pcMenu(final String id, final int at) {
         final Boxes.Box b = box(id);
         final Pc pc = b.pcs.get(at);
-        Menu m = new Menu();
-        m.add(s(R.string.mg_rename), new Runnable() {
+        Sheet m = new Sheet(c, pc.name, label(id) + "  ·  " + pc.mac);
+        m.add(s(R.string.mg_rename), null, new Runnable() {
             public void run() {
                 ask(s(R.string.mg_rename), pc.name, new Text() {
                     public void set(String v) {
@@ -228,7 +288,7 @@ class BoxManage {
         for (int step = -1; step <= 1; step += 2) {
             final int to = at + step;
             if (to < 0 || to >= b.pcs.size()) continue;
-            m.add(s(step < 0 ? R.string.mg_up : R.string.mg_down), new Runnable() {
+            m.add(s(step < 0 ? R.string.mg_up : R.string.mg_down), null, new Runnable() {
                 public void run() {
                     java.util.Collections.swap(b.pcs, at, to);
                     save(id, b.pcs);
@@ -237,7 +297,7 @@ class BoxManage {
         }
         for (final Boxes.Box o : Boxes.list(p)) {
             if (o.id.equals(id) || has(o.pcs, pc.mac) || o.pcs.size() >= Pc.MAX) continue;
-            m.add(s(R.string.mg_move_to, label(o.id)), new Runnable() {
+            m.add(s(R.string.mg_move_to, label(o.id)), null, new Runnable() {
                 public void run() {
                     o.pcs.add(pc);
                     Boxes.setPcs(p, o.id, o.pcs);
@@ -245,16 +305,15 @@ class BoxManage {
                     save(id, b.pcs);
                 }
             });
-            m.add(s(R.string.mg_copy_to, label(o.id)), new Runnable() {
+            m.add(s(R.string.mg_copy_to, label(o.id)), null, new Runnable() {
                 public void run() {
                     o.pcs.add(pc);
                     Boxes.setPcs(p, o.id, o.pcs);
                     host.changed();
-                    pcs(id);
                 }
             });
         }
-        m.add(s(R.string.btn_pc_delete), new Runnable() {
+        m.danger(s(R.string.btn_pc_delete), new Runnable() {
             public void run() {
                 confirm(s(R.string.btn_pc_delete), pc.name, new Runnable() {
                     public void run() {
@@ -264,6 +323,6 @@ class BoxManage {
                 });
             }
         });
-        open(pc.name, m);
+        m.show();
     }
 }

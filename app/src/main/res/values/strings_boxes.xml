@@ -14,10 +14,10 @@
     <string name="home_house">My house</string>
     <string name="home_family">Family house</string>
     <string name="home_work">Work</string>
-    <string name="box_switch_hint">Tap to switch or add a box</string>
+    <string name="box_switch_hint">Tap to manage boxes and computers</string>
     <string name="box_try_twin">Try “%1$s” in the same home</string>
     <string name="box_local_only">Extra boxes are saved on this phone only</string>
-    <string name="mg_title">Manage boxes and homes</string>
+    <string name="mg_title">My boxes</string>
     <string name="mg_home">Home: %1$s</string>
     <string name="mg_box">Box: %1$s</string>
     <string name="mg_rename">Rename</string>
@@ -33,4 +33,7 @@
     <string name="mg_relink">Link to a different device</string>
     <string name="mg_move_to">Move to “%1$s”</string>
     <string name="mg_copy_to">Copy to “%1$s”</string>
+    <string name="box_in_use">In use now</string>
+    <string name="box_pc_count">Computers: %1$d</string>
+    <string name="mg_add_pc">Add a computer</string>
 </resources>
