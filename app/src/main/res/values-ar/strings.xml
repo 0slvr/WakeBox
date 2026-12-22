@@ -56,7 +56,7 @@
     <string name="saving">جاري الحفظ…</string>
     <string name="err_generic">حدث خطأ، حاول مرة ثانية</string>
 
-    <string name="mode_phone">جهاز تحكم</string>
+    <string name="mode_phone">موبايلي</string>
     <string name="mode_box">صندوق البيت</string>
     <string name="account_line">الحساب: %1$s</string>
     <string name="hero_hint">اضغط لتشغيل حاسبتك</string>

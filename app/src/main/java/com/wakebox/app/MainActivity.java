@@ -516,6 +516,8 @@ public class MainActivity extends Activity {
             row.addView(logo, lp);
         }
 
+        if (back) row.setPadding(0, 0, 0, Ui.dp(this, 8));
+
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
         titles.addView(Ui.tv(this, title, 24, Ui.text, true));

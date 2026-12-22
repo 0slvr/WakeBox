@@ -67,7 +67,7 @@
     <string name="guest_label">Misafir</string>
     <string name="account_line">Hesap: %1$s</string>
     <string name="mode_box">Ev kutusu</string>
-    <string name="mode_phone">Kumanda</string>
+    <string name="mode_phone">Telefonum</string>
     <string name="guest_box_title">Misafir modu</string>
     <string name="btn_check">Kontrol et</string>
     <string name="chain_phone">Telefon</string>

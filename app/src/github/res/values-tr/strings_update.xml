@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_check">Güncellemeleri denetle</string>
+    <string name="update_none">En son sürümü kullanıyorsunuz</string>
+    <string name="update_failed">Güncelleme tamamlanmadı. İnternetinizi kontrol edip tekrar deneyin.</string>
+    <string name="update_found">Yeni güncelleme</string>
+    <string name="update_now">Şimdi güncelle</string>
+    <string name="update_allow">“Bu kaynaktan izin ver” seçeneğini açıp geri dönün</string>
+    <string name="update_downloading">İndiriliyor… %%%1$d</string>
+    <string name="update_sub">Derleme %1$d → %2$d  ·  %3$.1f MB</string>
+    <string name="update_whats_new">Yenilikler</string>
+    <string name="update_later">Yarın hatırlat</string>
+    <string name="update_skip">Bu sürümü atla</string>
+    <string name="update_skipped">Atlandı. “Güncellemeleri denetle” ile yine alabilirsiniz.</string>
+    <string name="update_metered">Mobil veri kullanıyorsunuz.</string>
+    <string name="update_ready">İndirildi, yüklemeye hazır.</string>
+    <string name="update_install">Yükle</string>
+    <string name="update_retry">Tekrar dene</string>
+    <string name="update_auto">Otomatik denetle</string>
+    <string name="update_on">Açık</string>
+    <string name="update_off">Kapalı</string>
+    <string name="update_checking">Denetleniyor…</string>
+    <string name="update_tap">Derleme %1$d hazır. Yenilikleri görmek için dokunun</string>
+    <string name="update_notif">Yenilikleri görmek için WakeBox’ı açın</string>
+    <string name="update_channel">Uygulama güncellemeleri</string>
+</resources>

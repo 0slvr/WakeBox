@@ -58,7 +58,7 @@
     <string name="err_generic">Something went wrong, please try again</string>
 
     <!-- Home -->
-    <string name="mode_phone">Controller</string>
+    <string name="mode_phone">My phone</string>
     <string name="mode_box">Home box</string>
     <string name="account_line">Account: %1$s</string>
     <string name="hero_hint">Tap to wake your PC</string>

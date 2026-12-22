@@ -65,15 +65,13 @@ class Updater {
             }
         }));
         final boolean auto = sp(a).getBoolean("auto", true);
-        LinearLayout row = Ui.row(a, a.getString(R.string.update_auto),
-                a.getString(auto ? R.string.update_on : R.string.update_off), new View.OnClickListener() {
-            public void onClick(View v) {
-                boolean now = !sp(a).getBoolean("auto", true);
-                sp(a).edit().putBoolean("auto", now).apply();
-                LinearLayout col = (LinearLayout) ((LinearLayout) v).getChildAt(0);
-                ((TextView) col.getChildAt(1)).setText(now ? R.string.update_on : R.string.update_off);
+        View row = Ui.switchRow(a, a.getString(R.string.update_auto), null, auto, new Toggle.OnChange() {
+            public void on(boolean value) {
+                sp(a).edit().putBoolean("auto", value).apply();
             }
         });
+        row.setPadding(Ui.dp(a, 20), Ui.dp(a, 14), Ui.dp(a, 20), Ui.dp(a, 14));
+        row.setMinimumHeight(Ui.dp(a, 64));
         Ui.addRow(group, row);
     }
 

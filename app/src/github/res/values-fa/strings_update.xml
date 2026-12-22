@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_check">بررسی به‌روزرسانی</string>
+    <string name="update_none">آخرین نسخه را دارید</string>
+    <string name="update_failed">به‌روزرسانی کامل نشد. اینترنت را بررسی کنید و دوباره امتحان کنید.</string>
+    <string name="update_found">به‌روزرسانی جدید</string>
+    <string name="update_now">اکنون به‌روزرسانی کن</string>
+    <string name="update_allow">گزینهٔ «اجازه از این منبع» را روشن کنید و برگردید</string>
+    <string name="update_downloading">در حال دانلود… %1$d%%</string>
+    <string name="update_sub">بیلد %1$d → %2$d  ·  %3$.1f مگابایت</string>
+    <string name="update_whats_new">تازه‌ها</string>
+    <string name="update_later">فردا یادآوری کن</string>
+    <string name="update_skip">رد کردن این نسخه</string>
+    <string name="update_skipped">رد شد. هنوز می‌توانید از «بررسی به‌روزرسانی» آن را بگیرید.</string>
+    <string name="update_metered">از دادهٔ همراه استفاده می‌کنید.</string>
+    <string name="update_ready">دانلود شد و آمادهٔ نصب است.</string>
+    <string name="update_install">نصب</string>
+    <string name="update_retry">تلاش دوباره</string>
+    <string name="update_auto">بررسی خودکار</string>
+    <string name="update_on">روشن</string>
+    <string name="update_off">خاموش</string>
+    <string name="update_checking">در حال بررسی…</string>
+    <string name="update_tap">بیلد %1$d آماده است. برای دیدن تازه‌ها لمس کنید</string>
+    <string name="update_notif">برای دیدن تازه‌ها WakeBox را باز کنید</string>
+    <string name="update_channel">به‌روزرسانی برنامه</string>
+</resources>
