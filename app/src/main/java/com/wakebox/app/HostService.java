@@ -187,10 +187,11 @@ public class HostService extends Service {
             if ("WAKE".equals(a[0]) && a.length >= 3) {
                 // fields: WAKE|mac|id|ip|device [|timestamp|signature]; older phones send no device name
                 int need = p.key().length() > 0 ? 7 : 5;
+                wakeMac = Wol.normalize(a[1]);
                 doWake(p, a[1], a[2], a.length >= 4 ? a[3] : "", a.length >= need ? a[4] : "");
             } else if ("PING".equals(a[0]) && a.length >= 2) {
                 // a phone asks "are you there?" - answer right away (not logged: phones ask every minute)
-                reply(p, "PONG|" + a[1] + "|ok");
+                reply(p, "PONG|" + a[1] + "|ok|" + (BootWatch.plugged(this) ? "1" : "0"));
             } else if ("GETPCS".equals(a[0]) && a.length >= 2) {
                 String l = p.boxPcs();
                 reply(p, "PCS|" + a[1] + "|" + (l.length() > 0 ? l : "-"));
@@ -239,7 +240,7 @@ public class HostService extends Service {
                 reply(p, "ACK|" + a[2] + "|" + (m != null ? "set" : "bad"));
             }
         } catch (Exception e) {
-            // ignore messages we do not understand
+            AppLog.add(this, "could not handle a message: " + e);
         }
     }
 
@@ -357,8 +358,11 @@ public class HostService extends Service {
     }
 
     /** After the wake signal: watch the PC on the home network (up to 5 min) and tell the phone what happened (unless quiet). */
+    private volatile String wakeMac;
+
     private void checkPcAsync(final Prefs p, final String id, final String ip, final Probe probe, final boolean quiet) {
         final String via = srv.get();
+        final String mac = wakeMac;
         new Thread(new Runnable() {
             public void run() {
                 srv.set(via);
@@ -369,21 +373,86 @@ public class HostService extends Service {
                     return;
                 }
                 long t0 = System.currentTimeMillis();
-                while (running && System.currentTimeMillis() - t0 < 300000) {
+                int limit = BootWatch.limit(HostService.this, ip);
+                boolean hadPower = BootWatch.hadPowerLately(HostService.this);
+                boolean resent = false;
+                final java.util.List<String> wit = new java.util.concurrent.CopyOnWriteArrayList<String>();
+                new Thread(new Runnable() {
+                    public void run() {
+                        wit.addAll(Witness.find(ip));
+                        AppLog.add(HostService.this, "power witnesses found: " + wit.size());
+                    }
+                }).start();
+                long checked = System.currentTimeMillis();
+                int strikes = 0;
+                while (running && System.currentTimeMillis() - t0 < limit * 1000L) {
                     try {
                         Thread.sleep(2000);
                     } catch (InterruptedException e) {
                         return;
                     }
+                    boolean cut = hadPower && !BootWatch.plugged(HostService.this);
+                    java.util.List<String> gone = new java.util.ArrayList<String>();
+                    if (!cut && wit.size() >= 2 && System.currentTimeMillis() - checked > 10000) {
+                        gone = Witness.missing(wit);
+                        checked = System.currentTimeMillis();
+                        strikes = gone.size() >= 2 && Discover.aliveFast(Witness.router(ip)) ? strikes + 1 : 0;
+                        cut = strikes >= 2;
+                    }
+                    if (cut && !resent) {
+                        AppLog.add(HostService.this, "wake " + id + ": power cut while starting, devices gone: " + gone);
+                        History.add(HostService.this, "pc", History.FAIL, "", Lang.str(HostService.this, R.string.res_cut));
+                        if (!quiet) reply(p, "PC|" + id + "|cut");
+                        long cutAt = System.currentTimeMillis();
+                        long backAt = 0;
+                        // once, and only after power stayed back for 3 minutes (flickering can hang a PC)
+                        while (running && System.currentTimeMillis() - cutAt < 900000L
+                                && (backAt == 0 || System.currentTimeMillis() - backAt < 180000L)) {
+                            try {
+                                Thread.sleep(10000);
+                            } catch (InterruptedException e) {
+                                return;
+                            }
+                            boolean back = BootWatch.plugged(HostService.this)
+                                    && (gone.isEmpty() || Witness.missing(gone).size() * 2 <= gone.size());
+                            if (!back) backAt = 0;
+                            else if (backAt == 0) backAt = System.currentTimeMillis();
+                        }
+                        if (backAt == 0 || System.currentTimeMillis() - backAt < 180000L || mac == null) return;
+                        AppLog.add(HostService.this, "wake " + id + ": power is back, sending the signal once more");
+                        Wol.send(mac);
+                        resent = true;
+                        strikes = 0;
+                        t0 = System.currentTimeMillis();
+                        continue;
+                    }
                     if (Discover.aliveFast(ip)) {
                         int s = (int) ((System.currentTimeMillis() - t0) / 1000);
+                        BootWatch.record(HostService.this, ip, s);
                         AppLog.add(HostService.this, "wake " + id + ": the PC (" + ip + ") started after " + s + " s");
                         History.add(HostService.this, "pc", History.OK, "", Lang.str(HostService.this, R.string.hist_pc_up, s));
                         if (!quiet) reply(p, "PC|" + id + "|up|" + s);
+                        // stay with it for 5 minutes: did it start and then turn off?
+                        long upAt = System.currentTimeMillis();
+                        int miss = 0;
+                        while (running && miss < 3 && System.currentTimeMillis() - upAt < 300000L) {
+                            try {
+                                Thread.sleep(5000);
+                            } catch (InterruptedException e) {
+                                return;
+                            }
+                            miss = Discover.aliveFast(ip) ? 0 : miss + 1;
+                        }
+                        if (miss >= 3) {
+                            boolean power = !BootWatch.plugged(HostService.this) || !Witness.missing(wit).isEmpty();
+                            History.add(HostService.this, "pc", History.FAIL, "",
+                                    Lang.str(HostService.this, power ? R.string.died_cut : R.string.died_off));
+                            if (!quiet) reply(p, "PX|" + id + "|" + (power ? "cut" : "off"));
+                        }
                         return;
                     }
                 }
-                AppLog.add(HostService.this, "wake " + id + ": the PC (" + ip + ") did not answer for 5 min");
+                AppLog.add(HostService.this, "wake " + id + ": the PC (" + ip + ") did not answer for " + limit + " s");
                 History.add(HostService.this, "pc", History.FAIL, "", Lang.str(HostService.this, R.string.hist_pc_down));
                 if (!quiet) reply(p, "PC|" + id + "|down");
             }
@@ -399,6 +468,7 @@ public class HostService extends Service {
             public void run() {
                 while (running) {
                     try {
+                        BootWatch.plugged(HostService.this);   // remembers when there last was electricity
                         runDueSchedules();
                     } catch (Exception e) {
                         AppLog.add(HostService.this, "schedule check failed (" + e.getClass().getSimpleName() + ")");
@@ -450,6 +520,7 @@ public class HostService extends Service {
         boolean haveIp = ip.length() > 0;
         Probe probe = haveIp ? new Probe(ip) : null;   // started before the packets, runs in parallel
         Wol.Result r = Wol.send(s.mac);
+        wakeMac = s.mac;
         boolean already = probe != null && probe.already();
         AppLog.add(this, "scheduled wake " + s.timeStr() + " " + s.mac + " -> sent " + r.sent + " packets to " + r.targets
                 + " broadcast addresses [" + r.list + "]");

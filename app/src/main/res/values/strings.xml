@@ -553,4 +553,22 @@
     <!-- Put the project page here (e.g. https://github.com/owner/repo). Leave empty to hide the link. -->
     <string name="project_url" translatable="false">https://github.com/0slvr/WakeBox</string>
     <string name="link_project">Project on GitHub</string>
+    <string name="step_pc_wait_t">Waiting for the PC… %1$s s</string>
+    <string name="step_pc_lost">Stopped: power or network cut</string>
+    <string name="title_lost_net">The home network went down while waiting</string>
+    <string name="res_lost_net">The Wi-Fi or router stopped while waiting for the PC. This usually means the power went out. Wake again when the power is back.</string>
+    <string name="title_box_lost">The home box went offline while waiting</string>
+    <string name="res_box_lost">The home box stopped answering. The power or the internet at home was probably cut. Wake again when it is back.</string>
+    <string name="s_power_title">Power or network cut at home</string>
+    <string name="s_power_msg">Try again when the power is back.</string>
+    <string name="step_pc_usual">Waiting… %1$s s (usually %2$s s)</string>
+    <string name="step_pc_slow">%1$s s, slower than usual (%2$s s): maybe updates or a disk check</string>
+    <string name="title_cut">Electricity cut while the PC was starting</string>
+    <string name="res_cut">The home box lost electricity, so the PC turned off or could not start. If power returns within 15 minutes and stays for 3 minutes, the box sends the signal once more.</string>
+    <string name="power_ask">The PC did not start properly. Does your electricity cut often?</string>
+    <string name="power_yes">Yes</string>
+    <string name="power_no">No</string>
+    <string name="power_help">Repeated cuts can leave a PC stuck on a BIOS or Windows warning screen. The app cannot see that screen.\n\n1. Best protection: put the PC on a UPS.\n2. In BIOS, set Restore on AC Power Loss to Power Off.\n3. In BIOS, turn off Wait for F1 If Error (if you have it).\n4. After a cut, wait until the power is stable before waking the PC.\n5. If Windows keeps opening the repair screen, check the disk first and ask someone experienced.</string>
+    <string name="died_off">The PC started, then turned off (shutdown, crash or restart)</string>
+    <string name="died_cut">The PC started, then the power was probably cut</string>
 </resources>

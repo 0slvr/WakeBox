@@ -1453,6 +1453,7 @@ public class MainActivity extends Activity {
         stopLink = Ui.link(this, t(R.string.btn_stop_wait), new View.OnClickListener() {
             public void onClick(View v) {
                 wakeGen++;
+                Waker.cancel();
                 sending = false;
                 linkPc = 0;
                 lastTitle = "";
@@ -3142,6 +3143,7 @@ public class MainActivity extends Activity {
                             updatePcDots();
                         }
                         applyOutcome(o);
+                        PowerHelp.maybeAsk(MainActivity.this, o.reason);
                         lastTitle = o.title;
                         lastResult = o.msg;
                         if (!adv()) simplify(o);
@@ -3150,8 +3152,11 @@ public class MainActivity extends Activity {
                             refreshBox();
                             return;
                         }
-                        rememberBox(o.stepBox == 2 ? Waker.PING_ONLINE : (o.reason == Waker.R_BOX_NO_REPLY ? Waker.PING_OFFLINE : 0));
-                        if (o.stepBox == 2) {
+                        rememberBox(o.reason == Waker.R_BOX_LOST ? Waker.PING_OFFLINE : (o.stepBox == 2 ? Waker.PING_ONLINE : (o.reason == Waker.R_BOX_NO_REPLY ? Waker.PING_OFFLINE : 0)));
+                        if (o.reason == Waker.R_BOX_LOST) {
+                            boxState = Waker.PING_OFFLINE;
+                            boxCheckedAt = System.currentTimeMillis();
+                        } else if (o.stepBox == 2) {
                             boxState = Waker.PING_ONLINE;
                             boxMs = o.ms;
                             boxCheckedAt = System.currentTimeMillis();
@@ -3183,6 +3188,9 @@ public class MainActivity extends Activity {
         } else if (o.reason == Waker.R_PC_DOWN) {
             title = R.string.s_pc_down;
             msg = R.string.s_pc_down_msg;
+        } else if (o.reason == Waker.R_LINK_LOST || o.reason == Waker.R_BOX_LOST) {
+            title = R.string.s_power_title;
+            msg = R.string.s_power_msg;
         } else if (o.reason == Waker.R_BOX_NO_REPLY) {
             title = R.string.s_box_off;
             msg = R.string.s_box_hint;

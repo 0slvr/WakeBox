@@ -545,4 +545,22 @@
     <string name="del_type_mismatch">الكلمة غير مطابقة. لم يُحذف شيء.</string>
     <string name="accent_per_mode">لكل وضع (بسيط ومتقدم) لونه الخاص. التغيير هنا يخص الوضع الحالي.</string>
     <string name="link_project">المشروع على GitHub</string>
+    <string name="step_pc_wait_t">ننتظر الحاسبة… %1$s ث</string>
+    <string name="step_pc_lost">توقف: انقطاع كهرباء أو شبكة</string>
+    <string name="title_lost_net">انقطعت شبكة البيت أثناء الانتظار</string>
+    <string name="res_lost_net">توقف الواي فاي أو الراوتر أثناء انتظار الحاسبة. غالباً الكهرباء انقطعت. أعد المحاولة بعد رجوع الكهرباء.</string>
+    <string name="title_box_lost">الـ home box انقطع أثناء الانتظار</string>
+    <string name="res_box_lost">الـ home box توقف عن الرد. غالباً الكهرباء أو الإنترنت انقطع بالبيت. أعد المحاولة بعد رجوعه.</string>
+    <string name="s_power_title">انقطاع كهرباء أو شبكة بالبيت</string>
+    <string name="s_power_msg">جرّب مرة ثانية بعد رجوع الكهرباء.</string>
+    <string name="step_pc_usual">ننتظر… %1$s ث (عادةً %2$s ث)</string>
+    <string name="step_pc_slow">%1$s ث، أبطأ من المعتاد (%2$s ث): يمكن تحديثات أو فحص قرص</string>
+    <string name="title_cut">انقطعت الكهرباء أثناء إقلاع الحاسبة</string>
+    <string name="res_cut">الـ home box فقد الكهرباء، فالحاسبة انطفت أو ما كدرت تشتغل. إذا رجعت خلال 15 دقيقة وثبتت 3 دقائق، يرسل الـ box الإشارة مرة وحدة.</string>
+    <string name="power_ask">الحاسبة ما اشتغلت بشكل صحيح. هل الكهرباء عندك تفصل هواي؟</string>
+    <string name="power_yes">نعم</string>
+    <string name="power_no">لا</string>
+    <string name="power_help">تكرار انقطاع الكهرباء ممكن يخلي الحاسبة تعلگ على شاشة BIOS أو تحذير Windows، والتطبيق ما يگدر يشوف هاي الشاشة.\n\n1. أفضل حماية: اربط الحاسبة على UPS.\n2. بالـ BIOS خلي Restore on AC Power Loss على Power Off.\n3. بالـ BIOS طفي خيار Wait for F1 If Error (إذا موجود).\n4. بعد الانقطاع انتظر الكهرباء تستقر وبعدين شغّل الحاسبة.\n5. إذا Windows يبقى يفتح شاشة الإصلاح، افحص القرص أولاً واسأل شخص عنده خبرة.</string>
+    <string name="died_off">الحاسبة اشتغلت وبعدين انطفت (إطفاء أو crash أو restart)</string>
+    <string name="died_cut">الحاسبة اشتغلت وبعدين غالباً انقطعت الكهرباء</string>
 </resources>

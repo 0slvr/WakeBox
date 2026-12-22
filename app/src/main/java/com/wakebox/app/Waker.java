@@ -19,6 +19,12 @@ public class Waker {
     public static final int R_AUTH = 8;          // the home box rejected the security signature
     public static final int R_TIME = 9;          // the home box rejected the command: this phone's clock is wrong
 
+    public static final int R_LINK_LOST = 10;    // the phone lost the home network while waiting (Wi-Fi/router off: usually a power cut)
+    public static final int R_BOX_LOST = 11;     // the home box stopped answering while waiting (power or internet cut at home)
+
+    /** Set by ping(): the home box says its charger has no power. */
+    private static volatile boolean boxNoPower = false;
+
     public static class Outcome {
         public boolean ok;
         public int reason = R_OK;
@@ -45,6 +51,62 @@ public class Waker {
     private static Net.Res send(Context c, Prefs p, String body) {
         Net.syncTime(c, p.server());
         return Net.send(c, p, Auth.sign(p.key(), body));
+    }
+
+    /** Shows "Waiting for the PC... 45 s" every second without using the network, so the screen never looks frozen. */
+    private static class Ticker implements Runnable {
+        private final Context c;
+        private final Outcome o;
+        private final Progress pr;
+        private final long t0;
+        private final String ip;
+        private final Thread t = new Thread(this);
+
+        Ticker(Context c, Outcome o, Progress pr, long t0, String ip) {
+            this.ip = ip;
+            this.c = c;
+            this.o = o;
+            this.pr = pr;
+            this.t0 = t0;
+            if (pr != null) t.start();
+        }
+
+        public void run() {
+            while (!Thread.currentThread().isInterrupted()) {
+                try {
+                    Thread.sleep(1000);
+                } catch (InterruptedException e) {
+                    return;
+                }
+                o.notePc = BootWatch.note(c, ip, (System.currentTimeMillis() - t0) / 1000);
+                push(pr, o);
+            }
+        }
+
+        void stop() {
+            t.interrupt();
+            try {
+                t.join(500);
+            } catch (InterruptedException e) {
+                // ignore
+            }
+        }
+    }
+
+    private static volatile int stopGen;
+
+    /** "Stop waiting": ends the wait loops. */
+    public static void cancel() {
+        stopGen++;
+    }
+
+    private static void tell(final Context c, final int text) {
+        History.add(c, "pc", History.FAIL, "", Lang.str(c, text));
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
+            public void run() {
+                android.widget.Toast.makeText(c, Lang.str(c, text), android.widget.Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     private static void push(Progress pr, Outcome o) {
@@ -175,10 +237,71 @@ public class Waker {
                 o.stepPc = 1;
                 o.notePc = Lang.str(c, R.string.step_pc_wait);
                 push(pr, o);
-                String pc = Net.waitFor(c, p, r, "PC|" + id + "|", 310, 4000);
+                Ticker tk = new Ticker(c, o, pr, System.currentTimeMillis(), ip);
+                String pc = null;
+                int lostWhy = 0;   // 1 = the home box stopped answering, 2 = this phone lost its internet
+                int miss = 0;
+                long w0 = System.currentTimeMillis();
+                final int mine = stopGen;
+                while (pc == null && System.currentTimeMillis() - w0 < 440000L) {
+                    pc = Net.waitFor(c, p, r, "PC|" + id + "|", 30, 4000);
+                    if (pc != null || stopGen != mine) break;
+                    // 30 s without news: is the home box (and this phone) still reachable? A power cut would explain the silence
+                    int st = ping(c, p);
+                    if (st == PING_OFFLINE || st == PING_NO_NET) {
+                        if (++miss >= 2) {
+                            lostWhy = st == PING_OFFLINE ? 1 : 2;
+                            break;
+                        }
+                    } else {
+                        miss = 0;
+                    }
+                }
+                tk.stop();
+                if (stopGen != mine) return o;
+                if (pc != null && pc.contains("|up|")) {
+                    final Context app = c.getApplicationContext();
+                    final Prefs fp = p;
+                    final Net.Res sent0 = r;
+                    final String px = "PX|" + id + "|";
+                    new Thread(new Runnable() {
+                        public void run() {
+                            String m = Net.waitFor(app, fp, sent0, px, 320, 5000);
+                            if (m != null) tell(app, m.endsWith("|cut") ? R.string.died_cut : R.string.died_off);
+                        }
+                    }).start();
+                }
                 String[] b = pc == null ? new String[0] : pc.split("\\|");
                 String kind = b.length >= 3 ? b[2] : "";
-                if ("up".equals(kind)) {
+                if (lostWhy != 0) {
+                    AppLog.add(c, "wake " + id + ": " + (lostWhy == 1 ? "the home box stopped answering" : "this phone lost its internet") + " while waiting for the PC");
+                    o.stepPc = 3;
+                    o.linkPc = 3;
+                    o.notePc = Lang.str(c, R.string.step_pc_lost);
+                    if (lostWhy == 1) {
+                        o.reason = R_BOX_LOST;
+                        o.title = Lang.str(c, R.string.title_box_lost);
+                        o.msg = Lang.str(c, R.string.res_box_lost);
+                    } else {
+                        o.reason = R_PHONE_NET;
+                        o.title = Lang.str(c, R.string.title_phone_net);
+                        o.msg = Lang.str(c, R.string.res_phone_net, lastFail);
+                    }
+                } else if ("cut".equals(kind)) {
+                    o.reason = R_LINK_LOST;
+                    o.stepPc = 3;
+                    o.linkPc = 3;
+                    o.notePc = Lang.str(c, R.string.step_pc_lost);
+                    o.title = Lang.str(c, R.string.title_cut);
+                    o.msg = Lang.str(c, R.string.res_cut);
+                } else if ("up".equals(kind)) {
+                    if (b.length >= 4 && ip.length() > 0) {
+                        try {
+                            BootWatch.record(c, ip, Integer.parseInt(b[3]));
+                        } catch (NumberFormatException e) {
+                            // not a number
+                        }
+                    }
                     String secsUp = b.length >= 4 ? b[3] : "?";
                     AppLog.add(c, "wake " + id + ": the PC started after " + secsUp + " s");
                     o.stepPc = 2;
@@ -279,9 +402,30 @@ public class Waker {
             d.stepPc = 1;
             d.notePc = Lang.str(c, R.string.step_pc_wait);
             push(pr, d);
+            final int mine = stopGen;
+            // the home box watches the same boot: it can see a power cut that this phone cannot
+            final boolean[] boxCut = new boolean[1];
+            final Context fc = c;
+            final Prefs fp = p;
+            final String did = newId();
+            final String line = "WAKE|" + mac + "|" + did + "|" + ip + "|" + deviceName();
+            new Thread(new Runnable() {
+                public void run() {
+                    Net.Res br = send(fc, fp, line);
+                    if (!br.ok) return;
+                    String m = Net.waitFor(fc, fp, br, "PC|" + did + "|", 300, 4000);
+                    boxCut[0] = m != null && m.endsWith("|cut");
+                }
+            }).start();
             long t0 = System.currentTimeMillis();
             boolean up = false;
-            while (System.currentTimeMillis() - t0 < 300000) {
+            boolean lost = false;
+            boolean cut = false;
+            long asked = t0;
+            boxNoPower = false;
+            int resent = 0;
+            int away = 0;
+            while (System.currentTimeMillis() - t0 < BootWatch.limit(c, ip) * 1000L) {
                 try {
                     Thread.sleep(2500);
                 } catch (InterruptedException e) {
@@ -291,8 +435,68 @@ public class Waker {
                     up = true;
                     break;
                 }
+                long el = (System.currentTimeMillis() - t0) / 1000;
+                // the phone left the home network: the Wi-Fi or router stopped (usually a power cut)
+                if (Discover.sameLan(ip)) away = 0;
+                else if (++away >= 2) {
+                    lost = true;
+                    break;
+                }
+                if (stopGen != mine) return d;
+                if (boxCut[0]) {
+                    cut = true;
+                    break;
+                }
+                // right after a power cut the network card may not be ready for the first packets: send again
+                if (resent == 0 && el >= 100) {
+                    resent++;
+                    try {
+                        Wol.send(mac, 2);
+                    } catch (Exception e) {
+                        // ignore
+                    }
+                    AppLog.add(c, "direct wake: the PC is not up after " + el + " s, sent the signal again");
+                }
+                d.notePc = BootWatch.note(c, ip, el);
+                push(pr, d);
             }
             if (up) {
+                BootWatch.record(c, ip, (int) ((System.currentTimeMillis() - t0) / 1000));
+                final Context app = c.getApplicationContext();
+                final String pcIp = ip;
+                new Thread(new Runnable() {
+                    public void run() {
+                        long upAt = System.currentTimeMillis();
+                        int miss = 0;
+                        while (miss < 3 && System.currentTimeMillis() - upAt < 300000L) {
+                            try {
+                                Thread.sleep(5000);
+                            } catch (InterruptedException e) {
+                                return;
+                            }
+                            if (!Discover.sameLan(pcIp)) return;
+                            miss = Discover.aliveFast(pcIp) ? 0 : miss + 1;
+                        }
+                        if (miss >= 3) tell(app, R.string.died_off);
+                    }
+                }).start();
+            }
+            if (cut) {
+                d.reason = R_LINK_LOST;
+                d.stepPc = 3;
+                d.linkPc = 3;
+                d.notePc = Lang.str(c, R.string.step_pc_lost);
+                d.title = Lang.str(c, R.string.title_cut);
+                d.msg = Lang.str(c, R.string.res_cut);
+            } else if (lost) {
+                AppLog.add(c, "direct wake: the home network went away while waiting (power cut?)");
+                d.reason = R_LINK_LOST;
+                d.stepPc = 3;
+                d.linkPc = 3;
+                d.notePc = Lang.str(c, R.string.step_pc_lost);
+                d.title = Lang.str(c, R.string.title_lost_net);
+                d.msg = Lang.str(c, R.string.res_lost_net);
+            } else if (up) {
                 String secsUp = Long.toString((System.currentTimeMillis() - t0) / 1000);
                 AppLog.add(c, "direct wake: the PC started after " + secsUp + " s");
                 d.stepPc = 2;
@@ -422,6 +626,7 @@ public class Waker {
         if (rep == null) return PING_OFFLINE;
         lastPingMs = System.currentTimeMillis() - t0;
         String[] b = rep.split("\\|");
+        boxNoPower = b.length >= 4 && "0".equals(b[3]);
         if (b.length >= 3 && ("auth".equals(b[2]) || "time".equals(b[2]))) {
             lastDenied = b[2];
             return PING_DENIED;
