@@ -22,8 +22,7 @@ android {
         targetSdk 36
         // Every release gets a higher build number than the one before it. That is what lets an update be
         // installed OVER the old app (keeping the user's account) and lets the app know a newer one exists.
-        versionCode runNumber ? 100 + runNumber.toInteger() : 11
-        versionName "2.1"
+        versionName "2.2." + (runNumber ?: "0")
         // Google OAuth client secret: comes from the GOOGLE_CLIENT_SECRET environment variable (GitHub secret),
         // never written in the source code. Empty when building locally without it.
         buildConfigField "String", "GOOGLE_CLIENT_SECRET", "\"${System.getenv('GOOGLE_CLIENT_SECRET') ?: ''}\""
