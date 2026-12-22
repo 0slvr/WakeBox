@@ -8,8 +8,8 @@ import java.util.Locale;
 
 /** In-app language choice (English by default). Add a language by adding a values-xx/strings.xml and a line here. */
 public class Lang {
-    public static final String[] CODES = new String[]{"en", "ar", "tr"};
-    public static final String[] NAMES = new String[]{"English", "العربية", "Türkçe"};
+    public static final String[] CODES = new String[]{"en", "ar", "tr", "fa"};
+    public static final String[] NAMES = new String[]{"English", "العربية", "Türkçe", "فارسی"};
 
     public static String code(Context c) {
         return c.getSharedPreferences("wakebox", Context.MODE_PRIVATE).getString("lang", "en");
