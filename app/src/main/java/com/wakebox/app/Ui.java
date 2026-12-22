@@ -124,6 +124,8 @@ public class Ui {
         t.setText(s);
         t.setTextSize(sp);
         t.setTextColor(color);
+        // align by the app language, not by the first letter (Latin names in Arabic)
+        if (Build.VERSION.SDK_INT >= 17) t.setTextDirection(View.TEXT_DIRECTION_LOCALE);
         if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
         return t;
     }

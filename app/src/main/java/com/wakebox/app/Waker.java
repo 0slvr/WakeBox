@@ -622,7 +622,7 @@ public class Waker {
             serverRefused = r.code > 0;
             return PING_NO_NET;
         }
-        String rep = Net.waitFor(c, p, r, "PONG|" + id + "|", 8);
+        String rep = Net.waitFor(c, p, r, "PONG|" + id + "|", 20);
         if (rep == null) return PING_OFFLINE;
         lastPingMs = System.currentTimeMillis() - t0;
         String[] b = rep.split("\\|");

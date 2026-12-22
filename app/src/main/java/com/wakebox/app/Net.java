@@ -139,14 +139,31 @@ public class Net {
     }
 
     public static Res publish(Context c, String server, String topic, String body) {
+        Res r = once(c, server, topic, body);
+        // no HTTP answer at all = weak network: try again (the signed body stays the same)
+        for (int i = 1; i < 3 && !r.ok && r.code == 0; i++) {
+            try {
+                Thread.sleep(1500L * i);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+            r = once(c, server, topic, body);
+            // an earlier try may have arrived, so do not skip replies older than this one
+            r.id = "";
+        }
+        return r;
+    }
+
+    private static Res once(Context c, String server, String topic, String body) {
         if (Rtdb.is(server)) return Rtdb.publish(c, server, topic, body);
         Res r = new Res();
         HttpURLConnection con = null;
         try {
             con = open(c, server + "/" + topic);
             con.setRequestMethod("POST");
-            con.setConnectTimeout(10000);
-            con.setReadTimeout(15000);
+            con.setConnectTimeout(15000);
+            con.setReadTimeout(25000);
             con.setDoOutput(true);
             byte[] d = body.getBytes("UTF-8");
             con.setFixedLengthStreamingMode(d.length);

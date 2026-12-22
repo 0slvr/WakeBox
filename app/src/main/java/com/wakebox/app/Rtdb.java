@@ -45,8 +45,8 @@ public class Rtdb {
             j.put("t", new JSONObject().put(".sv", "timestamp"));
             con = Net.open(c, node(server, topic));
             con.setRequestMethod("POST");
-            con.setConnectTimeout(10000);
-            con.setReadTimeout(15000);
+            con.setConnectTimeout(15000);
+            con.setReadTimeout(25000);
             write(con, j.toString());
             r.code = con.getResponseCode();
             Net.learnTime(con);

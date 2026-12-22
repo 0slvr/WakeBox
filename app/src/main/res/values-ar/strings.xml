@@ -3,14 +3,14 @@
     <string name="app_name">WakeBox</string>
     <string name="tagline">شغّل حاسبتك من أي مكان</string>
 
-    <string name="login_intro">اختر اسم مستخدم ورمزاً. اكتب نفس الاسم والرمز على جوالك وعلى الجهاز الذي يبقى شغّالاً في البيت («صندوق البيت») فيرتبطان تلقائياً. اجعل الرمز طويلاً.</string>
+    <string name="login_intro">اختر اسم مستخدم ورمزاً. اكتب نفس الاسم والرمز على جوالك وعلى الجهاز الذي يبقى يعملاً في البيت («صندوق البيت») فيرتبطان تلقائياً. اجعل الرمز طويلاً.</string>
     <string name="hint_username">اسم المستخدم</string>
     <string name="hint_password">الرمز</string>
     <string name="role_label">هذا الجهاز هو</string>
     <string name="role_phone">جوالي</string>
     <string name="role_box">صندوق البيت</string>
     <string name="role_phone_desc">يتحكم بحاسبتك من أي مكان.</string>
-    <string name="role_box_desc">يبقى شغّالاً في البيت (مثل جهاز Android TV Box) ويوقظ حاسبتك.</string>
+    <string name="role_box_desc">يبقى يعملاً في البيت (مثل جهاز Android TV Box) ويوقظ حاسبتك.</string>
     <string name="hint_mac">عنوان MAC للحاسبة (اختياري)</string>
     <string name="btn_continue">متابعة</string>
     <string name="err_credentials">اكتب اسماً ورمزاً (6 أحرف على الأقل)</string>
@@ -41,7 +41,7 @@
     <string name="pw_hide">إخفاء</string>
     <string name="pair_checking">جاري التأكد من الاتصال بصندوق البيت…</string>
     <string name="pair_ok">تم الربط ✓ صندوق البيت متصل</string>
-    <string name="pair_nobox">الصندوق ما رد. الرمز يتغيّر كل دقيقتين وينفع مرة وحدة، فامسح أو اكتب الرمز اللي بشاشة الصندوق هسه. وتأكد بعد إن الصندوق شغّال ومتصل بالإنترنت.</string>
+    <string name="pair_nobox">الصندوق ما رد. الرمز يتغيّر كل دقيقتين وينفع مرة وحدة، فامسح أو اكتب الرمز اللي بشاشة الصندوق الآن. وتأكد بعد إن الصندوق يعمل ومتصل بالإنترنت.</string>
     <string name="btn_add_phone">إضافة جوال</string>
     <string name="invite_title">إضافة جوال</string>
     <string name="invite_desc">بالجوال الجديد اختر «هذا جوالي»، وبعدين امسح هذا الرمز أو اكتبه.</string>
@@ -68,7 +68,7 @@
     <string name="chain_lan">شبكة البيت</string>
     <string name="res_no_mac">اكتب عنوان MAC للحاسبة أولاً</string>
     <string name="res_publish_fail">تعذّر إرسال الأمر: %1$s</string>
-    <string name="res_no_reply">وصل الأمر للإنترنت لكن صندوق البيت لم يرد. تأكد أنه شغّال ومتصل بالإنترنت وأن WakeBox مفتوح عليه بنفس الحساب.</string>
+    <string name="res_no_reply">وصل الأمر للإنترنت لكن صندوق البيت لم يرد. تأكد أنه يعمل ومتصل بالإنترنت وأن WakeBox مفتوح عليه بنفس الحساب.</string>
     <string name="res_ok">استلم صندوق البيت الأمر وأرسل إشارة التشغيل. إذا لم تشتغل الحاسبة فالمشكلة في الحاسبة نفسها (عنوان MAC أو إعدادات BIOS أو كرت الشبكة). جرّب «فحص التشغيل».</string>
     <string name="res_send_fail">استلم صندوق البيت الأمر لكنه لم يستطع إرسال الإشارة على شبكته. تأكد أنه متصل بالراوتر وأن عنوان MAC صحيح.</string>
     <string name="reason_server">رد السيرفر: %1$d</string>
@@ -79,7 +79,7 @@
     <string name="mac_fetching">جاري جلب عنوان MAC من حسابك…</string>
     <string name="mac_none">لا يوجد MAC محفوظ. اكتبه مرة واحدة بالأسفل وسيرتبط بحسابك فلا تحتاج كتابته على أجهزة أخرى.</string>
     <string name="mac_fetched">تم جلب عنوان MAC من حسابك</string>
-    <string name="mac_fetch_fail">لم أجد MAC في حسابك (تأكد أن صندوق البيت شغّال). اكتبه مرة واحدة.</string>
+    <string name="mac_fetch_fail">لم أجد MAC في حسابك (تأكد أن صندوق البيت يعمل). اكتبه مرة واحدة.</string>
     <string name="mac_linking">جاري ربط عنوان MAC بحسابك…</string>
     <string name="mac_linked">تم الحفظ وربطه بحسابك. لن تحتاج كتابته على أجهزة أخرى.</string>
     <string name="mac_local_only">حُفظ على هذا الجوال فقط. صندوق البيت لم يرد، شغّله وأعد الحفظ حتى يُربط بالحساب.</string>
@@ -121,7 +121,7 @@
     <string name="theme_light">فاتح</string>
     <string name="theme_system">النظام</string>
     <string name="about_title">كيف يعمل</string>
-    <string name="about_text">يرسل جوالك رسالة خاصة عبر الإنترنت إلى جهاز صغير يبقى شغّالاً في البيت، وهو صندوق البيت. ثم يوقظ صندوق البيت حاسبتك بإشارة Wake-on-LAN داخل شبكة البيت.\n\nلهذا لا تحتاج إلى عنوان IP عام أو خاص ولا إعدادات في الراوتر ولا VPN. تحتاج فقط أن يبقى صندوق البيت شغّالاً 24 ساعة.</string>
+    <string name="about_text">يرسل جوالك رسالة خاصة عبر الإنترنت إلى جهاز صغير يبقى يعملاً في البيت، وهو صندوق البيت. ثم يوقظ صندوق البيت حاسبتك بإشارة Wake-on-LAN داخل شبكة البيت.\n\nلهذا لا تحتاج إلى عنوان IP عام أو خاص ولا إعدادات في الراوتر ولا VPN. تحتاج فقط أن يبقى صندوق البيت يعملاً 24 ساعة.</string>
     <string name="account_title">الحساب</string>
     <string name="version_line">الإصدار %1$s</string>
 
@@ -134,7 +134,7 @@
     <string name="t_on_lan">الجوال على الشبكة المحلية: %1$s</string>
     <string name="t_arp_ip">وجدت عنوان الحاسبة من جدول الشبكة: %1$s</string>
     <string name="t_using_ip">عنوان الحاسبة المستخدم للكشف: %1$s</string>
-    <string name="t_pc_on">الحاسبة شغّالة الآن، فلا يمكن اختبار التشغيل. أطفئها تماماً وانتظر 20 ثانية ثم أعد الفحص.</string>
+    <string name="t_pc_on">الحاسبة يعملة الآن، فلا يمكن اختبار التشغيل. أطفئها تماماً وانتظر 20 ثانية ثم أعد الفحص.</string>
     <string name="t_no_ip">لا أعرف عنوان IP الحاسبة، لذلك لن أكتشف تشغيلها تلقائياً وسأسألك بعد الإرسال.</string>
     <string name="t_sending">جاري إرسال إشارة التشغيل من الجوال مباشرة…</string>
     <string name="t_sent">أُرسلت %1$d حزمة إلى %2$d عنوان بث (%3$s)</string>
@@ -155,7 +155,7 @@
     <string name="box_online">صندوق البيت: متصل</string>
     <string name="box_offline">صندوق البيت: غير متصل</string>
     <string name="box_no_net">لا يوجد إنترنت على هذا الجوال</string>
-    <string name="box_offline_hint">صندوق البيت لم يرد. تأكد أنه شغّال ومتصل بالإنترنت وأن WakeBox مفتوح عليه بنفس الحساب.</string>
+    <string name="box_offline_hint">صندوق البيت لم يرد. تأكد أنه يعمل ومتصل بالإنترنت وأن WakeBox مفتوح عليه بنفس الحساب.</string>
     <string name="box_no_net_hint">تعذّر الوصول للسيرفر، لذلك حالة صندوق البيت غير معروفة. تأكد من اتصال جوالك بالإنترنت.</string>
     <string name="box_checked_at">آخر فحص: %1$s</string>
     <string name="btn_check">فحص</string>
@@ -207,14 +207,14 @@
     <string name="step_pc">اشتغال الحاسبة</string>
     <string name="step_pc_wait">بانتظار تشغيل الحاسبة…</string>
     <string name="step_pc_up">اشتغلت بعد %1$s ثانية</string>
-    <string name="step_pc_already">كانت شغّالة من قبل</string>
+    <string name="step_pc_already">كانت يعملة من قبل</string>
     <string name="step_pc_down">لم تظهر الحاسبة بعد</string>
     <string name="step_pc_noip">اكتب عنوان IP للحاسبة بالأسفل لتأكيد الاشتغال</string>
-    <string name="title_pc_up">الحاسبة شغّالة</string>
-    <string name="title_pc_already">الحاسبة كانت شغّالة</string>
+    <string name="title_pc_up">الحاسبة يعملة</string>
+    <string name="title_pc_already">الحاسبة كانت يعملة</string>
     <string name="title_pc_down">أُرسلت الإشارة لكن الحاسبة لم تشتغل</string>
     <string name="res_pc_up">أكّد صندوق البيت أن الحاسبة اشتغلت. كل شي يعمل.</string>
-    <string name="res_pc_already">كانت الحاسبة ترد على شبكة البيت قبل إرسال الإشارة، أي أنها غالباً شغّالة أو بوضع السكون. لتجربة التشغيل أطفئها تماماً وحاول مرة ثانية.</string>
+    <string name="res_pc_already">كانت الحاسبة ترد على شبكة البيت قبل إرسال الإشارة، أي أنها غالباً يعملة أو بوضع السكون. لتجربة التشغيل أطفئها تماماً وحاول مرة ثانية.</string>
     <string name="res_pc_down">تم إرسال الإشارة لكن الحاسبة لم تظهر على الشبكة. قد تكون ما زالت تقلع، أو تحتاج مراجعة إعدادات BIOS أو كارت الشبكة.</string>
     <string name="hero_waiting_pc">بانتظار اشتغال الحاسبة…</string>
     <string name="hint_pc_ip_main">عنوان IP للحاسبة (اختياري)</string>
@@ -243,8 +243,8 @@
     <string name="box_denied_time">رفض صندوق البيت الأمر لأن ساعة هذا الجوال غير صحيحة. فعّل «التاريخ والوقت التلقائي».</string>
     <string name="mac_auth_fail">حُفظ على هذا الجوال فقط. رفض صندوق البيت الأمر (الأمان) — اضغط حذف الحساب في أسفل الإعدادات وجهّز هذا الجوال من جديد.</string>
     <string name="sec_off_phone">وضع الأمان مطفأ على هذا الجوال، لذلك صندوق البيت الذي شغّله سيرفض أوامرك. اضغط حذف الحساب في أسفل الإعدادات وجهّز هذا الجوال من جديد لتشغيله.</string>
-    <string name="sec_on_box">وضع الأمان: شغّال — تُقبل فقط الأوامر الموقّعة بكلمة مرورك.</string>
-    <string name="sec_off_box">وضع الأمان: مطفأ — أي شخص يعرف اسم القناة يستطيع إرسال أوامر. اضغط حذف الحساب في أسفل الإعدادات على هذا البوكس وجهّزه من جديد لتشغيله.</string>
+    <string name="sec_on_box">وضع الأمان: يعمل — تُقبل فقط الأوامر الموقّعة بكلمة مرورك.</string>
+    <string name="sec_off_box">وضع الأمان: مطفأ — أي شخص يعرف اسم القناة يستطيع إرسال أوامر. اضغط حذف الحساب في أسفل الإعدادات على هذا الصندوق وجهّزه من جديد لتشغيله.</string>
 
     <!-- Activity list -->
     <string name="log_tab_activity">النشاط</string>
@@ -262,7 +262,7 @@
     <string name="hist_in_fail">تعذّر إرسال إشارة التشغيل</string>
     <string name="hist_in_badmac">مرفوض: عنوان MAC غير صحيح</string>
     <string name="hist_pc_up">الحاسبة اشتغلت بعد %1$s ثانية</string>
-    <string name="hist_pc_already">الحاسبة كانت شغّالة</string>
+    <string name="hist_pc_already">الحاسبة كانت يعملة</string>
     <string name="hist_pc_down">الحاسبة لم تستجب</string>
     <string name="hist_sec">تم رفض أمر: %1$s</string>
     <string name="hist_sec_unsigned">بدون توقيع</string>
@@ -360,7 +360,7 @@
     <string name="acct_user_set">انحفظ اسم المستخدم ✓</string>
     <string name="hint_email_opt">الإيميل (اختياري)</string>
     <string name="acct_no_email_note">بدون إيميل تكدر تدخل باليوزر، بس إذا نسيت كلمة السر ما تنسترجع. تكدر تربط إيميل بعدين من الإعدادات.</string>
-    <string name="acct_no_email_line">ماكو إيميل مربوط. إذا نسيت كلمة السر ما تنسترجع.</string>
+    <string name="acct_no_email_line">لا يوجد إيميل مربوط. إذا نسيت كلمة السر ما تنسترجع.</string>
     <string name="acct_btn_link_email">ربط إيميل</string>
     <string name="acct_email_linked">انربط الإيميل ✓</string>
     <string name="btn_change_box">تغيير صندوق البيت</string>
@@ -390,7 +390,7 @@
     <string name="del_fail_net">ما فيه إنترنت، فما انحذف شي. جرّب مرة ثانية وأنت أونلاين.</string>
     <string name="del_fail_other">صار خطأ وما انحذف شي من هذا الجوال.</string>
     <string name="btn_pc_add_short">إضافة</string>
-    <string name="btn_pcs_sync_short">تحميل القائمة من البوكس</string>
+    <string name="btn_pcs_sync_short">تحميل القائمة من الصندوق</string>
     <string name="accent_title">لون التطبيق</string>
     <string name="step_direct_net">نفس الواي فاي: ما يحتاج إنترنت</string>
     <string name="step_direct_box">مو لازم: انرسلت مباشرة من الجوال</string>
@@ -401,9 +401,9 @@
     <string name="scan_running">جاري البحث…</string>
     <string name="scan_title">اختار جهازك</string>
     <string name="scan_no_lan">اربط الجوال بالواي فاي مال البيت أول.</string>
-    <string name="scan_none">ما لقيت شي. تأكد أن الجهاز شغّال وعلى نفس الواي فاي وحاول مرة ثانية.</string>
+    <string name="scan_none">ما لقيت شي. تأكد أن الجهاز يعمل وعلى نفس الواي فاي وحاول مرة ثانية.</string>
     <string name="scan_no_mac">لقيته، بس ما كدرت أقرأ عنوان MAC. اكتبه بيدك.</string>
-    <string name="pc_online">شغّال</string>
+    <string name="pc_online">يعمل</string>
     <string name="pc_offline">مطفي</string>
     <string name="btn_guide">دليل الإعداد</string>
     <string name="btn_guide_fail">ليش ما اشتغل؟ افتح الدليل</string>
@@ -424,7 +424,7 @@
     <string name="g_win_magic_d">بنفس النافذة ← تبويب خيارات متقدمة: خلّي Wake on Magic Packet على Enabled.</string>
     <string name="g_sec_net">الاتصال</string>
     <string name="g_net_cable_t">استخدم كيبل شبكة</string>
-    <string name="g_net_cable_d">أغلب الأجهزة ما تنصحّى عن طريق الواي فاي. وصّل الجهاز بالراوتر بكيبل، ولمبة الكيبل لازم تبقى شغّالة والجهاز مطفي.</string>
+    <string name="g_net_cable_d">أغلب الأجهزة ما تنصحّى عن طريق الواي فاي. وصّل الجهاز بالراوتر بكيبل، ولمبة الكيبل لازم تبقى يعملة والجهاز مطفي.</string>
     <string name="g_net_mac_t">تأكد من عنوان MAC</string>
     <string name="g_net_mac_d">بالجهاز افتح cmd واكتب ipconfig /all وقارن Physical Address مال الإيثرنت مع اللي بالتطبيق.</string>
     <string name="g_net_ip_t">ثبّت IP للجهاز</string>
@@ -439,7 +439,7 @@
     <string name="guide_finish">إنهاء</string>
     <string name="guide_skip">تخطّى هالخطوة</string>
     <string name="guide_progress">خلّصت %1$d من %2$d خطوات</string>
-    <string name="guide_finished">خلص الدليل. هسه جرّب تشغّل جهازك.</string>
+    <string name="guide_finished">خلص الدليل. الآن جرّب تشغّل جهازك.</string>
     <string name="guide_continue">رجوع للدليل</string>
     <string name="guide_no_browser">ما كدرت أفتح المتصفح.</string>
 
@@ -447,12 +447,12 @@
     <string name="sched_title">جدولة التشغيل</string>
     <string name="sched_sub">محفوظة على صندوق البيت</string>
     <string name="sched_btn">جدولة التشغيل</string>
-    <string name="sched_desc">شغّل الجهاز تلقائياً بوقت تحدده. الجدول يتخزن على صندوق البيت، فيشتغل حتى لو الجوال مطفّى أو ماكو إنترنت بالجوال.</string>
+    <string name="sched_desc">شغّل الجهاز تلقائياً بوقت تحدده. الجدول يتخزن على صندوق البيت، فيشتغل حتى لو الجوال مطفّى أو لا يوجد إنترنت بالجوال.</string>
     <string name="sched_loading">جاري التحميل من صندوق البيت…</string>
     <string name="sched_saving">جاري الحفظ على صندوق البيت…</string>
-    <string name="sched_fail">صندوق البيت ما رد. تأكد إنه شغّال ومحدَّث لهذا الإصدار من WakeBox، وبعدها جرّب مرة ثانية.</string>
+    <string name="sched_fail">صندوق البيت ما رد. تأكد إنه يعمل ومحدَّث لهذا الإصدار من WakeBox، وبعدها جرّب مرة ثانية.</string>
     <string name="sched_retry">جرّب مرة ثانية</string>
-    <string name="sched_empty">ماكو جداول للحين. ضيف واحد وصندوق البيت يشغّل الجهاز بذاك الوقت.</string>
+    <string name="sched_empty">لا يوجد جداول للحين. ضيف واحد وصندوق البيت يشغّل الجهاز بذاك الوقت.</string>
     <string name="sched_add">إضافة جدول</string>
     <string name="sched_boxtime">ساعة صندوق البيت: %1$s. الجداول تمشي على هاي الساعة.</string>
     <string name="sched_note">إذا صندوق البيت مطفّى (أو يعيد التشغيل) وقت الجدول، هذا التشغيل ينتخطى.</string>
@@ -504,7 +504,7 @@
     <string name="day_yesterday">أمس</string>
     <string name="btn_retry">أعد المحاولة</string>
     <string name="btn_stop_wait">إيقاف الانتظار</string>
-    <string name="wake_confirm">تشغّل الحاسبة هسه؟</string>
+    <string name="wake_confirm">تشغّل الحاسبة الآن؟</string>
     <string name="acct_err_pass_new">كلمة سر الحساب الجديد لازم تكون 8 أحرف على الأقل</string>
     <string name="grp_prefs">التفضيلات</string>
     <string name="grp_app">التطبيق</string>
@@ -513,7 +513,7 @@
     <string name="mode_advanced">متقدم</string>
     <string name="mode_desc_simple">فقط الأساسيات: زر واحد لتشغيل جهازك.</string>
     <string name="mode_desc_adv">يعرض كل التفاصيل: خطوات الاتصال والتوقيتات والاختبارات والسجلات وخيارات السيرفر.</string>
-    <string name="s_pair_box">جهاز البيت (يبقى شغّال)</string>
+    <string name="s_pair_box">جهاز البيت (يبقى يعمل)</string>
     <string name="s_pair_phone">جوالي (أتحكم منه بجهازي)</string>
     <string name="s_find_pc">ابحث عن جهازي تلقائياً</string>
     <string name="s_manual_mac">أكتب العنوان بنفسي</string>
@@ -521,7 +521,7 @@
     <string name="s_no_pc">ما أضفت جهاز لسه. اضغط «ابحث عن جهازي تلقائياً».</string>
     <string name="s_ready">جهاز البيت جاهز</string>
     <string name="s_box_off">جهاز البيت مطفّى</string>
-    <string name="s_box_hint">تأكد إنه شغّال وعليه إنترنت.</string>
+    <string name="s_box_hint">تأكد إنه يعمل وعليه إنترنت.</string>
     <string name="s_setup_title">يحتاج إعداد</string>
     <string name="s_setup_hint">افتح المساعدة لحل المشكلة.</string>
     <string name="s_no_net_title">ما فيه إنترنت</string>
@@ -529,7 +529,7 @@
     <string name="s_try_later">صار خطأ</string>
     <string name="s_try_later_msg">انتظر دقيقة وجرّب مرة ثانية.</string>
     <string name="s_pc_on">جهازك اشتغل ✓</string>
-    <string name="s_pc_already">جهازك شغّال من قبل</string>
+    <string name="s_pc_already">جهازك يعمل من قبل</string>
     <string name="s_sent">انرسلت الإشارة</string>
     <string name="s_sent_msg">انتظر دقيقة. إذا ما اشتغل الجهاز اضغط المساعدة.</string>
     <string name="s_pc_down">الجهاز ما اشتغل</string>
