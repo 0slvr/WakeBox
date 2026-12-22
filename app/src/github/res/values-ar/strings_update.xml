@@ -1,9 +1,22 @@
 <resources>
     <string name="update_check">التحقق من التحديثات</string>
     <string name="update_none">عندك أحدث إصدار</string>
-    <string name="update_failed">فشل التحديث، حاول لاحقاً</string>
-    <string name="update_found">أكو إصدار جديد</string>
-    <string name="update_now">تحديث</string>
-    <string name="update_allow">اسمح بالتثبيت من هذا التطبيق، وبعدين افحص مرة ثانية</string>
-    <string name="update_downloading">جاري التنزيل…</string>
+    <string name="update_failed">التحديث ما كمل. تأكد من الإنترنت وحاول مرة ثانية.</string>
+    <string name="update_found">تحديث جديد</string>
+    <string name="update_now">حدّث هسه</string>
+    <string name="update_allow">شغّل «السماح من هذا المصدر» وارجع</string>
+    <string name="update_downloading">جاري التنزيل… %1$d%%</string>
+    <string name="update_sub">الإصدار %1$d ← %2$d  ·  %3$.1f MB</string>
+    <string name="update_whats_new">شنو الجديد</string>
+    <string name="update_later">ذكّرني باجر</string>
+    <string name="update_skip">تخطي هذا الإصدار</string>
+    <string name="update_skipped">تم التخطي. تكدر تنزله من «التحقق من التحديثات».</string>
+    <string name="update_metered">إنت على بيانات الموبايل.</string>
+    <string name="update_ready">اكتمل التنزيل وجاهز للتثبيت.</string>
+    <string name="update_install">ثبّت</string>
+    <string name="update_retry">حاول مرة ثانية</string>
+    <string name="update_auto">فحص تلقائي</string>
+    <string name="update_on">مفعّل</string>
+    <string name="update_off">متوقف</string>
+    <string name="update_checking">جاري الفحص…</string>
 </resources>

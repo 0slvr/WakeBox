@@ -223,7 +223,7 @@
     <string name="res_pc_already">The PC was already answering on the home network before the signal was sent, so it was probably on or awake. To test the wake, shut it down completely and try again.</string>
     <string name="res_pc_down">The signal was sent, but the PC hasn’t appeared on the network. It may still be starting, or its BIOS or network card settings need checking.</string>
     <string name="hero_waiting_pc">Waiting for the PC to start…</string>
-    <string name="hint_pc_ip_main">PC IP address (optional — lets the home box confirm the PC started)</string>
+    <string name="hint_pc_ip_main">PC IP address (optional)</string>
     <string name="err_ip_invalid">Invalid IP address</string>
     <string name="alert_title">Alerts</string>
     <string name="alert_desc">Checks the home box in the background about every 30 minutes and notifies you when it goes offline or comes back.</string>
@@ -396,7 +396,7 @@
     <string name="del_fail_net">No internet connection, so nothing was deleted. Try again when you are online.</string>
     <string name="del_fail_other">Something went wrong and nothing was deleted on this phone.</string>
     <string name="btn_pc_add_short">Add</string>
-    <string name="btn_pcs_sync_short">Sync</string>
+    <string name="btn_pcs_sync_short">Load list from the box</string>
     <string name="accent_title">Accent color</string>
     <string name="step_direct_net">Same Wi-Fi: no internet needed</string>
     <string name="step_direct_box">Not needed: sent straight from the phone</string>

@@ -217,7 +217,7 @@
     <string name="res_pc_already">كانت الحاسبة ترد على شبكة البيت قبل إرسال الإشارة، أي أنها غالباً شغّالة أو بوضع السكون. لتجربة التشغيل أطفئها تماماً وحاول مرة ثانية.</string>
     <string name="res_pc_down">تم إرسال الإشارة لكن الحاسبة لم تظهر على الشبكة. قد تكون ما زالت تقلع، أو تحتاج مراجعة إعدادات BIOS أو كارت الشبكة.</string>
     <string name="hero_waiting_pc">بانتظار اشتغال الحاسبة…</string>
-    <string name="hint_pc_ip_main">عنوان IP للحاسبة (اختياري — يخلّي صندوق البيت يتأكد أنها اشتغلت)</string>
+    <string name="hint_pc_ip_main">عنوان IP للحاسبة (اختياري)</string>
     <string name="err_ip_invalid">عنوان IP غير صحيح</string>
     <string name="alert_title">التنبيهات</string>
     <string name="alert_desc">يفحص صندوق البيت بالخلفية كل 30 دقيقة تقريباً وينبهك إذا انقطع أو رجع.</string>
@@ -390,7 +390,7 @@
     <string name="del_fail_net">ما فيه إنترنت، فما انحذف شي. جرّب مرة ثانية وأنت أونلاين.</string>
     <string name="del_fail_other">صار خطأ وما انحذف شي من هذا الجوال.</string>
     <string name="btn_pc_add_short">إضافة</string>
-    <string name="btn_pcs_sync_short">مزامنة</string>
+    <string name="btn_pcs_sync_short">تحميل القائمة من البوكس</string>
     <string name="accent_title">لون التطبيق</string>
     <string name="step_direct_net">نفس الواي فاي: ما يحتاج إنترنت</string>
     <string name="step_direct_box">مو لازم: انرسلت مباشرة من الجوال</string>

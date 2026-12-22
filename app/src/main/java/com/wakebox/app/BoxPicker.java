@@ -19,6 +19,8 @@ class BoxPicker {
         void changed();
         /** Use this box and open the "add a computer" form. */
         void addPc(String boxId);
+        /** Use this box and open the full form of one computer. */
+        void editPc(String boxId, String mac);
         /** Link this box entry to another physical device. */
         void relink(String boxId);
     }

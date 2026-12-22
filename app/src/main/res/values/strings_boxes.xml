@@ -30,10 +30,11 @@
     <string name="mg_down">Move down</string>
     <string name="mg_merge">Merge with another box</string>
     <string name="mg_merge_msg">The computers of “%1$s” move to “%2$s”, then “%1$s” is removed. Only do this if both are on the same network.</string>
-    <string name="mg_relink">Link to a different device</string>
+    <string name="mg_relink">Replace this box</string>
     <string name="mg_move_to">Move to “%1$s”</string>
     <string name="mg_copy_to">Copy to “%1$s”</string>
     <string name="box_in_use">In use now</string>
     <string name="box_pc_count">Computers: %1$d</string>
     <string name="mg_add_pc">Add a computer</string>
+    <string name="mg_address">Edit MAC and IP address</string>
 </resources>

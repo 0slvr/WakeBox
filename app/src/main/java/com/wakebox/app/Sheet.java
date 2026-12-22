@@ -36,6 +36,11 @@ class Sheet {
         Ui.add(body, group, 14);
     }
 
+    /** Free content under the title, above the action rows. */
+    void view(View v) { Ui.add(body, v, 14); }
+
+    void dismiss() { d.dismiss(); }
+
     Sheet add(String title, String sub, final Runnable r) {
         return row(title, sub, Ui.text, r);
     }
@@ -57,6 +62,8 @@ class Sheet {
     }
 
     void show() {
+        if (d.isShowing()) return;
+        if (group.getChildCount() == 0) group.setVisibility(View.GONE);
         ScrollView sc = new ScrollView(c);
         sc.addView(body);
         d.setContentView(sc);

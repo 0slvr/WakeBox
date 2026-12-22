@@ -1,9 +1,22 @@
 <resources>
     <string name="update_check">Check for updates</string>
     <string name="update_none">You have the latest version</string>
-    <string name="update_failed">Update failed, try again later</string>
-    <string name="update_found">A new version is available</string>
-    <string name="update_now">Update</string>
-    <string name="update_allow">Allow installing from this app, then check again</string>
-    <string name="update_downloading">Downloading…</string>
+    <string name="update_failed">The update did not finish. Check your internet and try again.</string>
+    <string name="update_found">New update</string>
+    <string name="update_now">Update now</string>
+    <string name="update_allow">Turn on “Allow from this source”, then come back</string>
+    <string name="update_downloading">Downloading… %1$d%%</string>
+    <string name="update_sub">Build %1$d → %2$d  ·  %3$.1f MB</string>
+    <string name="update_whats_new">What is new</string>
+    <string name="update_later">Remind me tomorrow</string>
+    <string name="update_skip">Skip this version</string>
+    <string name="update_skipped">Skipped. You can still get it from “Check for updates”.</string>
+    <string name="update_metered">You are on mobile data.</string>
+    <string name="update_ready">Downloaded and ready to install.</string>
+    <string name="update_install">Install</string>
+    <string name="update_retry">Try again</string>
+    <string name="update_auto">Check automatically</string>
+    <string name="update_on">On</string>
+    <string name="update_off">Off</string>
+    <string name="update_checking">Checking…</string>
 </resources>

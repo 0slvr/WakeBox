@@ -6,5 +6,6 @@ import android.widget.LinearLayout;
 /** Play build: Google Play handles updates, so this does nothing. */
 class Updater {
     static void check(Activity a, boolean manual) {}
+    static void resume(Activity a) {}
     static void addRow(Activity a, LinearLayout group) {}
 }

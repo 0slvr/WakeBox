@@ -80,6 +80,7 @@ public class MainActivity extends Activity {
     }
 
     private int backTarget() {
+        if (screen == SCREEN_BOXES) return cameFrom == SCREEN_SETTINGS ? SCREEN_SETTINGS : SCREEN_HOME;
         if (screen == SCREEN_SCHEDULE || screen == SCREEN_TEST || screen == SCREEN_LOG || screen == SCREEN_ACCOUNT || screen == SCREEN_PROFILE) {
             return SCREEN_SETTINGS;   // these pages are opened from Settings
         }
@@ -211,6 +212,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        Updater.resume(this);
         if (inviteShown) startInvites();
         if (prefs.loggedIn() && Prefs.MODE_HOST.equals(prefs.mode())) {
             HostService.start(this);
@@ -397,6 +399,9 @@ public class MainActivity extends Activity {
             render();
         } else if (prefs.loggedIn() && screen != SCREEN_HOME) {
             goBack();
+        } else if (prefs.loggedIn() && pcEdit != -1) {
+            pcEdit = -1;   // close the computer form, not the app
+            render();
         } else {
             super.onBackPressed();
         }
@@ -1377,6 +1382,13 @@ public class MainActivity extends Activity {
             render();
         }
 
+        public void editPc(String boxId, String mac) {
+            if (sending || fetching) return;
+            pick(boxId, mac);
+            pcEdit = prefs.pcSel();
+            render();
+        }
+
         public void add() {
             if (!Boxes.beginAdd(prefs)) return;
             resetBoxView();
@@ -1591,7 +1603,7 @@ public class MainActivity extends Activity {
         Ui.add(root, pcHead, 22);
         LinearLayout mc = Ui.card(this);
         int selIdx = prefs.pcSel();
-        for (int i = 0; i < pcList.size(); i++) {
+        for (int i = 0; pcEdit == -1 && i < pcList.size(); i++) {
             final int idx = i;
             Pc pcx = pcList.get(i);
             boolean on = i == selIdx;
@@ -1751,6 +1763,12 @@ public class MainActivity extends Activity {
             }));
         }
         Ui.add(root, mc, 8);
+        if (pcEdit != -1) {   // only the header and the form: no scrolling past the power button to find it
+            for (int i = 1; i < root.indexOfChild(pcHead); i++) root.getChildAt(i).setVisibility(View.GONE);
+            boxCard = null;
+            headSub = null;
+            twinLink = null;
+        }
         }
 
         View.OnClickListener openHelp = new View.OnClickListener() {

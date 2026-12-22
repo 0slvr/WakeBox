@@ -32,12 +32,9 @@ class BoxManage {
     private String s(int id, Object... a) { return c.getString(id, a); }
 
     private void confirm(String title, String msg, final Runnable yes) {
-        new Dlg(c).setTitle(title).setMessage(msg)
-                .setPositiveButton(title, new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) { yes.run(); }
-                })
-                .setNegativeButton(s(R.string.btn_pc_cancel), null)
-                .show();
+        new Sheet(c, title, msg).danger(title, yes).add(s(R.string.btn_pc_cancel), null, new Runnable() {
+            public void run() { }
+        }).show();
     }
 
     private interface Text { void set(String v); }
@@ -284,6 +281,9 @@ class BoxManage {
                     }
                 });
             }
+        });
+        m.add(s(R.string.mg_address), null, new Runnable() {
+            public void run() { host.editPc(id, pc.mac); }
         });
         for (int step = -1; step <= 1; step += 2) {
             final int to = at + step;

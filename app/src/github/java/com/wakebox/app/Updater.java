@@ -3,28 +3,52 @@ package com.wakebox.app;
 import android.app.Activity;
 import android.app.PendingIntent;
 import android.content.Context;
-import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInstaller;
+import android.net.ConnectivityManager;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
 import android.view.View;
+import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
-/** GitHub build: looks for a newer release (tag "build-N"), downloads the APK and installs it. */
+/**
+ * GitHub build: looks for a newer release (tag "build-N") and offers it in a bottom panel: what is new,
+ * update now, remind me tomorrow or skip this version. The download shows real progress and can be cancelled,
+ * and a finished download is kept, so trying the install again costs nothing.
+ */
 class Updater {
-    private static volatile boolean busy = false;
+    private static volatile boolean checking = false;
+    private static volatile boolean downloading = false;
+    private static volatile boolean cancel = false;
+    private static Release waiting;   // waiting for the "install unknown apps" permission
+
+    private static class Release {
+        int code;
+        long size;
+        String url, notes;
+    }
+
+    private static SharedPreferences sp(Context c) {
+        return c.getSharedPreferences("updates", Context.MODE_PRIVATE);
+    }
 
     static void addRow(final Activity a, LinearLayout group) {
         Ui.addRow(group, Ui.row(a, a.getString(R.string.update_check), null, new View.OnClickListener() {
@@ -32,91 +56,308 @@ class Updater {
                 check(a, true);
             }
         }));
+        final boolean auto = sp(a).getBoolean("auto", true);
+        LinearLayout row = Ui.row(a, a.getString(R.string.update_auto),
+                a.getString(auto ? R.string.update_on : R.string.update_off), new View.OnClickListener() {
+            public void onClick(View v) {
+                boolean now = !sp(a).getBoolean("auto", true);
+                sp(a).edit().putBoolean("auto", now).apply();
+                LinearLayout col = (LinearLayout) ((LinearLayout) v).getChildAt(0);
+                ((TextView) col.getChildAt(1)).setText(now ? R.string.update_on : R.string.update_off);
+            }
+        });
+        Ui.addRow(group, row);
+    }
+
+    /** Called when the app comes back to the front: continue after the permission screen. */
+    static void resume(Activity a) {
+        if (waiting != null && (Build.VERSION.SDK_INT < 26 || a.getPackageManager().canRequestPackageInstalls())) {
+            Release r = waiting;
+            waiting = null;
+            new Panel(a, r).start();
+        }
     }
 
     static void check(final Activity a, final boolean manual) {
-        if (BuildConfig.UPDATE_REPO.length() == 0 || busy) return;
-        busy = true;
+        if (BuildConfig.UPDATE_REPO.length() == 0 || checking || downloading) return;
+        final SharedPreferences s = sp(a);
+        if (!manual && (!s.getBoolean("auto", true) || System.currentTimeMillis() < s.getLong("later", 0))) return;
+        checking = true;
+        if (manual) toast(a, R.string.update_checking);
         new Thread(new Runnable() {
             public void run() {
                 try {
-                    HttpURLConnection h = open("https://api.github.com/repos/" + BuildConfig.UPDATE_REPO + "/releases/latest");
-                    InputStream in = h.getInputStream();
-                    ByteArrayOutputStream out = new ByteArrayOutputStream();
-                    copy(in, out);
-                    in.close();
-                    JSONObject rel = new JSONObject(out.toString("UTF-8"));
-                    int code = Integer.parseInt(rel.getString("tag_name").replace("build-", ""));
-                    String url = null;
-                    JSONArray assets = rel.getJSONArray("assets");
-                    for (int i = 0; i < assets.length(); i++) {
-                        JSONObject as = assets.getJSONObject(i);
-                        if (as.getString("name").endsWith(".apk")) url = as.getString("browser_download_url");
-                    }
-                    if (url != null && code > AppInfo.installedCode(a)) ask(a, url);
-                    else if (manual) toast(a, R.string.update_none);
+                    final Release r = latest();
+                    if (r.url != null && r.code > AppInfo.installedCode(a)) {
+                        if (manual || r.code != s.getInt("skip", 0)) a.runOnUiThread(new Runnable() {
+                            public void run() {
+                                if (!a.isFinishing()) new Panel(a, r).offer();
+                            }
+                        });
+                    } else if (manual) toast(a, R.string.update_none);
                 } catch (Exception e) {
                     AppLog.add(a, "update check failed: " + e);
                     if (manual) toast(a, R.string.update_failed);
                 } finally {
-                    busy = false;
+                    checking = false;
                 }
             }
         }).start();
     }
 
-    private static void ask(final Activity a, final String url) {
-        a.runOnUiThread(new Runnable() {
-            public void run() {
-                if (a.isFinishing()) return;
-                new Dlg(a).setMessage(a.getString(R.string.update_found))
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .setPositiveButton(a.getString(R.string.update_now), new DialogInterface.OnClickListener() {
-                            public void onClick(DialogInterface d, int w) {
-                                install(a, url);
-                            }
-                        }).show();
+    private static Release latest() throws Exception {
+        HttpURLConnection h = open("https://api.github.com/repos/" + BuildConfig.UPDATE_REPO + "/releases/latest");
+        InputStream in = h.getInputStream();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] b = new byte[8192];
+        int n;
+        while ((n = in.read(b)) > 0) out.write(b, 0, n);
+        in.close();
+        JSONObject j = new JSONObject(out.toString("UTF-8"));
+        Release r = new Release();
+        r.code = Integer.parseInt(j.getString("tag_name").replace("build-", ""));
+        r.notes = tidy(j.isNull("body") ? "" : j.optString("body"));
+        JSONArray assets = j.getJSONArray("assets");
+        for (int i = 0; i < assets.length(); i++) {
+            JSONObject x = assets.getJSONObject(i);
+            if (x.getString("name").endsWith(".apk")) {
+                r.url = x.getString("browser_download_url");
+                r.size = x.optLong("size");
             }
-        });
+        }
+        return r;
     }
 
-    private static void install(final Activity a, final String url) {
-        // Android 8+: the user must first allow this app to install APKs.
-        if (Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
-            toast(a, R.string.update_allow);
-            a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:" + a.getPackageName())));
-            return;
+    /** Release notes as plain lines: no markdown marks, no GitHub links. */
+    private static String tidy(String s) {
+        StringBuilder sb = new StringBuilder();
+        for (String line : s.split("\n")) {
+            String t = line.trim();
+            if (t.length() == 0 || t.startsWith("<!--") || t.contains("Full Changelog") || t.startsWith("#")) continue;
+            t = t.replace("**", "").replace("`", "");
+            if (t.startsWith("- ") || t.startsWith("* ")) t = "•  " + t.substring(2);
+            sb.append(t).append('\n');
         }
-        toast(a, R.string.update_downloading);
-        final Context c = a.getApplicationContext();
-        new Thread(new Runnable() {
-            public void run() {
-                PackageInstaller.Session s = null;
+        return sb.toString().trim();
+    }
+
+    /** The bottom panel. */
+    private static class Panel {
+        private final Activity a;
+        private final Release r;
+        private final Sheet sheet;
+        private final LinearLayout box;
+
+        Panel(Activity a, Release r) {
+            this.a = a;
+            this.r = r;
+            String sub = a.getString(R.string.update_sub, AppInfo.installedCode(a), r.code,
+                    Math.max(0.1f, r.size / 1048576f));
+            sheet = new Sheet(a, a.getString(R.string.update_found), sub);
+            box = new LinearLayout(a);
+            box.setOrientation(LinearLayout.VERTICAL);
+            sheet.view(box);
+        }
+
+        private Button button(int text, int style, final Runnable act) {
+            Button b = Ui.button(a, a.getString(text), style);
+            b.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    act.run();
+                }
+            });
+            return b;
+        }
+
+        private TextView note(String s) {
+            TextView v = Ui.tv(a, s, 14, Ui.text2, false);
+            v.setLineSpacing(0, 1.3f);
+            return v;
+        }
+
+        /** What is new + the three choices. */
+        void offer() {
+            box.removeAllViews();
+            if (r.notes.length() > 0) {
+                LinearLayout card = Ui.card(a);
+                card.addView(Ui.tv(a, a.getString(R.string.update_whats_new), 15, Ui.text, true));
+                Ui.add(card, note(r.notes), 8);
+                Ui.add(box, card, 0);
+            }
+            if (metered(a)) Ui.add(box, note(a.getString(R.string.update_metered)), 10);
+            Ui.add(box, button(R.string.update_now, 0, new Runnable() {
+                public void run() { download(); }
+            }), 16);
+            Ui.add(box, button(R.string.update_later, 1, new Runnable() {
+                public void run() {
+                    sp(a).edit().putLong("later", System.currentTimeMillis() + 24 * 3600 * 1000L).apply();
+                    sheet.dismiss();
+                }
+            }), 10);
+            TextView skip = Ui.link(a, a.getString(R.string.update_skip), new View.OnClickListener() {
+                public void onClick(View v) {
+                    sp(a).edit().putInt("skip", r.code).apply();
+                    sheet.dismiss();
+                    toast(a, R.string.update_skipped);
+                }
+            });
+            skip.setGravity(android.view.Gravity.CENTER);
+            Ui.add(box, skip, 12);
+            sheet.show();
+        }
+
+        /** Continue straight to the download (used after the permission screen). */
+        void start() {
+            sheet.show();
+            download();
+        }
+
+        private void download() {
+            if (Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
+                waiting = r;
+                sheet.dismiss();
+                toast(a, R.string.update_allow);
                 try {
-                    PackageInstaller pi = c.getPackageManager().getPackageInstaller();
-                    PackageInstaller.SessionParams sp =
-                            new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-                    sp.setAppPackageName(c.getPackageName());
-                    int id = pi.createSession(sp);
-                    s = pi.openSession(id);
-                    InputStream in = open(url).getInputStream();
-                    OutputStream out = s.openWrite("update.apk", 0, -1);
-                    copy(in, out);
-                    s.fsync(out);
-                    out.close();
-                    in.close();
-                    int flags = PendingIntent.FLAG_UPDATE_CURRENT;
-                    if (Build.VERSION.SDK_INT >= 31) flags |= PendingIntent.FLAG_MUTABLE;
-                    s.commit(PendingIntent.getBroadcast(c, id, new Intent(c, UpdateReceiver.class), flags).getIntentSender());
-                    s.close();
+                    a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:" + a.getPackageName())));
                 } catch (Exception e) {
-                    if (s != null) s.abandon();
-                    AppLog.add(c, "update failed: " + e);
                     toast(a, R.string.update_failed);
                 }
+                return;
             }
-        }).start();
+            if (downloading) return;
+            final File f = new File(a.getCacheDir(), "update-" + r.code + ".apk");
+            if (f.exists() && f.length() == r.size) {
+                ready(f);
+                return;
+            }
+            downloading = true;
+            cancel = false;
+            box.removeAllViews();
+            final ProgressBar bar = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
+            bar.setMax(100);
+            if (Build.VERSION.SDK_INT >= 21) {
+                bar.setProgressTintList(android.content.res.ColorStateList.valueOf(Ui.accent));
+            }
+            final TextView pct = note(a.getString(R.string.update_downloading, 0));
+            Ui.add(box, pct, 4);
+            Ui.add(box, bar, 8);
+            Ui.add(box, button(android.R.string.cancel, 1, new Runnable() {
+                public void run() {
+                    cancel = true;
+                    sheet.dismiss();
+                }
+            }), 16);
+            new Thread(new Runnable() {
+                public void run() {
+                    File part = new File(f.getPath() + ".part");
+                    try {
+                        InputStream in = open(r.url).getInputStream();
+                        OutputStream out = new FileOutputStream(part);
+                        byte[] b = new byte[32768];
+                        long got = 0;
+                        int n, shown = -1;
+                        while (!cancel && (n = in.read(b)) > 0) {
+                            out.write(b, 0, n);
+                            got += n;
+                            final int p = r.size > 0 ? (int) Math.min(100, got * 100 / r.size) : 0;
+                            if (p != shown) {
+                                shown = p;
+                                a.runOnUiThread(new Runnable() {
+                                    public void run() {
+                                        bar.setProgress(p);
+                                        pct.setText(a.getString(R.string.update_downloading, p));
+                                    }
+                                });
+                            }
+                        }
+                        out.close();
+                        in.close();
+                        if (cancel) {
+                            part.delete();
+                            return;
+                        }
+                        if ((r.size > 0 && got != r.size) || !part.renameTo(f)) throw new Exception("incomplete download");
+                        a.runOnUiThread(new Runnable() {
+                            public void run() { ready(f); }
+                        });
+                    } catch (Exception e) {
+                        part.delete();
+                        AppLog.add(a, "update download failed: " + e);
+                        if (!cancel) a.runOnUiThread(new Runnable() {
+                            public void run() { failed(); }
+                        });
+                    } finally {
+                        downloading = false;
+                    }
+                }
+            }).start();
+        }
+
+        private void ready(final File f) {
+            if (a.isFinishing() || cancel) return;
+            box.removeAllViews();
+            Ui.add(box, note(a.getString(R.string.update_ready)), 4);
+            Ui.add(box, button(R.string.update_install, 0, new Runnable() {
+                public void run() { install(f); }
+            }), 16);
+            install(f);
+        }
+
+        private void failed() {
+            if (a.isFinishing()) return;
+            box.removeAllViews();
+            Ui.add(box, note(a.getString(R.string.update_failed)), 4);
+            Ui.add(box, button(R.string.update_retry, 0, new Runnable() {
+                public void run() { download(); }
+            }), 16);
+        }
+
+        private void install(final File f) {
+            final Context c = a.getApplicationContext();
+            new Thread(new Runnable() {
+                public void run() {
+                    PackageInstaller.Session s = null;
+                    try {
+                        PackageInstaller pi = c.getPackageManager().getPackageInstaller();
+                        PackageInstaller.SessionParams params =
+                                new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                        params.setAppPackageName(c.getPackageName());
+                        // Android 12+: an app updating itself may skip the "install this update?" question
+                        if (Build.VERSION.SDK_INT >= 31) {
+                            params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+                        }
+                        int id = pi.createSession(params);
+                        s = pi.openSession(id);
+                        InputStream in = new FileInputStream(f);
+                        OutputStream out = s.openWrite("update.apk", 0, f.length());
+                        byte[] b = new byte[32768];
+                        int n;
+                        while ((n = in.read(b)) > 0) out.write(b, 0, n);
+                        s.fsync(out);
+                        out.close();
+                        in.close();
+                        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+                        if (Build.VERSION.SDK_INT >= 31) flags |= PendingIntent.FLAG_MUTABLE;
+                        s.commit(PendingIntent.getBroadcast(c, id, new Intent(c, UpdateReceiver.class), flags)
+                                .getIntentSender());
+                        s.close();
+                    } catch (Exception e) {
+                        if (s != null) s.abandon();
+                        AppLog.add(c, "update failed: " + e);
+                        toast(a, R.string.update_failed);
+                    }
+                }
+            }).start();
+        }
+    }
+
+    private static boolean metered(Context c) {
+        try {
+            return ((ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE)).isActiveNetworkMetered();
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private static HttpURLConnection open(String url) throws Exception {
@@ -126,12 +367,6 @@ class Updater {
         h.setRequestProperty("User-Agent", "WakeBox");
         if (h.getResponseCode() != 200) throw new Exception("HTTP " + h.getResponseCode());
         return h;
-    }
-
-    private static void copy(InputStream in, OutputStream out) throws Exception {
-        byte[] b = new byte[16384];
-        int n;
-        while ((n = in.read(b)) > 0) out.write(b, 0, n);
     }
 
     private static void toast(final Activity a, final int id) {

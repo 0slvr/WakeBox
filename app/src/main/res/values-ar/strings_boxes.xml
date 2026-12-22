@@ -30,10 +30,11 @@
     <string name="mg_down">نزّل لجوه</string>
     <string name="mg_merge">دمج ويا بوكس ثاني</string>
     <string name="mg_merge_msg">حاسبات «%1$s» تنتقل إلى «%2$s» وبعدها ينحذف «%1$s». سوّيها بس إذا الاثنين على نفس الشبكة.</string>
-    <string name="mg_relink">ربطه بجهاز ثاني</string>
+    <string name="mg_relink">استبدال هذا البوكس</string>
     <string name="mg_move_to">انقلها إلى «%1$s»</string>
     <string name="mg_copy_to">انسخها إلى «%1$s»</string>
     <string name="box_in_use">مستخدم هسه</string>
     <string name="box_pc_count">الحاسبات: %1$d</string>
     <string name="mg_add_pc">أضف حاسبة</string>
+    <string name="mg_address">تعديل عنوان MAC و IP</string>
 </resources>
