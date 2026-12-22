@@ -49,4 +49,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/github/release/*.apk WakeBox.apk
-          gh release create "build-$((100 + GITHUB_RUN_NUMBER))" WakeBox.apk --title "WakeBox build $((100 + GITHUB_RUN_NUMBER))" --generate-notes --latest
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -1)
+          VERSION=$("$AAPT" dump badging WakeBox.apk | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
+          gh release create "build-$((100 + GITHUB_RUN_NUMBER))" WakeBox.apk --title "WakeBox $VERSION (build $((100 + GITHUB_RUN_NUMBER)))" --notes-file WHATSNEW.md --prerelease
