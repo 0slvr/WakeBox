@@ -1,5 +1,6 @@
 //! After a wake: did it start, did the power go, did it turn off again? (Like the Android box.)
-use crate::host::{log, reply, Shared};
+use crate::history;
+use crate::host::{log, name_of, reply, Shared};
 use crate::lan;
 use std::net::Ipv4Addr;
 use std::thread::sleep;
@@ -36,6 +37,7 @@ pub fn watch(cfg: &Shared, phone: Option<(&str, &str)>, mac: &str, ip: &str) {
             reply(cfg, srv, &format!("{tag}|{id}|{rest}"));
         }
     };
+    let note = |code: &str| history::add("pc", history::level_of(code), code, &name_of(cfg, mac));
     let found = {
         let ip = ip.to_string();
         std::thread::spawn(move || witnesses(&ip))
@@ -59,6 +61,7 @@ pub fn watch(cfg: &Shared, phone: Option<(&str, &str)>, mac: &str, ip: &str) {
         if strikes >= 2 && !resent {
             log(&format!("power cut while {ip} was starting"));
             tell("PC", "cut");
+            note("cut");
             // send again once, only after the power stayed back for 3 minutes
             let cut_at = Instant::now();
             let mut back: Option<Instant> = None;
@@ -84,6 +87,7 @@ pub fn watch(cfg: &Shared, phone: Option<(&str, &str)>, mac: &str, ip: &str) {
             let secs = start.elapsed().as_secs();
             log(&format!("{ip} started after {secs} s"));
             tell("PC", &format!("up|{secs}"));
+            note("up");
             // a run that included a power cut says nothing about the boot time
             if !resent {
                 crate::boot::record(mac, secs);
@@ -99,10 +103,12 @@ pub fn watch(cfg: &Shared, phone: Option<(&str, &str)>, mac: &str, ip: &str) {
                 let why = if missing(&wit).is_empty() { "off" } else { "cut" };
                 log(&format!("{ip} turned off again ({why})"));
                 tell("PX", why);
+                note(why);
             }
             return;
         }
     }
     log(&format!("{ip} did not answer"));
     tell("PC", "down");
+    note("down");
 }

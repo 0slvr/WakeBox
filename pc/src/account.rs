@@ -1,4 +1,5 @@
 //! The same online account as the phone app (Fb.java): sign in, then keep the box code and computers in step.
+use crate::boxes;
 use crate::config::Config;
 use crate::host::{self, log, Shared};
 use crate::{crypto, ui};
@@ -25,7 +26,11 @@ static STARTED: AtomicBool = AtomicBool::new(false);
 
 /// Starts the box once, however we got its link.
 pub fn start_box(cfg: &Shared) {
-    if !cfg.lock().unwrap().topic.is_empty() && !STARTED.swap(true, Ordering::SeqCst) {
+    let listens = {
+        let c = cfg.lock().unwrap();
+        !c.topic.is_empty() && !c.guest
+    };
+    if listens && !STARTED.swap(true, Ordering::SeqCst) {
         host::start(cfg.clone());
     }
 }
@@ -64,7 +69,8 @@ fn auth(path: &str, body: Value) -> Result<(String, String), String> {
 /// Username or email, like the app.
 pub fn sign_in(cfg: &Shared, who: &str, pass: &str) -> Result<(), String> {
     let who = who.trim().to_lowercase();
-    let email = if who.contains('@') {
+    let who_is_email = who.contains('@');
+    let email = if who_is_email {
         who
     } else {
         if who.is_empty() || !who.chars().all(|c| c.is_ascii_alphanumeric() || "_.-".contains(c)) {
@@ -77,7 +83,234 @@ pub fn sign_in(cfg: &Shared, who: &str, pass: &str) -> Result<(), String> {
         crypto::open(&who, pass, v["fields"]["enc"]["stringValue"].as_str().unwrap_or("")).ok_or("BAD_LOGIN")?
     };
     let ids = auth("accounts:signInWithPassword", json!({"email": email, "password": pass, "returnSecureToken": true}))?;
-    adopt(cfg, ids, &email)
+    let refresh = ids.1.clone();
+    let by_email = who_is_email;
+    adopt(cfg, ids, &email)?;
+    if by_email {
+        refresh_username(&refresh, pass, &email);
+    }
+    Ok(())
+}
+
+fn id_token(refresh: &str) -> Result<String, String> {
+    let url = format!("https://securetoken.googleapis.com/v1/token?key={API_KEY}");
+    let (code, v) = done(agent().post(&url).send_form(&[("grant_type", "refresh_token"), ("refresh_token", refresh)]));
+    v["id_token"].as_str().map(String::from).ok_or_else(|| error_of(code, &v))
+}
+
+fn patch(url: &str, token: &str, body: &Value) -> (u16, Value) {
+    done(agent()
+        .post(url)
+        .set("Authorization", &format!("Bearer {token}"))
+        .set("X-HTTP-Method-Override", "PATCH")
+        .set("Content-Type", "application/json")
+        .send_string(&body.to_string()))
+}
+
+/// After a password reset the username still holds the email locked with the old password.
+fn refresh_username(refresh: &str, pass: &str, email: &str) {
+    let Ok(token) = id_token(refresh) else { return };
+    let uid = claim(&token, "user_id");
+    let (_, v) = done(agent().get(&format!("{DOCS}/users/{uid}")).set("Authorization", &format!("Bearer {token}")).call());
+    let Some(name) = v["fields"]["username"]["stringValue"].as_str().filter(|n| valid_user(n)) else { return };
+    let body = json!({"fields": {"enc": {"stringValue": crypto::seal(name, pass, email)}}});
+    patch(&format!("{DOCS}/usernames/{name}?updateMask.fieldPaths=enc"), &token, &body);
+}
+
+/// A value from the middle part of a sign-in token.
+fn claim(token: &str, key: &str) -> String {
+    let part = token.split('.').nth(1).unwrap_or("");
+    let v: Value = URL_SAFE_NO_PAD.decode(part).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    v[key].as_str().unwrap_or("").to_string()
+}
+
+/// The app's rule: 3 to 20 of a-z, 0-9, _ and ., starting with a letter or digit.
+fn valid_user(u: &str) -> bool {
+    (3..=20).contains(&u.len())
+        && u.starts_with(|c: char| c.is_ascii_lowercase() || c.is_ascii_digit())
+        && u.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '.')
+}
+
+/// Accounts made without an email get this stand-in address, as in the app.
+const NO_MAIL: &str = "@wakebox.invalid";
+
+/// A new account: the username is required, the email is not (but without it there is no password reset).
+pub fn create(cfg: &Shared, user: &str, email: &str, pass: &str) -> Result<(), String> {
+    let user = user.trim().to_lowercase();
+    let mut email = email.trim().to_lowercase();
+    if !valid_user(&user) {
+        return Err("BAD_USER".into());
+    }
+    if pass.chars().count() < 8 {
+        return Err("WEAK_PASSWORD".into());
+    }
+    if email.is_empty() {
+        email = format!("{user}{NO_MAIL}");
+    }
+    match done(agent().get(&format!("{DOCS}/usernames/{user}")).call()).0 {
+        404 => {}
+        200 => return Err("USERNAME_TAKEN".into()),
+        _ => return Err("NETWORK".into()),
+    }
+    let ids = auth("accounts:signUp", json!({"email": email, "password": pass, "returnSecureToken": true}))?;
+    let (uid, refresh) = ids.clone();
+    adopt(cfg, ids, &email)?;
+    // the account exists now; only the name can still fail (taken a moment ago)
+    let token = id_token(&refresh)?;
+    let body = json!({"fields": {"uid": {"stringValue": uid}, "enc": {"stringValue": crypto::seal(&user, pass, &email)}}});
+    let (code, v) = done(agent()
+        .post(&format!("{DOCS}/usernames?documentId={user}"))
+        .set("Authorization", &format!("Bearer {token}"))
+        .set("Content-Type", "application/json")
+        .send_string(&body.to_string()));
+    if code != 200 {
+        return Err(if code == 409 { "USERNAME_TAKEN".into() } else { error_of(code, &v) });
+    }
+    let body = json!({"fields": {"username": {"stringValue": user}}});
+    let (code, v) = patch(&format!("{DOCS}/users/{uid}?updateMask.fieldPaths=username"), &token, &body);
+    if code != 200 {
+        return Err(error_of(code, &v));
+    }
+    Ok(())
+}
+
+fn delete(url: &str, token: &str) -> Result<(), String> {
+    let (code, v) = done(agent().delete(url).set("Authorization", &format!("Bearer {token}")).call());
+    if code == 200 || code == 404 { Ok(()) } else { Err(error_of(code, &v)) }
+}
+
+fn identity(method: &str, body: Value) -> (u16, Value) {
+    let url = format!("https://identitytoolkit.googleapis.com/v1/accounts:{method}?key={API_KEY}");
+    done(agent().post(&url).set("Content-Type", "application/json").send_string(&body.to_string()))
+}
+
+/// password, email, username or delete. Each needs the current password, which also gives the fresh
+/// sign-in that Firebase asks for. Ok("pending") means a confirmation link was mailed first.
+pub fn manage(cfg: &Shared, what: &str, pass: &str, value: &str) -> Result<&'static str, String> {
+    let _one = SYNC.lock().unwrap();
+    let (uid, old_refresh) = {
+        let c = cfg.lock().unwrap();
+        (c.uid.clone(), c.refresh.clone())
+    };
+    let token = id_token(&old_refresh)?;
+    let email = claim(&token, "email");
+    if email.is_empty() {
+        return Err("NO_PASSWORD".into());
+    }
+    let (id, refresh) = auth("accounts:signInWithPassword", json!({"email": email, "password": pass, "returnSecureToken": true}))?;
+    if id != uid {
+        return Err("BAD_LOGIN".into());
+    }
+    let token = id_token(&refresh)?;
+    let profile = format!("{DOCS}/users/{uid}");
+    let (code, v) = done(agent().get(&profile).set("Authorization", &format!("Bearer {token}")).call());
+    if code != 200 && code != 404 {
+        return Err(error_of(code, &v));
+    }
+    let name = v["fields"]["username"]["stringValue"].as_str().filter(|n| valid_user(n)).unwrap_or("").to_string();
+
+    // keeps the tokens of an account change, which replace the old ones
+    let keep = |v: &Value, email: &str| {
+        let mut c = cfg.lock().unwrap();
+        if let Some(r) = v["refreshToken"].as_str() {
+            c.refresh = r.to_string();
+        }
+        c.email = email.to_string();
+        let _ = c.save();
+    };
+    let lock_email = |token: &str, pass: &str, email: &str| {
+        if !name.is_empty() {
+            let body = json!({"fields": {"enc": {"stringValue": crypto::seal(&name, pass, email)}}});
+            patch(&format!("{DOCS}/usernames/{name}?updateMask.fieldPaths=enc"), token, &body);
+        }
+    };
+
+    match what {
+        "password" => {
+            if value.chars().count() < 8 {
+                return Err("WEAK_PASSWORD".into());
+            }
+            let (code, v) = identity("update", json!({"idToken": token, "password": value, "returnSecureToken": true}));
+            if code != 200 {
+                return Err(error_of(code, &v));
+            }
+            keep(&v, &email);
+            lock_email(v["idToken"].as_str().unwrap_or(&token), value, &email);
+        }
+        "email" => {
+            let new = value.trim().to_lowercase();
+            if !new.contains('@') || new.ends_with(NO_MAIL) {
+                return Err("INVALID_EMAIL".into());
+            }
+            let (code, v) = identity("update", json!({"idToken": token, "email": new, "returnSecureToken": true}));
+            if code != 200 {
+                if error_of(code, &v) != "OPERATION_NOT_ALLOWED" {
+                    return Err(error_of(code, &v));
+                }
+                let (code, v) = identity("sendOobCode", json!({"requestType": "VERIFY_AND_CHANGE_EMAIL", "idToken": token, "newEmail": new}));
+                return if code == 200 { Ok("pending") } else { Err(error_of(code, &v)) };
+            }
+            keep(&v, &new);
+            lock_email(v["idToken"].as_str().unwrap_or(&token), pass, &new);
+        }
+        "username" => {
+            let new = value.trim().to_lowercase();
+            if !valid_user(&new) {
+                return Err("BAD_USER".into());
+            }
+            if new == name {
+                return Ok("");
+            }
+            // the new name is taken first, so a taken name changes nothing
+            let body = json!({"fields": {"uid": {"stringValue": uid}, "enc": {"stringValue": crypto::seal(&new, pass, &email)}}});
+            let (code, v) = done(agent()
+                .post(&format!("{DOCS}/usernames?documentId={new}"))
+                .set("Authorization", &format!("Bearer {token}"))
+                .set("Content-Type", "application/json")
+                .send_string(&body.to_string()));
+            if code != 200 {
+                return Err(if code == 409 { "USERNAME_TAKEN".into() } else { error_of(code, &v) });
+            }
+            let body = json!({"fields": {"username": {"stringValue": new}}});
+            let (code, v) = patch(&format!("{profile}?updateMask.fieldPaths=username"), &token, &body);
+            if code != 200 {
+                return Err(error_of(code, &v));
+            }
+            if !name.is_empty() {
+                let _ = delete(&format!("{DOCS}/usernames/{name}"), &token);
+            }
+        }
+        "delete" => {
+            // the data first, while we are certainly still allowed to remove it
+            if !name.is_empty() {
+                delete(&format!("{DOCS}/usernames/{name}"), &token)?;
+            }
+            delete(&profile, &token)?;
+            let (code, v) = identity("delete", json!({"idToken": token}));
+            if code != 200 && error_of(code, &v) != "USER_NOT_FOUND" {
+                return Err(error_of(code, &v));
+            }
+            // the box and its computers stay on this computer
+            let mut c = cfg.lock().unwrap();
+            (c.uid, c.refresh, c.email, c.acct_pcs) = Default::default();
+            c.save().map_err(|_| "save")?;
+            log("the account was deleted");
+        }
+        _ => return Err("unknown".into()),
+    }
+    Ok("")
+}
+
+/// Sends the reset message. Only an email works: a username does not show its address without the password.
+pub fn reset(email: &str) -> Result<(), String> {
+    let email = email.trim().to_lowercase();
+    if !email.contains('@') || email.ends_with(NO_MAIL) {
+        return Err("BAD_EMAIL".into());
+    }
+    let url = format!("https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key={API_KEY}");
+    let body = json!({"requestType": "PASSWORD_RESET", "email": email});
+    let (code, v) = done(agent().post(&url).set("Content-Type", "application/json").send_string(&body.to_string()));
+    if code == 200 { Ok(()) } else { Err(error_of(code, &v)) }
 }
 
 /// Pick the account in the browser; Google sends the answer back to this computer.
@@ -196,6 +429,10 @@ fn adopt(cfg: &Shared, (uid, refresh): (String, String), name: &str) -> Result<(
 
 /// One round: the account wins if it changed, else our changes are sent to it.
 fn sync_into(c: &mut Config) -> Result<(), String> {
+    boxes::on_main(c, sync_main)
+}
+
+fn sync_main(c: &mut Config) -> Result<(), String> {
     let url = format!("https://securetoken.googleapis.com/v1/token?key={API_KEY}");
     let (code, v) = done(agent().post(&url).send_form(&[("grant_type", "refresh_token"), ("refresh_token", &c.refresh)]));
     let Some(token) = v["id_token"].as_str() else { return Err(error_of(code, &v)) };
@@ -251,28 +488,34 @@ pub fn watch(cfg: Shared) {
         let mut failed = false;
         loop {
             std::thread::sleep(Duration::from_secs(10));
+            let _one = SYNC.lock().unwrap();
             let due = last.map_or(true, |t| t.elapsed() > Duration::from_secs(180));
             let before = cfg.lock().unwrap().clone();
-            if before.refresh.is_empty() || !(due || (before.pcs != before.acct_pcs && !failed)) {
+            if before.refresh.is_empty() || !(due || (boxes::served(&before).pcs != before.acct_pcs && !failed)) {
                 continue;
             }
             last = Some(Instant::now());
-            let _one = SYNC.lock().unwrap();
             let mut new = before.clone();
             let res = sync_into(&mut new);
             let mut c = cfg.lock().unwrap();
             // changed or signed out meanwhile: try again next round
-            if c.pcs != before.pcs || c.uid != before.uid {
+            if boxes::served(&c).pcs != boxes::served(&before).pcs || c.uid != before.uid {
                 last = None;
                 continue;
             }
             match res {
                 Ok(()) => {
                     failed = false;
-                    if new.code != before.code && new.remote {
-                        c.remote = true;
-                    }
-                    (c.topic, c.key, c.code, c.pcs) = (new.topic, new.key, new.code, new.pcs);
+                    let (old, got) = (boxes::served(&before), boxes::served(&new));
+                    boxes::edit_served(&mut c, |d| {
+                        if got.code != old.code {
+                            if got.remote {
+                                d.remote = true;
+                            }
+                            (d.pcs_dirty, d.sched_dirty) = (false, false);
+                        }
+                        (d.topic, d.key, d.code, d.pcs) = (got.topic, got.key, got.code, got.pcs);
+                    });
                     (c.acct_pcs, c.refresh) = (new.acct_pcs, new.refresh);
                 }
                 Err(e) => {
@@ -290,4 +533,17 @@ pub fn watch(cfg: Shared) {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn usernames_follow_the_app() {
+        assert!(valid_user("ali_1.x"));
+        for bad in ["ab", "_ali", "Ali", "a b c", "abcdefghijklmnopqrstu", "a/b"] {
+            assert!(!valid_user(bad), "{bad}");
+        }
+    }
 }

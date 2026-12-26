@@ -142,6 +142,10 @@ pub fn wake(cfg: Shared, mac: String, ip: String) {
             end = through_box(&cfg, &mac, &ip, gen);
         }
         host::log(&format!("wake {mac}: {end}"));
+        // a cancelled wait is not a result
+        if current(&mac, gen) {
+            crate::history::add("wake", crate::history::level_of(end), end, &host::name_of(&cfg, &mac));
+        }
         set(&mac, gen, end);
     });
 }
@@ -264,9 +268,9 @@ static PULLED: Mutex<Option<(String, Instant)>> = Mutex::new(None);
 /// Sends the computers or the schedules to the box. The "dirty" mark stays until the box confirms.
 fn push(cfg: &Shared, sched: bool) {
     let _one = SAVING.lock().unwrap();
-    let (list, dirty) = {
+    let (list, dirty, topic) = {
         let c = cfg.lock().unwrap();
-        if sched { (c.sched.clone(), c.sched_dirty) } else { (c.pcs.clone(), c.pcs_dirty) }
+        if sched { (c.sched.clone(), c.sched_dirty, c.topic.clone()) } else { (c.pcs.clone(), c.pcs_dirty, c.topic.clone()) }
     };
     if !dirty {
         return;
@@ -281,7 +285,9 @@ fn push(cfg: &Shared, sched: bool) {
     if ok {
         let mut c = cfg.lock().unwrap();
         // changed again meanwhile: the newer list is still to be sent
-        if sched && c.sched == list {
+        // another box is on screen now: its mark is not ours to clear
+        if c.topic != topic {
+        } else if sched && c.sched == list {
             c.sched_dirty = false;
             let _ = c.save();
         } else if !sched && c.pcs == list {

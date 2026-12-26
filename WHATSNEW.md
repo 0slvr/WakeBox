@@ -1,5 +1,13 @@
 ✨ New
 
+- Change your password, email or username, or delete the account, from the computer
+- Use the computer program as a guest to wake computers on the same network
+- A setup guide and a home test on the computer to find why a computer does not wake
+- Create an account or reset a forgotten password from the computer
+- See a clear history of wakes and what happened on the computer
+- Simple view with one big button on the computer, or Advanced view with every detail
+- Keep several home boxes and homes on the computer, and switch between them
+- Link the computer program to your home box by typing the code on its screen
 - Use your own backup server on the computer
 - The computer program learns how long each computer takes to start
 - The computer program keeps computers and schedules in step with a home box in another home

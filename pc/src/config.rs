@@ -28,6 +28,10 @@ pub struct Config {
     pub sched_dirty: bool,
     /// Own backup server; empty means ntfy.sh.
     pub backup: String,
+    /// The other boxes and homes.
+    pub boxes: crate::boxes::Boxes,
+    /// No account and no home box: only wakes computers on this network.
+    pub guest: bool,
 }
 
 pub fn path() -> PathBuf {
@@ -49,8 +53,15 @@ impl Config {
         let c = Config { topic: s("topic"), key: s("key"), code: s("code"), pcs: s("pcs"), sched: s("sched"), seen,
             uid: s("uid"), refresh: s("refresh"), email: s("email"), acct_pcs: s("acct_pcs"),
             remote: v["remote"].as_bool().unwrap_or(false),
-            pcs_dirty: v["pcs_dirty"].as_bool().unwrap_or(false), sched_dirty: v["sched_dirty"].as_bool().unwrap_or(false), backup: s("backup") };
+            pcs_dirty: v["pcs_dirty"].as_bool().unwrap_or(false), sched_dirty: v["sched_dirty"].as_bool().unwrap_or(false), backup: s("backup"),
+            boxes: crate::boxes::from_json(&v["boxes"]),
+            guest: v["guest"].as_bool().unwrap_or(false) };
         (!c.topic.is_empty() && !c.key.is_empty()).then_some(c)
+    }
+
+    /// Settings without a box. `topic` and `key` only mark them as set up, nothing is sent with them.
+    pub fn guest() -> Config {
+        Config { topic: "guest".into(), key: "guest".into(), guest: true, ..Config::default() }
     }
 
     /// The server used when the main one fails.
@@ -80,6 +91,7 @@ impl Config {
         self.topic = crate::crypto::topic_for(crate::crypto::USER, &code);
         self.key = crate::crypto::key_for(crate::crypto::USER, &code);
         self.code = code;
+        self.guest = false;
         // changes meant for the previous box must not reach this one
         self.pcs_dirty = false;
         self.sched_dirty = false;
@@ -92,7 +104,8 @@ impl Config {
                        "pcs": self.pcs, "sched": self.sched, "seen": self.seen,
                        "uid": self.uid, "refresh": self.refresh, "email": self.email, "acct_pcs": self.acct_pcs,
                        "remote": self.remote,
-                       "pcs_dirty": self.pcs_dirty, "sched_dirty": self.sched_dirty, "backup": self.backup});
+                       "pcs_dirty": self.pcs_dirty, "sched_dirty": self.sched_dirty, "backup": self.backup,
+                       "boxes": crate::boxes::to_json(&self.boxes), "guest": self.guest});
         // written beside the old file then swapped in, so a power cut leaves one of them whole
         let tmp = p.with_extension("tmp");
         let mut o = std::fs::OpenOptions::new();

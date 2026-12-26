@@ -1,7 +1,9 @@
 //! The window: a small web page served only to this computer.
 use crate::config::{self, Config};
 use crate::host::{self, Shared};
-use crate::{account, autostart, boot, crypto, invite, lan, remote};
+use crate::boxes;
+use crate::history;
+use crate::{account, autostart, boot, crypto, invite, join, lan, remote};
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -152,6 +154,24 @@ fn api(app: &App, v: &Value) -> Value {
                 Err(e) => err(&e),
             }
         }
+        "create" => {
+            return match account::create(&app.cfg, &arg("user"), &arg("email"), v["pass"].as_str().unwrap_or("")) {
+                Ok(()) => json!({}),
+                Err(e) => err(&e),
+            }
+        }
+        "reset" => {
+            return match account::reset(&arg("user")) {
+                Ok(()) => json!({}),
+                Err(e) => err(&e),
+            }
+        }
+        "manage" => {
+            return match account::manage(&app.cfg, &arg("what"), v["pass"].as_str().unwrap_or(""), v["value"].as_str().unwrap_or("")) {
+                Ok(note) => json!({ "note": note }),
+                Err(e) => err(&e),
+            }
+        }
         "google" => {
             account::google(app.cfg.clone());
             return json!({});
@@ -171,13 +191,80 @@ fn api(app: &App, v: &Value) -> Value {
             account::start_box(&app.cfg);
             return json!({});
         }
+        "guest" => {
+            let mut c = app.cfg.lock().unwrap();
+            if !c.topic.is_empty() {
+                return err("already");
+            }
+            let new = Config::guest();
+            if new.save().is_err() {
+                return err("save");
+            }
+            *c = new;
+            return json!({});
+        }
+        "join" => {
+            if ready {
+                return err("already");
+            }
+            // no lock while waiting for the box: the page keeps asking for the state
+            let code = match join(&arg("code")) {
+                Ok(c) => c,
+                Err(e) => return err(e),
+            };
+            let mut c = app.cfg.lock().unwrap();
+            if !c.topic.is_empty() {
+                return err("already");
+            }
+            let mut new = Config::default();
+            new.link(code);
+            new.remote = true;
+            if new.save().is_err() {
+                return err("save");
+            }
+            *c = new;
+            drop(c);
+            account::start_box(&app.cfg);
+            return json!({});
+        }
         _ => {}
     }
     if !ready {
         return json!({ "setup": true, "google": google_state() });
     }
+    // a guest has no box: nothing that would need one
+    let guest = app.cfg.lock().unwrap().guest;
+    if guest && ["role", "invite", "addbox", "switch", "boxname", "boxremove", "boxmove", "schedule", "toggle", "unschedule"].contains(&action.as_str()) {
+        return err("guest");
+    }
+
     match action.as_str() {
         "state" => state(app),
+        "clearhist" => {
+            history::clear();
+            json!({})
+        }
+        "addbox" => {
+            let code = match join(&arg("code")) {
+                Ok(c) => c,
+                Err(e) => return err(e),
+            };
+            let mut c = app.cfg.lock().unwrap();
+            boxes::add(&mut c, code);
+            saved(&c)
+        }
+        "switch" | "boxname" | "boxremove" | "boxmove" => {
+            let mut c = app.cfg.lock().unwrap();
+            boxes::ensure(&mut c);
+            let id = arg("id");
+            match action.as_str() {
+                "switch" => boxes::switch_to(&mut c, &id),
+                "boxname" => boxes::rename(&mut c, &id, &arg("name"), &arg("home")),
+                "boxremove" => boxes::remove(&mut c, &id),
+                _ => boxes::move_by(&mut c, &id, if v["up"].as_bool().unwrap_or(false) { -1 } else { 1 }),
+            }
+            saved(&c)
+        }
         "add" => {
             let name: String = arg("name").chars().filter(|x| !"|;,".contains(*x) && !x.is_control()).take(24).collect();
             let Some(mac) = lan::normalize(&arg("mac")) else { return err("mac") };
@@ -206,6 +293,21 @@ fn api(app: &App, v: &Value) -> Value {
             c.pcs = host::encode(&list);
             changed(app, &mut c, false)
         }
+        // NetTest.java: straight to the computer, no internet and no box
+        "test" => {
+            let Some(mac) = lan::normalize(&arg("mac")) else { return err("mac") };
+            let ip = host::find_ip(&app.cfg, &mac, "");
+            if ip.as_deref().is_some_and(lan::alive) {
+                return json!({ "ip": ip, "on": true });
+            }
+            let same = ip.as_deref().map(lan::same_lan);
+            // a known address elsewhere: a signal sent from here cannot reach it
+            if same == Some(false) {
+                return json!({ "ip": ip, "same": false });
+            }
+            json!({ "ip": ip, "sent": lan::wake(&mac, 3).0 })
+        }
+        "alive" => json!({ "on": arg("ip").parse::<std::net::Ipv4Addr>().is_ok() && lan::alive(&arg("ip")) }),
         "wake" => {
             let Some(mac) = lan::normalize(&arg("mac")) else { return err("mac") };
             let ip = host::pcs(&app.cfg.lock().unwrap().pcs).into_iter().find(|p| p.1 == mac).map(|p| p.2).unwrap_or_default();
@@ -241,7 +343,7 @@ fn api(app: &App, v: &Value) -> Value {
                     .collect()
             };
             // as a box, an answer means a second box is there
-            json!({ "on": on, "box": remote::box_state(&app.cfg), "far": far })
+            json!({ "on": on, "box": if guest { "" } else { remote::box_state(&app.cfg) }, "far": far })
         }
         "backup" => {
             let url = arg("url");
@@ -258,6 +360,14 @@ fn api(app: &App, v: &Value) -> Value {
             let far = v["remote"].as_bool().unwrap_or(false);
             // controlling another box only makes sense with a shared account
             if far && c.refresh.is_empty() {
+                return err("account");
+            }
+            // joined by code and no account: as a box it would be a second one on the same link
+            if !far && c.remote && c.refresh.is_empty() {
+                return err("account");
+            }
+            // only the main box can be served by this computer
+            if !far && !boxes::active_is_main(&c) {
                 return err("account");
             }
             c.remote = far;
@@ -338,6 +448,7 @@ fn api(app: &App, v: &Value) -> Value {
             // an old page or bookmark must not open the next account
             let _ = std::fs::remove_file(config::path().with_file_name("ui-token"));
             host::clear_log();
+            history::clear();
             json!({ "quit": true })
         }
         _ => err("unknown"),
@@ -390,6 +501,7 @@ fn state(app: &App) -> Value {
     } else {
         Value::Null
     };
-    json!({"version": crate::update::VERSION, "build": crate::update::BUILD, "pcs": pcs, "sched": sched, "log": host::recent(), "invite": invite, "account": c.code.is_empty(), "remote": c.remote, "backup": c.backup, "usual": host::pcs(&c.pcs).into_iter().map(|p| { let n = boot::usual(&p.1); (p.1, n) }).collect::<std::collections::HashMap<_, _>>(), "unsent": c.remote && (c.pcs_dirty || c.sched_dirty), "wake": remote::steps(),
+    let list: Vec<Value> = c.boxes.list.iter().map(|e| json!({"id": e.id, "name": e.name, "home": e.home, "main": e.main, "active": e.id == c.boxes.active})).collect();
+    json!({"guest": c.guest, "boxes": list, "main": boxes::active_is_main(&c), "version": crate::update::VERSION, "build": crate::update::BUILD, "pcs": pcs, "sched": sched, "log": host::recent(), "hist": history::list(), "invite": invite, "account": c.code.is_empty(), "remote": c.remote, "backup": c.backup, "usual": host::pcs(&c.pcs).into_iter().map(|p| { let n = boot::usual(&p.1); (p.1, n) }).collect::<std::collections::HashMap<_, _>>(), "unsent": c.remote && (c.pcs_dirty || c.sched_dirty), "wake": remote::steps(),
            "google": google_state(), "signed": if c.refresh.is_empty() { "" } else { c.email.as_str() }})
 }

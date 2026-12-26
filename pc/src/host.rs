@@ -1,7 +1,8 @@
 //! The home box: the same commands and answers as HostService.java.
+use crate::boxes::{edit_served, served};
 use crate::config::{Config, RTDB};
 use crate::crypto::{self, Check};
-use crate::{lan, server, watch};
+use crate::{history, lan, server, watch};
 use chrono::{Datelike, Local, TimeZone, Timelike};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -97,14 +98,29 @@ pub fn find_ip(cfg: &Shared, mac: &str, given: &str) -> Option<String> {
     let mut c = cfg.lock().unwrap();
     match fresh {
         Some(ip) => {
-            if let Some(list) = with_ip(&c.pcs, mac, &ip) {
+            // the box on screen and the one being served can both have this computer
+            let shown = with_ip(&c.pcs, mac, &ip);
+            let mine = with_ip(&served(&c).pcs, mac, &ip);
+            let changed = shown.is_some() || mine.is_some();
+            if let Some(list) = shown {
                 c.pcs = list;
+            }
+            if let Some(list) = mine {
+                edit_served(&mut c, |d| d.pcs = list);
+            }
+            if changed {
                 save(&c);
             }
             Some(ip)
         }
-        None => pcs(&c.pcs).into_iter().find(|p| p.1 == mac).map(|p| p.2).filter(|ip| !ip.is_empty()),
+        None => pcs(&c.pcs).into_iter().chain(pcs(&served(&c).pcs)).find(|p| p.1 == mac && !p.2.is_empty()).map(|p| p.2),
     }
+}
+
+/// The computer's name, or its address when it is not in the list.
+pub fn name_of(cfg: &Shared, mac: &str) -> String {
+    let c = cfg.lock().unwrap();
+    pcs(&c.pcs).into_iter().chain(pcs(&served(&c).pcs)).find(|p| p.1 == mac).map(|p| p.0).unwrap_or_else(|| mac.to_string())
 }
 
 /// Starts the box in background threads.
@@ -124,11 +140,11 @@ fn listen_loop(cfg: Shared, main: bool) {
     loop {
         let started = Instant::now();
         // read each time: signing in to an account can move the box to another link
-        let topic = cfg.lock().unwrap().topic.clone();
+        let topic = served(&cfg.lock().unwrap()).topic;
         let srv = if main { RTDB } else { cfg.lock().unwrap().backup_server() };
         let same = || {
             let c = cfg.lock().unwrap();
-            c.topic == topic && (main || c.backup_server() == srv)
+            served(&c).topic == topic && (main || c.backup_server() == srv)
         };
         let res = server::listen(srv, &topic, false, &same, &mut |msg, time| {
             handle(&cfg, srv, msg, time, &mut last_reject);
@@ -146,7 +162,7 @@ fn listen_loop(cfg: Shared, main: bool) {
 }
 
 pub fn reply(cfg: &Shared, srv: &str, msg: &str) {
-    let topic = cfg.lock().unwrap().topic.clone();
+    let topic = served(&cfg.lock().unwrap()).topic;
     if let Err(e) = server::publish(srv, &topic, msg) {
         log(&format!("could not send the reply: {e}"));
     }
@@ -159,20 +175,21 @@ fn handle(cfg: &Shared, srv: &'static str, msg: &str, time: i64, last_reject: &m
     if !["WAKE", "PING", "GETMAC", "SETMAC", "GETPCS", "SETPCS", "PCST", "GETSCH", "SETSCH"].contains(&cmd) {
         return;
     }
-    if cfg.lock().unwrap().remote {
+    if served(&cfg.lock().unwrap()).remote {
         return;
     }
     let arg = |i: usize| a.get(i).copied().unwrap_or("");
     let second = ["WAKE", "SETMAC", "SETPCS", "SETSCH"].contains(&cmd);
     let id = if second { arg(2) } else { arg(1) };
 
-    let key = cfg.lock().unwrap().key.clone();
+    let key = served(&cfg.lock().unwrap()).key;
     let check = crypto::verify(&key, msg, time);
     if check != Check::Ok {
         if last_reject.map_or(true, |t| t.elapsed() > Duration::from_secs(60)) {
             *last_reject = Some(Instant::now());
             let why = if check == Check::BadTime { "time" } else { "auth" };
             log(&format!("rejected a {cmd} command ({why})"));
+            history::add("sec", history::FAIL, why, "");
             let answer = match cmd {
                 "WAKE" => format!("ACK|{id}|0|{why}"),
                 "SETMAC" | "SETPCS" | "SETSCH" => format!("ACK|{id}|{why}"),
@@ -209,7 +226,7 @@ fn handle(cfg: &Shared, srv: &'static str, msg: &str, time: i64, last_reject: &m
     match cmd {
         "PING" => reply(cfg, srv, &format!("PONG|{id}|ok|1")),
         "GETPCS" => {
-            let l = cfg.lock().unwrap().pcs.clone();
+            let l = served(&cfg.lock().unwrap()).pcs;
             reply(cfg, srv, &format!("PCS|{id}|{}", if l.is_empty() { "-" } else { &l }));
         }
         "SETPCS" => {
@@ -219,14 +236,14 @@ fn handle(cfg: &Shared, srv: &'static str, msg: &str, time: i64, last_reject: &m
             }
             {
                 let mut c = cfg.lock().unwrap();
-                c.pcs = encode(&list);
+                edit_served(&mut c, |d| d.pcs = encode(&list));
                 save(&c);
             }
             log(&format!("saved {} computers", list.len()));
             reply(cfg, srv, &format!("ACK|{id}|set"));
         }
         "GETSCH" => {
-            let l = cfg.lock().unwrap().sched.clone();
+            let l = served(&cfg.lock().unwrap()).sched;
             let l = if l.is_empty() { "-".to_string() } else { l };
             reply(cfg, srv, &format!("SCH|{id}|{l}|{}", Local::now().format("%H:%M")));
         }
@@ -241,14 +258,14 @@ fn handle(cfg: &Shared, srv: &'static str, msg: &str, time: i64, last_reject: &m
                 .collect();
             {
                 let mut c = cfg.lock().unwrap();
-                c.sched = text.join(";");
+                edit_served(&mut c, |d| d.sched = text.join(";"));
                 save(&c);
             }
             log("schedules saved");
             reply(cfg, srv, &format!("ACK|{id}|set"));
         }
         "GETMAC" => {
-            let m = pcs(&cfg.lock().unwrap().pcs).first().map(|p| p.1.clone()).unwrap_or_else(|| "-".into());
+            let m = pcs(&served(&cfg.lock().unwrap()).pcs).first().map(|p| p.1.clone()).unwrap_or_else(|| "-".into());
             reply(cfg, srv, &format!("MAC|{id}|{m}"));
         }
         "SETMAC" => {
@@ -285,12 +302,15 @@ fn handle(cfg: &Shared, srv: &'static str, msg: &str, time: i64, last_reject: &m
             let chk = if ip.is_some() && sent > 0 { "|chk" } else { "" };
             reply(cfg, srv, &format!("ACK|{id}|{sent}|{targets}{chk}"));
             log(&format!("wake {mac}: sent {sent} packets"));
+            let code = if sent > 0 { "sent" } else { "send" };
+            history::add("in", history::level_of(code), code, &name_of(cfg, &mac));
             if let (Some(ip), true) = (ip, sent > 0) {
                 let (cfg, id) = (cfg.clone(), id.to_string());
                 let mac = mac.clone();
                 std::thread::spawn(move || {
                     if probe.is_some_and(|t| t.join().unwrap_or(false)) {
                         log(&format!("{ip} was already on"));
+                        history::add("pc", history::WARN, "already", &name_of(&cfg, &mac));
                         return reply(&cfg, srv, &format!("PC|{id}|already"));
                     }
                     watch::watch(&cfg, Some((srv, &id)), &mac, &ip);
@@ -310,11 +330,11 @@ fn scheduler(cfg: Shared) {
             last = now;
             continue;
         }
-        if cfg.lock().unwrap().remote {
+        if served(&cfg.lock().unwrap()).remote {
             last = now;
             continue;
         }
-        let list = schedules(&cfg.lock().unwrap().sched);
+        let list = schedules(&served(&cfg.lock().unwrap()).sched);
         // catch up after sleep, but never more than 5 minutes late
         for minute in (last + 1).max(now - 5)..=now {
             let Some(t) = Local.timestamp_opt(minute * 60, 0).single() else { continue };
@@ -323,6 +343,8 @@ fn scheduler(cfg: Shared) {
                 if s.4 && s.2 == t.hour() && s.3 == t.minute() && (s.1 >> day) & 1 == 1 {
                     let (sent, _) = lan::wake(&s.0, 3);
                     log(&format!("scheduled wake {}: sent {sent} packets", s.0));
+                    let code = if sent > 0 { "sent" } else { "send" };
+                    history::add("sched", history::level_of(code), code, &name_of(&cfg, &s.0));
                     let (cfg, mac) = (cfg.clone(), s.0.clone());
                     std::thread::spawn(move || {
                         if let Some(ip) = find_ip(&cfg, &mac, "") {

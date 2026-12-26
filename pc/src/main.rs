@@ -3,8 +3,10 @@
 
 mod account;
 mod boot;
+mod boxes;
 mod config;
 mod crypto;
+mod history;
 mod host;
 mod lan;
 mod remote;
@@ -65,6 +67,58 @@ pub fn invite(secret: &str, show: &mut dyn FnMut(&str)) {
             std::thread::sleep(Duration::from_millis(500));
         }
         drop(threads);
+    }
+}
+
+/// The other side of `invite`: trades a box's short-lived code for its permanent one (Invite.join in the app).
+pub fn join(typed: &str) -> Result<String, &'static str> {
+    let code = typed.trim().to_uppercase();
+    let code = crypto::clean_code(code.strip_prefix("WAKEBOX:").unwrap_or(&code)).ok_or("code")?;
+    let topic = crypto::topic_for(crypto::INVITE_USER, &code);
+    let key = crypto::key_for(crypto::INVITE_USER, &code);
+    let id = crypto::new_code();
+    server::sync_time();
+    let msg = crypto::sign(&key, &format!("JOIN|{id}"));
+    let srv = [RTDB, NTFY].into_iter().find(|s| server::publish(s, &topic, &msg).is_ok()).ok_or("nonet")?;
+
+    let (tx, rx) = std::sync::mpsc::channel();
+    let done = Arc::new(AtomicBool::new(false));
+    let stop = done.clone();
+    std::thread::spawn(move || {
+        let alive = || !stop.load(Ordering::SeqCst);
+        while alive() {
+            let _ = server::listen(srv, &topic, true, &alive, &mut |m, _| match joined_code(&code, &id, m) {
+                Some(perm) => {
+                    let _ = tx.send(perm);
+                    stop.store(true, Ordering::SeqCst);
+                    false
+                }
+                None => true,
+            });
+            std::thread::sleep(Duration::from_secs(2));
+        }
+    });
+    let answer = rx.recv_timeout(Duration::from_secs(21));
+    done.store(true, Ordering::SeqCst);
+    answer.map_err(|_| "nobox")
+}
+
+/// The permanent code inside `JOINOK|id|sealed`, if it answers our request.
+fn joined_code(code: &str, id: &str, msg: &str) -> Option<String> {
+    let blob = msg.strip_prefix("JOINOK|")?.strip_prefix(id)?.strip_prefix('|')?;
+    crypto::clean_code(&crypto::open(crypto::INVITE_USER, code, blob)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_only_its_own_join_answer() {
+        let reply = format!("JOINOK|me|{}", crypto::seal(crypto::INVITE_USER, "ABCDEFGHJKMN", "NMKJHGFEDCBA"));
+        assert_eq!(joined_code("ABCDEFGHJKMN", "me", &reply).as_deref(), Some("NMKJHGFEDCBA"));
+        assert_eq!(joined_code("ABCDEFGHJKMN", "other", &reply), None);
+        assert_eq!(joined_code("ABCDEFGHJKM2", "me", &reply), None);
     }
 }
 
