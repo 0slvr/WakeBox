@@ -90,6 +90,7 @@ abstract class MainPart1 extends MainBase {       // the screen the person was o
         pcUpBusy = true;
         updatePcDots();
         final Context app = getApplicationContext();
+        final int wake = wakeGen;   // a check that started before a new wake says nothing about it
         new Thread(new Runnable() {
             public void run() {
                 final java.util.HashMap<String, Integer> res = new java.util.HashMap<String, Integer>();
@@ -123,12 +124,12 @@ abstract class MainPart1 extends MainBase {       // the screen the person was o
                         pcUp.putAll(res);
                         // the computer went off: drop the old "it is on" message from the last wake
                         Integer sel = res.get(prefs.mac());
-                        if (sel != null && sel == 2 && !sending && t(R.string.title_pc_up).equals(lastTitle)) {
-                            lastTitle = "";
-                            lastResult = "";
+                        // covers every "it is on" message (woken or already on) and the green button
+                        if (sel != null && sel == 2 && !sending && linkPc == 2 && wake == wakeGen) {
+                            resetResult();
                         }
                         if (changed && pcEdit == -1 && isControllerHome()) render();
-                        else updatePcDots();
+                        else updatePcDots();   // also repaints the button and message
                     }
                 });
             }
@@ -150,11 +151,17 @@ abstract class MainPart1 extends MainBase {       // the screen the person was o
                 final List<Discover.Found> found = Discover.scan();
                 ui.post(new Runnable() {
                     public void run() {
-                        scanning = false;
-                        btn.setEnabled(true);
-                        btn.setText(t(adv() ? R.string.btn_scan : R.string.s_find_pc));
+                        MainActivity m = current;
+                        m.scanning = false;
+                        if (m.isFinishing()) return;
+                        if (m == btn.getContext()) {
+                            btn.setEnabled(true);
+                            btn.setText(t(adv() ? R.string.btn_scan : R.string.s_find_pc));
+                        } else {
+                            m.render();   // the screen was rebuilt while scanning
+                        }
                         // the form may have been redrawn during the scan: fill the one on screen
-                        showFound(found);
+                        m.showFound(found);
                     }
                 });
             }
@@ -211,6 +218,12 @@ abstract class MainPart1 extends MainBase {       // the screen the person was o
     }
 
     void render() {
+        // a late result can arrive for a screen that was rebuilt: redraw the one the user sees
+        if (current != null && current != this) {
+            current.render();
+            return;
+        }
+        Focus.keep(root);
         if (screen != lastRendered) {
             cameFrom = lastRendered;
             lastRendered = screen;
@@ -363,6 +376,8 @@ abstract class MainPart1 extends MainBase {       // the screen the person was o
                 && getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
         drawer = new android.widget.FrameLayout(this);
         drawer.setBackgroundColor(0x99000000);
+        drawer.setTag(Focus.SKIP);
+        if (Build.VERSION.SDK_INT >= 26) drawer.setFocusable(View.NOT_FOCUSABLE);
         drawer.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 closeDrawer();
@@ -412,12 +427,24 @@ abstract class MainPart1 extends MainBase {       // the screen the person was o
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         panel.setTranslationX(rtl ? -width : width);
         panel.animate().translationX(0).setDuration(200);
+        // keyboard and remote stay inside the menu while it is open
+        ViewGroup page = (ViewGroup) root.getParent();
+        page.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        page.setFocusable(false);
+        panel.post(new Runnable() {
+            public void run() {
+                if (drawer != null && !drawer.isInTouchMode()) drawer.requestFocus();
+            }
+        });
     }
 
     void closeDrawer() {
         if (drawer == null) return;
         ((ViewGroup) drawer.getParent()).removeView(drawer);
         drawer = null;
+        ViewGroup page = (ViewGroup) root.getParent();
+        page.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        page.setFocusable(true);
     }
 
     /** Shows only the sections of the group picked in the side panel. */
@@ -580,6 +607,7 @@ abstract class MainPart1 extends MainBase {       // the screen the person was o
     }
 
     void finishLogin(boolean host, String m) {
+        loginEmail = loginUser = loginPass = loginConfirm = null;   // done with what was typed
         boolean fromAccount = false;
         if (!host && pendingPcs != null) {
             fromAccount = !Pc.decode(pendingPcs).isEmpty();

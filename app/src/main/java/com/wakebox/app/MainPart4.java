@@ -743,53 +743,59 @@ abstract class MainPart4 extends MainPart3 {
                         final String n0 = live.noteNet, n1 = live.noteBox, n2 = live.noteSend, n3 = live.notePc;
                         ui.post(new Runnable() {
                             public void run() {
-                                if (!sending || gen != wakeGen) return;
-                                linkBox = a;
-                                linkPc = b;
-                                stepState[0] = s0; stepState[1] = s1; stepState[2] = s2; stepState[3] = s3;
-                                stepNote[0] = n0; stepNote[1] = n1; stepNote[2] = n2; stepNote[3] = n3;
-                                refreshHero();
+                                MainActivity m = current;
+                                if (!m.sending || gen != m.wakeGen) return;
+                                m.linkBox = a;
+                                m.linkPc = b;
+                                m.stepState[0] = s0; m.stepState[1] = s1; m.stepState[2] = s2; m.stepState[3] = s3;
+                                m.stepNote[0] = n0; m.stepNote[1] = n1; m.stepNote[2] = n2; m.stepNote[3] = n3;
+                                m.refreshHero();
                             }
                         });
                     }
                 });
                 ui.post(new Runnable() {
                     public void run() {
-                        if (gen != wakeGen) return;
-                        sending = false;
-                        if (o.stepPc == 2) {
-                            pcUp.put(prefs.mac(), Integer.valueOf(1));
-                            updatePcDots();
-                        }
-                        applyOutcome(o);
-                        PowerHelp.maybeAsk(((MainActivity) MainPart4.this), o.reason);
-                        lastTitle = o.title;
-                        lastResult = o.msg;
-                        if (!adv()) simplify(o);
-                        // what we just learned about the home box
-                        if (prefs.guest()) {
-                            refreshBox();
-                            return;
-                        }
-                        rememberBox(o.reason == Waker.R_BOX_LOST ? Waker.PING_OFFLINE : (o.stepBox == 2 ? Waker.PING_ONLINE : (o.reason == Waker.R_BOX_NO_REPLY ? Waker.PING_OFFLINE : 0)));
-                        if (o.reason == Waker.R_BOX_LOST) {
-                            boxState = Waker.PING_OFFLINE;
-                            boxCheckedAt = System.currentTimeMillis();
-                        } else if (o.stepBox == 2) {
-                            boxState = Waker.PING_ONLINE;
-                            boxMs = o.ms;
-                            boxCheckedAt = System.currentTimeMillis();
-                        } else if (o.reason == Waker.R_BOX_NO_REPLY) {
-                            boxState = Waker.PING_OFFLINE;
-                            boxCheckedAt = System.currentTimeMillis();
-                        } else if (o.reason == Waker.R_PHONE_NET) {
-                            boxState = Waker.PING_NO_NET;
-                            boxCheckedAt = System.currentTimeMillis();
-                        }
-                        refreshBox();
+                        current.wakeDone(gen, o);
                     }
                 });
             }
         }).start();
+    }
+
+    /** The wake finished: show the result on this screen. */
+    void wakeDone(int gen, Waker.Outcome o) {
+        if (gen != wakeGen) return;
+        sending = false;
+        if (o.stepPc == 2) {
+            pcUp.put(prefs.mac(), Integer.valueOf(1));
+            updatePcDots();
+        }
+        applyOutcome(o);
+        PowerHelp.maybeAsk(((MainActivity) this), o.reason);
+        lastTitle = o.title;
+        lastResult = o.msg;
+        if (!adv()) simplify(o);
+        // what we just learned about the home box
+        if (prefs.guest()) {
+            refreshBox();
+            return;
+        }
+        rememberBox(o.reason == Waker.R_BOX_LOST ? Waker.PING_OFFLINE : (o.stepBox == 2 ? Waker.PING_ONLINE : (o.reason == Waker.R_BOX_NO_REPLY ? Waker.PING_OFFLINE : 0)));
+        if (o.reason == Waker.R_BOX_LOST) {
+            boxState = Waker.PING_OFFLINE;
+            boxCheckedAt = System.currentTimeMillis();
+        } else if (o.stepBox == 2) {
+            boxState = Waker.PING_ONLINE;
+            boxMs = o.ms;
+            boxCheckedAt = System.currentTimeMillis();
+        } else if (o.reason == Waker.R_BOX_NO_REPLY) {
+            boxState = Waker.PING_OFFLINE;
+            boxCheckedAt = System.currentTimeMillis();
+        } else if (o.reason == Waker.R_PHONE_NET) {
+            boxState = Waker.PING_NO_NET;
+            boxCheckedAt = System.currentTimeMillis();
+        }
+        refreshBox();
     }
 }

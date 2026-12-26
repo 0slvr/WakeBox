@@ -56,14 +56,36 @@ public class MainActivity extends MainPart6 {
         sv.setFillViewport(true);
         sv.setBackgroundColor(Ui.bg);
         root = new LinearLayout(this);
+        MainActivity old = current;
+        current = (MainActivity) this;
+        if (old != null && (s != null || old.sending)) adopt(old);
         root.setOrientation(LinearLayout.VERTICAL);
         int p = Ui.dp(this, 16);
         root.setPadding(p, p, p, p);
         sv.addView(root, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         setContentView(sv);
+        if (Build.VERSION.SDK_INT >= 18) Focus.install(this);
+        // tablets and TVs: keep a readable column in the middle instead of stretching across the screen
+        root.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            public void onLayoutChange(final View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                final int base = Ui.dp(v.getContext(), 16);
+                final int side = Math.max(base, (r - l - Ui.dp(v.getContext(), 560)) / 2);
+                if (side != v.getPaddingLeft()) v.post(new Runnable() {
+                    public void run() { v.setPadding(side, base, side, base); }
+                });
+            }
+        });
         Ui.insets(sv, true, true);
         applyBars();
         render();
+        if (s != null) {
+            // stay where the user was, e.g. after changing the mode in settings
+            final ScrollView view = sv;
+            final int y = s.getInt("scroll", 0);
+            view.post(new Runnable() {
+                public void run() { view.scrollTo(0, y); }
+            });
+        }
         syncFromAccount();
         if (s == null) Updater.check(this, false);
     }
@@ -73,6 +95,7 @@ public class MainActivity extends MainPart6 {
         super.onSaveInstanceState(out);
         out.putInt("screen", screen);
         out.putInt("pairstep", pairStep);
+        out.putInt("scroll", ((ScrollView) root.getParent()).getScrollY());
     }
 
     @Override

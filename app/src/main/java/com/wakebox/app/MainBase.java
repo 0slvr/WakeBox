@@ -105,6 +105,38 @@ abstract class MainBase extends Activity {
     TextView boxSub;
     TextView headSub, retryLink, stopLink;
     int wakeGen;
+    // The screen on display. Changing mode, theme or language (or rotating) builds a new one,
+    // so background work must report to this one and not to the screen that started it.
+    static MainActivity current;
+
+    /** Takes over what the previous screen was in the middle of. */
+    void adopt(MainBase old) {
+        sending = old.sending;
+        wakeGen = old.wakeGen;
+        linkBox = old.linkBox;
+        linkPc = old.linkPc;
+        System.arraycopy(old.stepState, 0, stepState, 0, stepState.length);
+        System.arraycopy(old.stepNote, 0, stepNote, 0, stepNote.length);
+        lastResult = old.lastResult;
+        lastTitle = old.lastTitle;
+        boxState = old.boxState;
+        boxCheckedAt = old.boxCheckedAt;
+        boxMs = old.boxMs;
+        pcUp.putAll(old.pcUp);
+        pcUpAt = old.pcUpAt;
+        scanning = old.scanning;
+        pcEdit = old.pcEdit;
+        formKey = old.formKey;
+        formName = old.formName;
+        formMac = old.formMac;
+        formIp = old.formIp;
+        logTab = old.logTab;
+        loginMore = old.loginMore;
+        loginEmail = old.loginEmail;
+        loginUser = old.loginUser;
+        loginPass = old.loginPass;
+        loginConfirm = old.loginConfirm;
+    }
     View boxCard;
     static final int SP_HUB = 0, SP_ACCOUNT = 1, SP_INTERFACE = 2, SP_WAKING = 3, SP_UPDATES = 4, SP_ADVANCED = 5;
     static int settingsPage = SP_HUB;   // which Settings page is open: the menu or one of its sub-pages
@@ -143,6 +175,7 @@ abstract class MainBase extends Activity {
     boolean codeFromAccount = false; // the box code came from the signed-in account: link without waiting for the box
     EditText formName, formMac, formIp;   // the add/edit computer form now on screen
     String formKey = null;                // which form that is, so a redraw keeps what was filled in
+    EditText loginEmail, loginUser, loginPass, loginConfirm;   // kept so a redraw does not erase typing
     String pendingPcs = null;        // computer list from the account, applied once the phone is linked
     String scannedCode = null;   // code read from the home box's QR code, waiting to be put in the field
     int pairStep = 0;        // login screen: 0 = choose, 1 = home box, 2 = phone, 4 = account
@@ -379,6 +412,7 @@ abstract class MainBase extends Activity {
     abstract void rememberBox(int state);
     abstract void refreshBox();
     abstract void sendWake();
+    abstract void wakeDone(int gen, Waker.Outcome o);
     abstract void simplify(Waker.Outcome o);
     abstract void restartHostService();
     abstract void testBackup();

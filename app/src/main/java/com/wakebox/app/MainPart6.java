@@ -220,6 +220,15 @@ abstract class MainPart6 extends MainPart5 {
             }
         }
 
+        keepTyped(loginEmail, email);
+        keepTyped(loginUser, uname);
+        keepTyped(loginPass, pass);
+        keepTyped(loginConfirm, confirm);
+        loginEmail = email;
+        loginUser = uname;
+        loginPass = pass;
+        loginConfirm = confirm;
+
         final Button go = Ui.button(this, t(create ? R.string.acct_btn_create : R.string.acct_btn_login), 0);
         Ui.add(card, go, 18);
         Button gbtn = Ui.button(this, t(R.string.g_btn), 1);
@@ -532,5 +541,10 @@ abstract class MainPart6 extends MainPart5 {
                 // some boxes do not have this screen
             }
         }
+    }
+
+    /** Carries text the user typed from the previous drawing of a field to the new one. */
+    private void keepTyped(EditText from, EditText to) {
+        if (from != null && from.length() > 0) to.setText(from.getText().toString());
     }
 }

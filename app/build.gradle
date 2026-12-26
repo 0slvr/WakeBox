@@ -18,7 +18,7 @@ android {
         applicationId "com.wakebox.app"
         // 21 (Android 5.0): the native Google sign-in libraries (Credential Manager) need it. Devices below 21 can no
         // longer install this version; they keep working on the previous one.
-        minSdk 21
+        // each flavor below sets its own minSdk
         targetSdk 36
         // Every release gets a higher build number than the one before it. That is what lets an update be
         // installed OVER the old app (keeping the user's account) and lets the app know a newer one exists.
@@ -30,8 +30,19 @@ android {
     }
 
     // play = Google Play (no self-update, store policy). github = APK from GitHub Releases, updates itself.
-    flavorDimensions 'store'
+    // modern = Android 5.0+. legacy = Android 4.1-4.4: no Google sign-in sheet and no self-update.
+    flavorDimensions 'android', 'store'
     productFlavors {
+        modern {
+            dimension 'android'
+            minSdk 21
+        }
+        legacy {
+            dimension 'android'
+            minSdk 16
+            // the updater would offer the Android 5+ APK, which cannot be installed here
+            buildConfigField "String", "UPDATE_REPO", "\"\""
+        }
         play { dimension 'store' }
         github {
             dimension 'store'
@@ -76,8 +87,8 @@ dependencies {
 
     // Native Google sign-in (account picker sheet, no code to type). Needs Google Play services on the phone;
     // without them the app falls back to the code method automatically (see GoogleNative.java).
-    implementation 'androidx.credentials:credentials:1.3.0'
-    implementation 'androidx.credentials:credentials-play-services-auth:1.3.0'
-    implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
-    implementation 'com.google.android.gms:play-services-base:18.5.0'   // GoogleApiAvailability (check for Play services)
+    modernImplementation 'androidx.credentials:credentials:1.3.0'
+    modernImplementation 'androidx.credentials:credentials-play-services-auth:1.3.0'
+    modernImplementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
+    modernImplementation 'com.google.android.gms:play-services-base:18.5.0'   // GoogleApiAvailability (check for Play services)
 }
