@@ -6,6 +6,10 @@ on:
 permissions:
   contents: write
 
+# One build at a time, so two builds never get the same number
+concurrency:
+  group: build
+
 jobs:
   bundle:
     runs-on: ubuntu-latest
@@ -21,6 +25,25 @@ jobs:
             echo "::error::WHATSNEW.md was not updated since $PREV. Write what changed, then build again."
             exit 1
           fi
+
+      # Build: one more than the last published build (a failed run does not use up a number).
+      # Version: x.y, one step above the last full release (2.9 -> 3.0). Pre-releases keep the same version.
+      - name: Work out build and version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          LAST_BUILD=$(git tag -l 'build-*' | sed 's/^build-//' | sort -n | tail -1)
+          BUILD=$(( ${LAST_BUILD:-100} + 1 ))
+          TITLE=$(gh release list --exclude-pre-releases --exclude-drafts --json name,isLatest --jq '.[] | select(.isLatest) | .name')
+          LAST_VERSION=$(echo "$TITLE" | sed -nE 's/^WakeBox ([0-9]+\.[0-9]+).*/\1/p')
+          if [ -n "$TITLE" ] && [ -z "$LAST_VERSION" ]; then
+            echo "::error::Cannot read the version from the release title: $TITLE"
+            exit 1
+          fi
+          LAST_VERSION=${LAST_VERSION:-1.0}
+          N=$(( ${LAST_VERSION%.*} * 10 + ${LAST_VERSION#*.} + 1 ))
+          echo "BUILD_NUMBER=$BUILD" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=$(( N / 10 )).$(( N % 10 ))" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v4
         with:
@@ -41,7 +64,6 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-          GITHUB_RUN_NUMBER: ${{ github.run_number }}
         run: gradle bundleModernPlayRelease assembleModernGithubRelease assembleLegacyGithubRelease --no-daemon
 
       - uses: actions/upload-artifact@v4
@@ -74,4 +96,4 @@ jobs:
           # One release, two files. The capital .APK is on purpose: the app's updater only takes ".apk",
           # so it never picks the Android 4 file.
           cp app/build/outputs/apk/legacyGithub/release/*.apk WakeBox-android4.APK
-          gh release create "build-$((100 + GITHUB_RUN_NUMBER))" WakeBox.apk WakeBox-android4.APK --title "WakeBox $VERSION (build $((100 + GITHUB_RUN_NUMBER)))" --notes-file notes.md --prerelease
+          gh release create "build-$BUILD_NUMBER" WakeBox.apk WakeBox-android4.APK --title "WakeBox $VERSION (build $BUILD_NUMBER)" --notes-file notes.md --prerelease
