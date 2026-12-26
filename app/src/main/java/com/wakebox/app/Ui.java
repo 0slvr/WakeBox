@@ -177,7 +177,8 @@ public class Ui {
         }
         row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         if (l != null) {
-            row.addView(tv(c, rtl(c) ? "\u2039" : "\u203A", 26, text2, false));
+            row.addView(Glyph.view(c, rtl(c) ? Glyph.LEFT : Glyph.RIGHT, text2, 0, 20),
+                    new LinearLayout.LayoutParams(dp(c, 20), dp(c, 20)));
             pressable(row);
             row.setOnClickListener(l);
         }

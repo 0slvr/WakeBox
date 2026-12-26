@@ -315,7 +315,7 @@
     <string name="sec_alerts">Alerts</string>
     <string name="sec_appearance">Appearance</string>
     <string name="sec_more">More</string>
-    <string name="adv_title">Advanced</string>
+    <string name="adv_title">Diagnostics</string>
     <string name="pair_or">or</string>
     <string name="pair_fail_title">Could not link</string>
     <string name="pair_fail_retry">Check the code</string>

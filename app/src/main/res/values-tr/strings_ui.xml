@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_edit_pc">Bilgisayarı düzenle</string>
+    <string name="ui_name">Ad</string>
+    <string name="ui_sub_look">Tema, renk, dil</string>
+    <string name="ui_sub_wake">Uyarılar ve uyandırma seçenekleri</string>
+    <string name="ui_sub_adv">Testler, kayıtlar, sunucu</string>
+    <string name="ui_duplicate">%1$s iki kutuda kayıtlı.</string>
+    <string name="ui_wake_all">Tümünü uyandır</string>
+    <string name="ui_wake_all_done">Sinyal %2$d bilgisayardan %1$d tanesine gönderildi</string>
+    <string name="ui_backup">Ayarları yedekle</string>
+    <string name="ui_backup_sub">Kutuları ve bilgisayarları başka telefona taşı</string>
+    <string name="ui_backup_msg">En az 8 karakterlik bir şifre seçin. Metne ve şifreye sahip olan bilgisayarlarınızı açabilir.</string>
+    <string name="ui_password">Şifre</string>
+    <string name="ui_password_short">Şifre en az 8 karakter olmalı</string>
+    <string name="ui_backup_failed">Yedek oluşturulamadı</string>
+    <string name="ui_restore">Yedeği geri yükle</string>
+    <string name="ui_paste">Yedek metnini yapıştırın</string>
+    <string name="ui_restore_failed">Metin veya şifre yanlış</string>
+    <string name="ui_wake_all_ask">%1$d bilgisayarın tümü açılacak. Devam edilsin mi?</string>
+    <string name="ui_restore_warn">Geri yükleme, bu telefondaki kutuların ve bilgisayarların yerini alır.</string>
+    <string name="ui_more">Daha fazla</string>
+</resources>

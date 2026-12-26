@@ -412,13 +412,13 @@ abstract class MainPart4 extends MainPart3 {
         Ui.add(root, d, 8);
 
         final String vid = VIDEOS[i];
-        Button video = Ui.button(this, "\u25B6   " + t(R.string.guide_video), 1);
-        video.setOnClickListener(new View.OnClickListener() {
+        TextView video = Ui.link(this, "\u25B6   " + t(R.string.guide_video), new View.OnClickListener() {
             public void onClick(View v) {
                 openVideo(vid);
             }
         });
-        Ui.add(root, video, 18);
+        video.setGravity(Gravity.CENTER);
+        Ui.add(root, video, 10);
 
         Button next = Ui.button(this, t(i < n - 1 ? R.string.guide_done_next : R.string.guide_finish), 0);
         next.setOnClickListener(new View.OnClickListener() {

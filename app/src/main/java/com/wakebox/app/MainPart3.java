@@ -455,6 +455,11 @@ abstract class MainPart3 extends MainPart2 {
         LinearLayout ag = Ui.group(this);
         Ui.addRow(ag, Ui.row(this, guest ? t(R.string.guest_label) : t(R.string.account_line, prefs.user()),
                 adv() ? t(host ? R.string.mode_box : R.string.mode_phone) : null, null));
+        Ui.addRow(ag, Ui.row(this, t(R.string.ui_backup), t(R.string.ui_backup_sub), new View.OnClickListener() {
+            public void onClick(View v) {
+                askBackup();
+            }
+        }));
         if (host && prefs.pairCode().length() == 12) {
             Ui.addRow(ag, Ui.row(this, t(R.string.btn_add_phone), null, new View.OnClickListener() {
                 public void onClick(View v) {
@@ -724,18 +729,57 @@ abstract class MainPart3 extends MainPart2 {
         Ui.add(modeCard, body(t(adv() ? R.string.mode_desc_adv : R.string.mode_desc_simple)), 10);
         Ui.add(root, modeCard, 4);
         LinearLayout g = Ui.group(this);
-        Ui.addRow(g, hubRow(t(R.string.sec_account), guest ? t(R.string.guest_label) : t(R.string.account_line, prefs.user()), SP_ACCOUNT));
-        Ui.addRow(g, hubRow(t(R.string.sec_mode), null, SP_INTERFACE));
-        if (!host) Ui.addRow(g, hubRow(t(R.string.grp_waking), null, SP_WAKING));
-        Ui.addRow(g, hubRow(t(R.string.sec_updates), t(R.string.version_line, AppInfo.installedName(this)), SP_UPDATES));
-        if (adv()) Ui.addRow(g, hubRow(t(R.string.adv_title), null, SP_ADVANCED));
+        Ui.addRow(g, withIcon(Glyph.USER, hubRow(t(R.string.sec_account), guest ? t(R.string.guest_label) : prefs.user(), SP_ACCOUNT)));
+        Ui.addRow(g, withIcon(Glyph.LOOK, hubRow(t(R.string.sec_mode), t(R.string.ui_sub_look), SP_INTERFACE)));
+        if (!host) Ui.addRow(g, withIcon(Glyph.BELL, hubRow(t(R.string.grp_waking), t(R.string.ui_sub_wake), SP_WAKING)));
+        Ui.addRow(g, withIcon(Glyph.DOWN, hubRow(t(R.string.sec_updates), t(R.string.version_line, AppInfo.installedName(this)), SP_UPDATES)));
+        if (adv()) Ui.addRow(g, withIcon(Glyph.LINES, hubRow(t(R.string.adv_title), t(R.string.ui_sub_adv), SP_ADVANCED)));
         Ui.add(root, g, 16);
-        Button out = Ui.button(this, t(R.string.btn_logout), 1);
+        TextView out = Ui.link(this, t(R.string.btn_logout), null);
+        out.setTextColor(Ui.danger);
+        out.setGravity(Gravity.CENTER);
         out.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 confirmLogout();
             }
         });
         Ui.add(root, out, 24);
+    }
+
+    /** Password first, then the protected text goes to the share menu. */
+    private void askBackup() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
+        Ui.add(box, body(t(R.string.ui_backup_msg)), 0);
+        final android.widget.EditText pw = Ui.input(this, t(R.string.ui_password), true);
+        Ui.add(box, pw, 10);
+        new Dlg(this).setTitle(t(R.string.ui_backup)).setView(box)
+                .setNegativeButton(t(R.string.btn_pc_cancel), null)
+                .setPositiveButton(t(R.string.btn_save), new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int which) {
+                        String secret = pw.getText().toString();
+                        if (secret.length() < 8) {
+                            toast(t(R.string.ui_password_short));
+                            return;
+                        }
+                        try {
+                            android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND);
+                            send.setType("text/plain");
+                            send.putExtra(android.content.Intent.EXTRA_TEXT, Backup.export(prefs, secret));
+                            startActivity(android.content.Intent.createChooser(send, t(R.string.ui_backup)));
+                        } catch (Exception e) {
+                            toast(t(R.string.ui_backup_failed));
+                        }
+                    }
+                }).show();
+    }
+
+    private LinearLayout withIcon(int type, LinearLayout row) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24));
+        lp.rightMargin = Ui.dp(this, 16);
+        if (Build.VERSION.SDK_INT >= 17) lp.setMarginEnd(Ui.dp(this, 16));
+        row.addView(Glyph.view(this, type, Ui.accent, 0, 0), 0, lp);
+        return row;
     }
 }

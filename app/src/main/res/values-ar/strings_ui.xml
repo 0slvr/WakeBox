@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_edit_pc">تعديل الكمبيوتر</string>
+    <string name="ui_name">الاسم</string>
+    <string name="ui_sub_look">المظهر واللون واللغة</string>
+    <string name="ui_sub_wake">التنبيهات وخيارات التشغيل</string>
+    <string name="ui_sub_adv">الاختبارات والسجلات والخادم</string>
+    <string name="ui_duplicate">%1$s محفوظ في صندوقين.</string>
+    <string name="ui_wake_all">تشغيل الكل</string>
+    <string name="ui_wake_all_done">أُرسلت الإشارة إلى %1$d من %2$d أجهزة</string>
+    <string name="ui_backup">نسخ احتياطي للإعدادات</string>
+    <string name="ui_backup_sub">انقل الصناديق والحواسيب إلى هاتف آخر</string>
+    <string name="ui_backup_msg">اختر كلمة مرور من 8 أحرف أو أكثر. من يملك النص وكلمة المرور يستطيع تشغيل أجهزتك.</string>
+    <string name="ui_password">كلمة المرور</string>
+    <string name="ui_password_short">كلمة المرور يجب ألا تقل عن 8 أحرف</string>
+    <string name="ui_backup_failed">تعذر إنشاء النسخة</string>
+    <string name="ui_restore">استعادة نسخة احتياطية</string>
+    <string name="ui_paste">الصق نص النسخة</string>
+    <string name="ui_restore_failed">النص أو كلمة المرور خطأ</string>
+    <string name="ui_wake_all_ask">سيتم تشغيل %1$d من الحواسيب كلها. هل تريد المتابعة؟</string>
+    <string name="ui_restore_warn">الاستعادة تستبدل الصناديق والحواسيب المحفوظة على هذا الهاتف.</string>
+    <string name="ui_more">المزيد</string>
+</resources>

@@ -670,18 +670,26 @@ abstract class MainPart2 extends MainPart1 {
                     scanNetwork(nameIn, mac, pcIp, (Button) v);
                 }
             });
-            Ui.add(mc, scan, 8);
-            Ui.add(mc, nameIn, 10);
-            Ui.add(mc, mac, 8);
+            Ui.add(mc, Ui.tv(this, t(isNew ? R.string.btn_pc_add : R.string.ui_edit_pc), 20, Ui.text, true), 0);
+            Ui.add(mc, scan, 12);
+            Ui.add(mc, body(t(R.string.ui_name)), 12);
+            Ui.add(mc, nameIn, 4);
+            final TextView macLabel = body("MAC");
+            macLabel.setTag("maclabel");
+            Ui.add(mc, macLabel, 10);
+            Ui.add(mc, mac, 4);
             if (adv()) {
-                Ui.add(mc, pcIp, 8);
+                Ui.add(mc, body("IP"), 10);
+                Ui.add(mc, pcIp, 4);
             } else {
                 // simple mode: the app finds the address by itself; typing it is one tap away
                 mac.setVisibility(View.GONE);
+                macLabel.setVisibility(View.GONE);
                 final TextView manual = Ui.link(this, t(R.string.s_manual_mac), null);
                 manual.setOnClickListener(new View.OnClickListener() {
                     public void onClick(View v) {
                         mac.setVisibility(View.VISIBLE);
+                        macLabel.setVisibility(View.VISIBLE);
                         v.setVisibility(View.GONE);
                     }
                 });
@@ -726,11 +734,13 @@ abstract class MainPart2 extends MainPart1 {
             });
             Ui.add(mc, save, 10);
             if (!guest && adv()) {
-                Ui.add(mc, Ui.link(this, t(R.string.btn_pcs_sync_short), new View.OnClickListener() {
+                TextView sync = Ui.link(this, t(R.string.btn_pcs_sync_short), new View.OnClickListener() {
                     public void onClick(View v) {
                         fetchPcsFromHost();
                     }
-                }), 6);
+                });
+                sync.setGravity(Gravity.CENTER);
+                Ui.add(mc, sync, 6);
             }
             if (!pcList.isEmpty()) {
                 Button cancel = Ui.button(this, t(R.string.btn_pc_cancel), 1);
@@ -764,6 +774,37 @@ abstract class MainPart2 extends MainPart1 {
                 }
             }
         } else {
+            if (pcList.size() > 1) {
+                final TextView all = Ui.link(this, t(R.string.ui_wake_all), null);
+                all.setGravity(Gravity.CENTER);
+                all.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (sending) return;
+                        final int total = pcList.size();
+                        new Dlg(MainPart2.this).setTitle(t(R.string.ui_wake_all))
+                                .setMessage(t(R.string.ui_wake_all_ask, total))
+                                .setNegativeButton(t(R.string.btn_pc_cancel), null)
+                                .setPositiveButton(t(R.string.ui_wake_all), new android.content.DialogInterface.OnClickListener() {
+                                    public void onClick(android.content.DialogInterface d, int which) {
+                                        all.setEnabled(false);
+                                        final Context app = getApplicationContext();
+                                        new Thread(new Runnable() {
+                                            public void run() {
+                                                final int n = Waker.wakeAll(app, prefs);
+                                                ui.post(new Runnable() {
+                                                    public void run() {
+                                                        all.setEnabled(true);
+                                                        toast(t(R.string.ui_wake_all_done, n, total));
+                                                    }
+                                                });
+                                            }
+                                        }).start();
+                                    }
+                                }).show();
+                    }
+                });
+                Ui.add(mc, all, 4);
+            }
             pcHead.addView(Ui.link(this, t(R.string.btn_pc_edit), new View.OnClickListener() {
                 public void onClick(View v) {
                     pcEdit = prefs.pcSel();

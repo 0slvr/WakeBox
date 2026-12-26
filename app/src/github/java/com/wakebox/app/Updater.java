@@ -33,7 +33,6 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
-import java.net.URL;
 
 /**
  * GitHub build: looks for a newer release (tag "build-N") and offers it in a bottom panel: what is new,
@@ -41,6 +40,8 @@ import java.net.URL;
  * and a finished download is kept, so trying the install again costs nothing.
  */
 class Updater {
+    // Android 4 build: its own APK, installed with the old system screen
+    private static final boolean LEGACY = "legacy".equals(BuildConfig.FLAVOR_android);
     private static volatile boolean checking = false;
     private static volatile boolean downloading = false;
     private static volatile boolean cancel = false;
@@ -86,6 +87,7 @@ class Updater {
 
     static void check(final Activity a, final boolean manual) {
         if (BuildConfig.UPDATE_REPO.length() == 0 || checking || downloading) return;
+        if (LEGACY && Build.VERSION.SDK_INT >= 21) return;   // newer devices need the normal APK
         final SharedPreferences s = sp(a);
         if (!manual) {
             schedule(a);
@@ -96,7 +98,7 @@ class Updater {
         new Thread(new Runnable() {
             public void run() {
                 try {
-                    final Release r = latest();
+                    final Release r = latest(a);
                     save(a, r);
                     final boolean newer = r.url != null && r.code > AppInfo.installedCode(a);
                     a.runOnUiThread(new Runnable() {
@@ -159,7 +161,7 @@ class Updater {
         try {
             SharedPreferences s = sp(c);
             if (BuildConfig.UPDATE_REPO.length() == 0 || !s.getBoolean("auto", true)) return;
-            save(c, latest());
+            save(c, latest(c));
             Release r = pending(c, true);
             if (r == null || r.code == s.getInt("told", 0)) return;
             NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -186,6 +188,7 @@ class Updater {
     }
 
     private static void schedule(Context c) {
+        if (Build.VERSION.SDK_INT < 21) return;   // no JobScheduler: the check on app start is enough
         try {
             JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
             for (JobInfo j : js.getAllPendingJobs()) if (j.getId() == UpdateJob.ID) return;
@@ -199,8 +202,8 @@ class Updater {
         }
     }
 
-    private static Release latest() throws Exception {
-        HttpURLConnection h = open("https://api.github.com/repos/" + BuildConfig.UPDATE_REPO + "/releases/latest");
+    private static Release latest(Context c) throws Exception {
+        HttpURLConnection h = open(c, "https://api.github.com/repos/" + BuildConfig.UPDATE_REPO + "/releases/latest");
         InputStream in = h.getInputStream();
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         byte[] b = new byte[8192];
@@ -214,7 +217,7 @@ class Updater {
         JSONArray assets = j.getJSONArray("assets");
         for (int i = 0; i < assets.length(); i++) {
             JSONObject x = assets.getJSONObject(i);
-            if (x.getString("name").endsWith(".apk")) {
+            if (x.getString("name").endsWith(LEGACY ? "android4.APK" : ".apk")) {
                 r.url = x.getString("browser_download_url");
                 r.size = x.optLong("size");
             }
@@ -348,7 +351,7 @@ class Updater {
                 public void run() {
                     File part = new File(f.getPath() + ".part");
                     try {
-                        InputStream in = open(r.url).getInputStream();
+                        InputStream in = open(a, r.url).getInputStream();
                         OutputStream out = new FileOutputStream(part);
                         byte[] b = new byte[32768];
                         long got = 0;
@@ -410,6 +413,17 @@ class Updater {
         }
 
         private void install(final File f) {
+            if (Build.VERSION.SDK_INT < 21) {
+                try {
+                    f.setReadable(true, false);   // the system installer must be able to read it
+                    a.startActivity(new Intent(Intent.ACTION_VIEW)
+                            .setDataAndType(Uri.fromFile(f), "application/vnd.android.package-archive"));
+                } catch (Exception e) {
+                    AppLog.add(a, "update failed: " + e);
+                    toast(a, R.string.update_failed);
+                }
+                return;
+            }
             final Context c = a.getApplicationContext();
             new Thread(new Runnable() {
                 public void run() {
@@ -456,8 +470,8 @@ class Updater {
         }
     }
 
-    private static HttpURLConnection open(String url) throws Exception {
-        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+    private static HttpURLConnection open(Context c, String url) throws Exception {
+        HttpURLConnection h = Net.open(c, url);   // switches on TLS 1.2 for old Android
         h.setConnectTimeout(15000);
         h.setReadTimeout(30000);
         h.setRequestProperty("User-Agent", "WakeBox");

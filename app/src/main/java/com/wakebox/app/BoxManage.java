@@ -24,7 +24,10 @@ class BoxManage {
     }
 
     /** Fills the page: every home, its boxes and their computers. */
-    static void build(Context c, LinearLayout root, Prefs p, BoxPicker.Host host) {
+    private static java.util.Map<String, Integer> status;   // MAC -> 1 on, 2 off (box in use only)
+
+    static void build(Context c, LinearLayout root, Prefs p, BoxPicker.Host host, java.util.Map<String, Integer> on) {
+        status = on;
         Boxes.ensure(p);
         new BoxManage(c, p, host).page(root);
     }
@@ -32,9 +35,21 @@ class BoxManage {
     private String s(int id, Object... a) { return c.getString(id, a); }
 
     private void confirm(String title, String msg, final Runnable yes) {
-        new Sheet(c, title, msg).danger(title, yes).add(s(R.string.btn_pc_cancel), null, new Runnable() {
-            public void run() { }
-        }).show();
+        final Sheet sheet = new Sheet(c, title, msg);
+        LinearLayout row = new LinearLayout(c);
+        android.widget.Button no = Ui.button(c, s(R.string.btn_pc_cancel), 1);
+        android.widget.Button ok = Ui.button(c, title, 2);
+        no.setOnClickListener(new android.view.View.OnClickListener() {
+            public void onClick(android.view.View v) { sheet.dismiss(); }
+        });
+        ok.setOnClickListener(new android.view.View.OnClickListener() {
+            public void onClick(android.view.View v) { sheet.dismiss(); yes.run(); }
+        });
+        row.addView(no, new LinearLayout.LayoutParams(0, -2, 1f));
+        row.addView(new android.view.View(c), Ui.dp(c, 8), 1);
+        row.addView(ok, new LinearLayout.LayoutParams(0, -2, 1f));
+        sheet.view(row);
+        sheet.show();
     }
 
     private interface Text { void set(String v); }
@@ -42,7 +57,10 @@ class BoxManage {
     private void ask(String title, String old, final Text done) {
         final EditText in = Ui.input(c, title, false);
         in.setText(old);
-        new Dlg(c).setTitle(title).setView(in)
+        android.widget.FrameLayout wrap = new android.widget.FrameLayout(c);
+        wrap.setPadding(Ui.dp(c, 20), Ui.dp(c, 16), Ui.dp(c, 20), 0);
+        wrap.addView(in);
+        new Dlg(c).setTitle(title).setView(wrap)
                 .setPositiveButton(s(R.string.btn_save), new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int w) { done.set(Pc.cleanName(in.getText().toString())); }
                 })
@@ -72,6 +90,7 @@ class BoxManage {
         final String cur = Boxes.currentId(p);
         List<Boxes.Box> all = Boxes.list(p);
         List<String> groups = homes();
+        duplicates(root, all, cur);
         boolean loose = false;
         for (Boxes.Box b : all) loose |= b.home.length() == 0;
         if (loose) groups.add("");
@@ -93,6 +112,26 @@ class BoxManage {
             public void onClick(View v) { host.add(); }
         });
         Ui.add(root, add, 24);
+    }
+
+    /** The same computer saved under two boxes: say so and offer to merge them. */
+    private void duplicates(LinearLayout root, List<Boxes.Box> all, String cur) {
+        for (int i = 0; i < all.size(); i++) {
+            for (int j = i + 1; j < all.size(); j++) {
+                for (Pc pc : all.get(i).pcs) {
+                    if (!has(all.get(j).pcs, pc.mac)) continue;
+                    // merge away the box that is not in use
+                    final String from = all.get(j).id.equals(cur) ? all.get(i).id : all.get(j).id;
+                    LinearLayout card = Ui.card(c);
+                    card.addView(Ui.tv(c, s(R.string.ui_duplicate, pc.name), 14, Ui.text, false));
+                    Ui.add(card, Ui.link(c, s(R.string.mg_merge), new View.OnClickListener() {
+                        public void onClick(View v) { merge(from); }
+                    }), 6);
+                    Ui.add(root, card, 12);
+                    return;
+                }
+            }
+        }
     }
 
     private LinearLayout line() {
@@ -147,14 +186,20 @@ class BoxManage {
             final int at = i;
             final Pc pc = b.pcs.get(i);
             boolean on = active && pc.mac.equals(p.mac());
-            Ui.addRow(g, item(Glyph.view(c, Glyph.PC, on ? Ui.accent : Ui.text2, 0, 44), pc.name, null,
+            LinearLayout row = item(Glyph.view(c, Glyph.PC, on ? Ui.accent : Ui.text2, 0, 44), pc.name, null,
                     on ? Ui.accent : Ui.text,
                     new View.OnClickListener() {
                         public void onClick(View v) { host.pick(b.id, pc.mac); }
                     },
                     new View.OnClickListener() {
                         public void onClick(View v) { pcMenu(b.id, at); }
-                    }));
+                    });
+            Integer st = active ? status.get(pc.mac) : null;
+            if (st != null) {
+                ((LinearLayout) row.getChildAt(1)).addView(Ui.tv(c, "\u25CF " + s(st == 1 ? R.string.pc_online
+                        : R.string.pc_offline), 13, st == 1 ? Ui.ok : Ui.text2, false));
+            }
+            Ui.addRow(g, row);
         }
         if (b.pcs.size() < Pc.MAX) {
             Ui.addRow(g, item(Glyph.view(c, Glyph.PLUS, Ui.accent, 0, 44), s(R.string.mg_add_pc), null, Ui.accent,
@@ -202,6 +247,23 @@ class BoxManage {
             public void run() { BoxPicker.edit(c, p, host, id); }
         });
         final List<Boxes.Box> all = Boxes.list(p);
+        m.add(s(R.string.ui_more), null, new Runnable() { public void run() { moreMenu(id); } });
+        if (all.size() > 1) {
+            m.danger(s(R.string.box_delete), new Runnable() {
+                public void run() {
+                    confirm(s(R.string.box_delete), s(R.string.box_delete_msg, label(id)), new Runnable() {
+                        public void run() { Boxes.delete(p, id); done(); }
+                    });
+                }
+            });
+        }
+        m.show();
+    }
+
+    /** Order, merging and replacing: needed rarely, so one tap further. */
+    private void moreMenu(final String id) {
+        Sheet m = new Sheet(c, s(R.string.ui_more), label(id));
+        final List<Boxes.Box> all = Boxes.list(p);
         if (all.size() > 1) {
             if (!all.get(0).id.equals(id)) m.add(s(R.string.mg_up), null, new Runnable() {
                 public void run() { Boxes.move(p, id, -1); done(); }
@@ -218,15 +280,6 @@ class BoxManage {
                 });
             }
         });
-        if (all.size() > 1) {
-            m.danger(s(R.string.box_delete), new Runnable() {
-                public void run() {
-                    confirm(s(R.string.box_delete), s(R.string.box_delete_msg, label(id)), new Runnable() {
-                        public void run() { Boxes.delete(p, id); done(); }
-                    });
-                }
-            });
-        }
         m.show();
     }
 

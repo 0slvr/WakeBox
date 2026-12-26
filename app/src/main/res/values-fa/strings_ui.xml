@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_edit_pc">ویرایش رایانه</string>
+    <string name="ui_name">نام</string>
+    <string name="ui_sub_look">پوسته، رنگ، زبان</string>
+    <string name="ui_sub_wake">هشدارها و گزینه‌های روشن کردن</string>
+    <string name="ui_sub_adv">آزمایش‌ها، گزارش‌ها، سرور</string>
+    <string name="ui_duplicate">%1$s در دو جعبه ذخیره شده است.</string>
+    <string name="ui_wake_all">روشن کردن همه</string>
+    <string name="ui_wake_all_done">سیگنال به %1$d از %2$d رایانه فرستاده شد</string>
+    <string name="ui_backup">پشتیبان‌گیری از تنظیمات</string>
+    <string name="ui_backup_sub">جعبه‌ها و رایانه‌ها را به تلفن دیگر ببرید</string>
+    <string name="ui_backup_msg">رمزی با حداقل ۸ نویسه انتخاب کنید. هر کس متن و رمز را داشته باشد می‌تواند رایانه‌های شما را روشن کند.</string>
+    <string name="ui_password">رمز</string>
+    <string name="ui_password_short">رمز باید حداقل ۸ نویسه باشد</string>
+    <string name="ui_backup_failed">ساخت پشتیبان ناموفق بود</string>
+    <string name="ui_restore">بازیابی پشتیبان</string>
+    <string name="ui_paste">متن پشتیبان را بچسبانید</string>
+    <string name="ui_restore_failed">متن یا رمز نادرست است</string>
+    <string name="ui_wake_all_ask">هر %1$d رایانه روشن می‌شوند. ادامه می‌دهید؟</string>
+    <string name="ui_restore_warn">بازیابی جای جعبه‌ها و رایانه‌های این تلفن را می‌گیرد.</string>
+    <string name="ui_more">بیشتر</string>
+</resources>

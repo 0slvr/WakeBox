@@ -1,6 +1,14 @@
 ✨ New
 
 - Better look on tablets and TVs
+- Wake all your computers with one button
+- Back up your settings and restore them on another phone
+- See if a computer is on from the My boxes page
+- A warning when the same computer is saved twice
+- Icons in Settings
+- Cleaner settings, computer form and pop-up windows
+- A clearer back arrow
+- Android 4 devices can now update from inside the app
 - You can now use the app with a keyboard or TV remote, with a frame showing what is selected
 
 🛠️ Fixes

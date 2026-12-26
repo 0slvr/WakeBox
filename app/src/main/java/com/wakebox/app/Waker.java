@@ -145,6 +145,22 @@ public class Waker {
         return wake(c, p, null, false);
     }
 
+    /** Sends the wake signal to every computer of the box in use, without waiting. Returns how many went out. */
+    static int wakeAll(Context c, Prefs p) {
+        int sent = 0;
+        for (Pc pc : p.pcs()) {
+            boolean ok = false;
+            if (p.guest() || (NetTest.isIp(pc.ip) && Discover.sameLan(pc.ip))) ok = Wol.send(pc.mac).sent > 0;
+            if (!p.guest()) {
+                String ip = NetTest.isIp(pc.ip) ? pc.ip : "";
+                ok |= send(c, p, "WAKE|" + pc.mac + "|" + newId() + "|" + ip + "|" + deviceName()).ok;
+            }
+            if (ok) sent++;
+            History.add(c, "wake", ok ? History.OK : History.FAIL, deviceName(), pc.name);
+        }
+        return sent;
+    }
+
     private static Outcome wake(Context c, Prefs p, Progress pr, boolean waitPc) {
         String who = p.pcCount() > 1 ? p.pcName() + ": " : "";   // which computer, when there are several
         Outcome o = wakeRun(c, p, pr, waitPc);

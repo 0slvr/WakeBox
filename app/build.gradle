@@ -15,6 +15,7 @@ android {
     }
 
     defaultConfig {
+        buildConfigField "String", "UPDATE_REPO", "\"\""
         applicationId "com.wakebox.app"
         // 21 (Android 5.0): the native Google sign-in libraries (Credential Manager) need it. Devices below 21 can no
         // longer install this version; they keep working on the previous one.
@@ -40,8 +41,6 @@ android {
         legacy {
             dimension 'android'
             minSdk 16
-            // the updater would offer the Android 5+ APK, which cannot be installed here
-            buildConfigField "String", "UPDATE_REPO", "\"\""
         }
         play { dimension 'store' }
         github {

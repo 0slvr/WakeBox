@@ -309,7 +309,7 @@
     <string name="sec_alerts">التنبيهات</string>
     <string name="sec_appearance">المظهر</string>
     <string name="sec_more">المزيد</string>
-    <string name="adv_title">متقدم</string>
+    <string name="adv_title">التشخيص</string>
     <string name="pair_or">أو</string>
     <string name="pair_fail_title">تعذّر الربط</string>
     <string name="pair_fail_retry">أراجع الرمز</string>

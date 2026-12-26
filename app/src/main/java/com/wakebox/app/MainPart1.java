@@ -84,11 +84,11 @@ abstract class MainPart1 extends MainBase {       // the screen the person was o
      * Skipped if it ran in the last minute (unless forced), so the message quota is not wasted.
      */
     void refreshPcStatus(boolean force) {
-        if (!isControllerHome() || pcUpBusy || sending) return;
+        if (!(isControllerHome() || screen == SCREEN_BOXES) || pcUpBusy || sending) return;
         if (!force && pcUpAt > 0 && System.currentTimeMillis() - pcUpAt < 60000) return;
         if (prefs.pcs().isEmpty()) return;
         pcUpBusy = true;
-        updatePcDots();
+        if (screen == SCREEN_HOME) updatePcDots();
         final Context app = getApplicationContext();
         final int wake = wakeGen;   // a check that started before a new wake says nothing about it
         new Thread(new Runnable() {
@@ -128,7 +128,7 @@ abstract class MainPart1 extends MainBase {       // the screen the person was o
                         if (sel != null && sel == 2 && !sending && linkPc == 2 && wake == wakeGen) {
                             resetResult();
                         }
-                        if (changed && pcEdit == -1 && isControllerHome()) render();
+                        if (screen == SCREEN_BOXES || (changed && pcEdit == -1 && isControllerHome())) render();
                         else updatePcDots();   // also repaints the button and message
                     }
                 });
@@ -173,33 +173,30 @@ abstract class MainPart1 extends MainBase {       // the screen the person was o
             toast(t(R.string.scan_none));
             return;
         }
-        String[] labels = new String[found.size()];
-        for (int i = 0; i < labels.length; i++) {
-            Discover.Found f = found.get(i);
+        Sheet sheet = new Sheet(this, t(R.string.scan_title), null);
+        for (int i = 0; i < found.size(); i++) {
+            final Discover.Found f = found.get(i);
             String nm = f.name.length() > 0 ? f.name : "PC";
-            labels[i] = nm + "\n" + f.ip + (f.mac.length() > 0 ? "  \u00B7  " + f.mac : "");
-        }
-        new Dlg(this)
-                .setTitle(t(R.string.scan_title))
-                .setItems(labels, new android.content.DialogInterface.OnClickListener() {
-                    public void onClick(android.content.DialogInterface d, int which) {
-                        Discover.Found f = found.get(which);
-                        // the fields on screen now (a redraw may have replaced them while this list was open)
-                        EditText nameIn = formName, macIn = formMac, ipIn = formIp;
-                        if (f.name.length() > 0) nameIn.setText(Pc.cleanName(f.name));
-                        ipIn.setText(f.ip);
-                        if (f.mac.length() > 0) {
-                            macIn.setText(f.mac);
-                        } else {
-                            macIn.setText("");   // never keep the address of the computer picked before
-                            macIn.setVisibility(View.VISIBLE);
-                            toast(t(R.string.scan_no_mac));
-                            macIn.requestFocus();
-                        }
+            sheet.add(nm, f.ip + (f.mac.length() > 0 ? "  \u00B7  " + f.mac : ""), new Runnable() {
+                public void run() {
+                    // the fields on screen now (a redraw may have replaced them while this list was open)
+                    EditText nameIn = formName, macIn = formMac, ipIn = formIp;
+                    if (f.name.length() > 0) nameIn.setText(Pc.cleanName(f.name));
+                    ipIn.setText(f.ip);
+                    if (f.mac.length() > 0) {
+                        macIn.setText(f.mac);
+                    } else {
+                        macIn.setText("");   // never keep the address of the computer picked before
+                        macIn.setVisibility(View.VISIBLE);
+                        View label = ((View) macIn.getParent()).findViewWithTag("maclabel");
+                        if (label != null) label.setVisibility(View.VISIBLE);
+                        toast(t(R.string.scan_no_mac));
+                        macIn.requestFocus();
                     }
-                })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
+                }
+            });
+        }
+        sheet.show();
     }
 
     boolean isControllerHome() {
@@ -273,7 +270,8 @@ abstract class MainPart1 extends MainBase {       // the screen the person was o
         else if (screen == SCREEN_SCHEDULE) showSchedule();
         else if (screen == SCREEN_BOXES) {
             header(t(R.string.mg_title), null, true, false);
-            BoxManage.build(this, root, prefs, boxHost);
+            BoxManage.build(this, root, prefs, boxHost, pcUp);
+            refreshPcStatus(false);
         }
         else showHome();
         if (!inviteShown) stopInvites();
@@ -297,8 +295,9 @@ abstract class MainPart1 extends MainBase {       // the screen the person was o
         row.setGravity(Gravity.CENTER_VERTICAL);
 
         if (back) {
-            TextView b = Ui.tv(this, Ui.rtl(this) ? "\u203A" : "\u2039", 30, Ui.accent, false);
-            b.setGravity(Gravity.CENTER);
+            ImageView b = Glyph.view(this, Ui.rtl(this) ? Glyph.RIGHT : Glyph.LEFT, Ui.accent, 0, 44);
+            int pad = Ui.dp(this, 13);
+            b.setPadding(pad, pad, pad, pad);
             b.setContentDescription(t(R.string.btn_back));
             Ui.setBg(b, Ui.rounded(this, Ui.card2, 22, 0, 0));
             b.setOnClickListener(new View.OnClickListener() {
@@ -351,13 +350,9 @@ abstract class MainPart1 extends MainBase {       // the screen the person was o
     LinearLayout row2(View a, View b) {
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.HORIZONTAL);
-        int m = Ui.dp(this, 4);
-        LinearLayout.LayoutParams la = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        la.setMargins(m, 0, m, 0);
-        LinearLayout.LayoutParams lb = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        lb.setMargins(m, 0, m, 0);
-        r.addView(a, la);
-        r.addView(b, lb);
+        r.addView(a, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        r.addView(new View(this), Ui.dp(this, 8), 1);   // the gap stays in the middle in Arabic too
+        r.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         return r;
     }
 
@@ -493,6 +488,30 @@ abstract class MainPart1 extends MainBase {       // the screen the person was o
     }
 
     // ---------------- login ----------------
+
+    private void askRestore() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
+        final EditText text = Ui.input(this, t(R.string.ui_paste), false);
+        final EditText pw = Ui.input(this, t(R.string.ui_password), true);
+        Ui.add(box, body(t(R.string.ui_restore_warn)), 0);
+        Ui.add(box, text, 10);
+        Ui.add(box, pw, 8);
+        new Dlg(this).setTitle(t(R.string.ui_restore)).setView(box)
+                .setNegativeButton(t(R.string.btn_pc_cancel), null)
+                .setPositiveButton(android.R.string.ok, new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int which) {
+                        if (!Backup.restore(prefs, text.getText().toString(), pw.getText().toString())) {
+                            toast(t(R.string.ui_restore_failed));
+                            return;
+                        }
+                        pairStep = 0;
+                        screen = SCREEN_HOME;
+                        render();
+                    }
+                }).show();
+    }
 
     void showLogin() {
         LinearLayout top = new LinearLayout(this);
@@ -721,8 +740,8 @@ abstract class MainPart1 extends MainBase {       // the screen the person was o
         Ui.add(card, phone, 18);
         Ui.add(card, box, 12);
 
-        if (!adv() && !loginMore) {
-            // simple mode: only the two basic choices; account and guest start are one tap further
+        if (!loginMore) {
+            // only the two basic choices; account, guest start and restore are one tap further
             TextView more = Ui.link(this, t(R.string.btn_more_options), new View.OnClickListener() {
                 public void onClick(View v) {
                     loginMore = true;
@@ -763,6 +782,14 @@ abstract class MainPart1 extends MainBase {       // the screen the person was o
             }
         });
         Ui.add(card, guest, 6);
+
+        TextView restore = Ui.link(this, t(R.string.ui_restore), new View.OnClickListener() {
+            public void onClick(View v) {
+                askRestore();
+            }
+        });
+        restore.setGravity(Gravity.CENTER);
+        Ui.add(card, restore, 6);
 
         Ui.add(root, card, 18);
     }

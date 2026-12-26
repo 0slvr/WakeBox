@@ -133,7 +133,7 @@
     <string name="sched_no_days">En az bir gün seçin</string>
     <string name="sched_pick_pc">Hangi bilgisayar?</string>
     <string name="grp_waking">Uyarılar ve uyandırma</string>
-    <string name="adv_title">Gelişmiş</string>
+    <string name="adv_title">Tanılama</string>
     <string name="guest_link_box">Ev kutusu bağla</string>
     <string name="acct_no_email_line">E-posta bağlı değil. Unutulan şifre sıfırlanamaz.</string>
     <string name="acct_signed">%1$s olarak giriş yapıldı</string>

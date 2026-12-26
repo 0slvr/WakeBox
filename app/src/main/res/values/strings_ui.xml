@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_edit_pc">Edit computer</string>
+    <string name="ui_name">Name</string>
+    <string name="ui_sub_look">Theme, color, language</string>
+    <string name="ui_sub_wake">Alerts and wake options</string>
+    <string name="ui_sub_adv">Tests, logs, server</string>
+    <string name="ui_duplicate">%1$s is saved in two boxes.</string>
+    <string name="ui_wake_all">Wake all</string>
+    <string name="ui_wake_all_done">Signal sent to %1$d of %2$d computers</string>
+    <string name="ui_backup">Back up settings</string>
+    <string name="ui_backup_sub">Move your boxes and computers to another phone</string>
+    <string name="ui_backup_msg">Choose a password of 8 characters or more. Anyone with the text and the password can wake your computers.</string>
+    <string name="ui_password">Password</string>
+    <string name="ui_password_short">The password needs at least 8 characters</string>
+    <string name="ui_backup_failed">Could not make the backup</string>
+    <string name="ui_restore">Restore a backup</string>
+    <string name="ui_paste">Paste the backup text</string>
+    <string name="ui_restore_failed">Wrong text or password</string>
+    <string name="ui_wake_all_ask">This will turn on all %1$d computers. Continue?</string>
+    <string name="ui_restore_warn">Restoring replaces the boxes and computers saved on this phone.</string>
+    <string name="ui_more">More</string>
+</resources>
