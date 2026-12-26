@@ -1,2 +1,4 @@
-- Fixed: the computer no longer keeps showing as on after it is shut down
-- Internal cleanup: the main screen code is split into smaller files
+🛠️ Fixes
+
+- You can now log in and sync your account even when the home box is off
+- A computer no longer shows as on after you shut it down

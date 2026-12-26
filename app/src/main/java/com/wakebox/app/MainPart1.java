@@ -512,6 +512,8 @@ abstract class MainPart1 extends MainBase {       // the screen the person was o
     void startLogin(final String u, final String pw, final boolean host, final String m, final Button go) {
         go.setEnabled(false);
         toast(t(R.string.saving));
+        final boolean trusted = codeFromAccount;
+        codeFromAccount = false;
         new Thread(new Runnable() {
             public void run() {
                 String tp = null;
@@ -539,7 +541,12 @@ abstract class MainPart1 extends MainBase {       // the screen the person was o
                             finishLogin(true, m);
                             return;
                         }
-                        // A phone is only linked once the home box answers with these exact credentials.
+                        // The account already holds this box: log in even while the box is off.
+                        if (trusted) {
+                            finishLogin(false, m);
+                            return;
+                        }
+                        // A typed or scanned code is only linked once the home box answers with it.
                         toast(t(R.string.pair_checking));
                         final Context app = getApplicationContext();
                         new Thread(new Runnable() {

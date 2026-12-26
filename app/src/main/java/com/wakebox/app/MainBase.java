@@ -140,6 +140,7 @@ abstract class MainBase extends Activity {
     Button testStart;
     static final int REQ_SCAN = 4711;
     boolean acctCreate = false;      // account screen: false = log in, true = create
+    boolean codeFromAccount = false; // the box code came from the signed-in account: link without waiting for the box
     String pendingPcs = null;        // computer list from the account, applied once the phone is linked
     String scannedCode = null;   // code read from the home box's QR code, waiting to be put in the field
     int pairStep = 0;        // login screen: 0 = choose, 1 = home box, 2 = phone, 4 = account

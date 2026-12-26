@@ -390,6 +390,7 @@ abstract class MainPart6 extends MainPart5 {
             return;
         }
         pendingPcs = a.pcs;
+        codeFromAccount = true;
         startLogin(Pairing.USER, a.code, false, "", go);
     }
 
