@@ -84,6 +84,10 @@ pub fn watch(cfg: &Shared, phone: Option<(&str, &str)>, mac: &str, ip: &str) {
             let secs = start.elapsed().as_secs();
             log(&format!("{ip} started after {secs} s"));
             tell("PC", &format!("up|{secs}"));
+            // a run that included a power cut says nothing about the boot time
+            if !resent {
+                crate::boot::record(mac, secs);
+            }
             // stay with it for 5 minutes: did it start and then turn off?
             let up = Instant::now();
             let mut miss = 0;

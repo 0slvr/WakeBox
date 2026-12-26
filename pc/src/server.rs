@@ -2,7 +2,7 @@
 use crate::config::RTDB;
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader};
-use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::time::Duration;
 
 static LAST_CLEAN: AtomicI64 = AtomicI64::new(0);
@@ -13,6 +13,22 @@ fn agent(read_secs: u64) -> ureq::Agent {
         .timeout_read(Duration::from_secs(read_secs))
         .user_agent("WakeBox-PC/0.1")
         .build()
+}
+
+/// Learns the server's clock once, so a wrong computer clock does not get commands refused.
+pub fn sync_time() {
+    static KNOWN: AtomicBool = AtomicBool::new(false);
+    if KNOWN.load(Ordering::Relaxed) {
+        return;
+    }
+    // an error answer carries the date too
+    let res = match agent(5).get(&format!("{RTDB}/m/time.json")).timeout(Duration::from_secs(5)).call() {
+        Ok(r) | Err(ureq::Error::Status(_, r)) => r,
+        Err(_) => return,
+    };
+    let Some(date) = res.header("Date").and_then(|d| chrono::DateTime::parse_from_rfc2822(d).ok()) else { return };
+    crate::crypto::set_clock_offset(date.timestamp() - chrono::Utc::now().timestamp());
+    KNOWN.store(true, Ordering::Relaxed);
 }
 
 pub fn publish(server: &str, topic: &str, msg: &str) -> Result<(), String> {

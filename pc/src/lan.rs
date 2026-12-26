@@ -92,6 +92,15 @@ pub fn alive(ip: &str) -> bool {
         .unwrap_or(false)
 }
 
+/// True when `ip` is on one of this computer's own networks (/24, like the scan).
+pub fn same_lan(ip: &str) -> bool {
+    let Ok(ip) = ip.parse::<Ipv4Addr>() else { return false };
+    if_addrs::get_if_addrs().unwrap_or_default().into_iter().any(|i| match i.addr {
+        if_addrs::IfAddr::V4(v4) => v4.ip.is_private() && v4.ip.octets()[..3] == ip.octets()[..3],
+        _ => false,
+    })
+}
+
 /// Looks the address up in the system's ARP table.
 pub fn ip_for(mac: &str) -> Option<String> {
     let text = if cfg!(windows) {

@@ -1,7 +1,7 @@
 //! The window: a small web page served only to this computer.
 use crate::config::{self, Config};
 use crate::host::{self, Shared};
-use crate::{account, autostart, crypto, invite, lan, remote};
+use crate::{account, autostart, boot, crypto, invite, lan, remote};
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -193,7 +193,7 @@ fn api(app: &App, v: &Value) -> Value {
             }
             list.push((if name.is_empty() { "PC".into() } else { name }, mac, ip));
             c.pcs = host::encode(&list);
-            saved(&c)
+            changed(app, &mut c, false)
         }
         "scan" => {
             let found: Vec<Value> = lan::scan().iter().map(|d| json!({"name": d.0, "mac": d.1, "ip": d.2})).collect();
@@ -204,12 +204,17 @@ fn api(app: &App, v: &Value) -> Value {
             let mut list = host::pcs(&c.pcs);
             list.retain(|p| p.1 != arg("mac"));
             c.pcs = host::encode(&list);
-            saved(&c)
+            changed(app, &mut c, false)
         }
         "wake" => {
             let Some(mac) = lan::normalize(&arg("mac")) else { return err("mac") };
             let ip = host::pcs(&app.cfg.lock().unwrap().pcs).into_iter().find(|p| p.1 == mac).map(|p| p.2).unwrap_or_default();
             remote::wake(app.cfg.clone(), mac, ip);
+            json!({})
+        }
+        "stop" => {
+            let Some(mac) = lan::normalize(&arg("mac")) else { return err("mac") };
+            remote::cancel(&mac);
             json!({})
         }
         "wakeall" => {
@@ -220,6 +225,9 @@ fn api(app: &App, v: &Value) -> Value {
             json!({})
         }
         "status" => {
+            if app.cfg.lock().unwrap().remote {
+                remote::sync_lists(&app.cfg);
+            }
             let (list, far) = {
                 let c = app.cfg.lock().unwrap();
                 (host::pcs(&c.pcs), c.remote)
@@ -232,7 +240,18 @@ fn api(app: &App, v: &Value) -> Value {
                     .filter_map(|p| host::find_ip(&app.cfg, &p.1, "").map(|ip| (p.1, lan::alive(&ip))))
                     .collect()
             };
-            json!({ "on": on })
+            // as a box, an answer means a second box is there
+            json!({ "on": on, "box": remote::box_state(&app.cfg), "far": far })
+        }
+        "backup" => {
+            let url = arg("url");
+            let clean = if url.is_empty() { String::new() } else {
+                let Some(s) = Config::clean_server(&url) else { return err("url") };
+                s
+            };
+            let mut c = app.cfg.lock().unwrap();
+            c.backup = clean;
+            saved(&c)
         }
         "role" => {
             let mut c = app.cfg.lock().unwrap();
@@ -251,18 +270,41 @@ fn api(app: &App, v: &Value) -> Value {
             }
             let mut c = app.cfg.lock().unwrap();
             let mut list: Vec<String> = c.sched.split(';').filter(|x| !x.is_empty()).map(String::from).collect();
+            // an edit takes the old one's place and keeps it on or off
+            let old = arg("replace");
+            let item = match list.iter().position(|x| *x == old) {
+                Some(i) => {
+                    let off = list.remove(i).ends_with(",0");
+                    if off { format!("{}0", &item[..item.len() - 1]) } else { item }
+                }
+                None => item,
+            };
             if list.len() >= 12 {
                 return err("full");
             }
             list.push(item);
             c.sched = list.join(";");
-            saved(&c)
+            changed(app, &mut c, true)
         }
         "unschedule" => {
             let item = arg("item");
             let mut c = app.cfg.lock().unwrap();
             c.sched = c.sched.split(';').filter(|x| *x != item).collect::<Vec<_>>().join(";");
-            saved(&c)
+            changed(app, &mut c, true)
+        }
+        "toggle" => {
+            let item = arg("item");
+            let mut c = app.cfg.lock().unwrap();
+            c.sched = c
+                .sched
+                .split(';')
+                .map(|x| match x.rsplit_once(',') {
+                    Some((head, on)) if x == item => format!("{head},{}", if on == "0" { 1 } else { 0 }),
+                    _ => x.to_string(),
+                })
+                .collect::<Vec<_>>()
+                .join(";");
+            changed(app, &mut c, true)
         }
         "invite" => {
             let secret = app.cfg.lock().unwrap().code.clone();
@@ -302,6 +344,23 @@ fn api(app: &App, v: &Value) -> Value {
     }
 }
 
+/// Saves, and while controlling sends the new list to the box too.
+fn changed(app: &App, c: &mut Config, sched: bool) -> Value {
+    if c.remote {
+        if sched {
+            c.sched_dirty = true;
+        } else {
+            c.pcs_dirty = true;
+        }
+    }
+    let result = saved(c);
+    if c.remote {
+        // runs after the caller lets go of the settings
+        remote::push_later(app.cfg.clone(), sched);
+    }
+    result
+}
+
 fn saved(c: &Config) -> Value {
     match c.save() {
         Ok(()) => json!({}),
@@ -323,7 +382,7 @@ fn state(app: &App) -> Value {
     let pcs: Vec<Value> = host::pcs(&c.pcs).iter().map(|p| json!({"name": p.0, "mac": p.1, "ip": p.2})).collect();
     let sched: Vec<Value> = c.sched.split(';').filter(|x| !x.is_empty()).filter_map(|item| {
         let s = host::schedules(item).into_iter().next()?;
-        Some(json!({"item": item, "mac": s.0, "days": s.1, "time": format!("{:02}:{:02}", s.2, s.3)}))
+        Some(json!({"item": item, "on": s.4, "mac": s.0, "days": s.1, "time": format!("{:02}:{:02}", s.2, s.3)}))
     }).collect();
     let invite = if app.inviting.load(Ordering::SeqCst) {
         let q = app.qr.lock().unwrap();
@@ -331,6 +390,6 @@ fn state(app: &App) -> Value {
     } else {
         Value::Null
     };
-    json!({"version": crate::update::VERSION, "build": crate::update::BUILD, "pcs": pcs, "sched": sched, "log": host::recent(), "invite": invite, "account": c.code.is_empty(), "remote": c.remote, "wake": remote::steps(),
+    json!({"version": crate::update::VERSION, "build": crate::update::BUILD, "pcs": pcs, "sched": sched, "log": host::recent(), "invite": invite, "account": c.code.is_empty(), "remote": c.remote, "backup": c.backup, "usual": host::pcs(&c.pcs).into_iter().map(|p| { let n = boot::usual(&p.1); (p.1, n) }).collect::<std::collections::HashMap<_, _>>(), "unsent": c.remote && (c.pcs_dirty || c.sched_dirty), "wake": remote::steps(),
            "google": google_state(), "signed": if c.refresh.is_empty() { "" } else { c.email.as_str() }})
 }

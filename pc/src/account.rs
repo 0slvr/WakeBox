@@ -216,7 +216,11 @@ fn sync_into(c: &mut Config) -> Result<(), String> {
         c.acct_pcs = remote_pcs.to_string();
     }
     match linked {
-        Some(k) if k != c.code => c.link(k),
+        // the account already has another home box: control it, two boxes on one link would both answer
+        Some(k) if k != c.code => {
+            c.link(k);
+            c.remote = true;
+        }
         Some(_) => {}
         None if c.code.is_empty() => c.link(crypto::new_code()),
         None => {}
@@ -265,6 +269,9 @@ pub fn watch(cfg: Shared) {
             match res {
                 Ok(()) => {
                     failed = false;
+                    if new.code != before.code && new.remote {
+                        c.remote = true;
+                    }
                     (c.topic, c.key, c.code, c.pcs) = (new.topic, new.key, new.code, new.pcs);
                     (c.acct_pcs, c.refresh) = (new.acct_pcs, new.refresh);
                 }

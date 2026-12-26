@@ -23,6 +23,11 @@ pub struct Config {
     pub acct_pcs: String,
     /// true: this computer controls another home box instead of being one.
     pub remote: bool,
+    /// Changed here while controlling, and the box has not confirmed it yet.
+    pub pcs_dirty: bool,
+    pub sched_dirty: bool,
+    /// Own backup server; empty means ntfy.sh.
+    pub backup: String,
 }
 
 pub fn path() -> PathBuf {
@@ -43,8 +48,31 @@ impl Config {
             .unwrap_or_default();
         let c = Config { topic: s("topic"), key: s("key"), code: s("code"), pcs: s("pcs"), sched: s("sched"), seen,
             uid: s("uid"), refresh: s("refresh"), email: s("email"), acct_pcs: s("acct_pcs"),
-            remote: v["remote"].as_bool().unwrap_or(false) };
+            remote: v["remote"].as_bool().unwrap_or(false),
+            pcs_dirty: v["pcs_dirty"].as_bool().unwrap_or(false), sched_dirty: v["sched_dirty"].as_bool().unwrap_or(false), backup: s("backup") };
         (!c.topic.is_empty() && !c.key.is_empty()).then_some(c)
+    }
+
+    /// The server used when the main one fails.
+    pub fn backup_server(&self) -> &'static str {
+        // each address is kept once for the life of the program, so threads can hold on to it
+        static KNOWN: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::new());
+        if self.backup.is_empty() {
+            return NTFY;
+        }
+        let mut known = KNOWN.lock().unwrap();
+        if let Some(s) = known.iter().find(|s| **s == self.backup) {
+            return *s;
+        }
+        let s: &'static str = Box::leak(self.backup.clone().into_boxed_str());
+        known.push(s);
+        s
+    }
+
+    /// A server address as it should be stored (https only, no trailing slash), as in the phone app.
+    pub fn clean_server(s: &str) -> Option<String> {
+        let s = s.trim().trim_end_matches('/');
+        (s.starts_with("https://") && s.len() > 8 && !s.contains(' ') && s != RTDB).then(|| s.to_string())
     }
 
     /// Makes this the box that `code` talks to.
@@ -52,6 +80,9 @@ impl Config {
         self.topic = crate::crypto::topic_for(crate::crypto::USER, &code);
         self.key = crate::crypto::key_for(crate::crypto::USER, &code);
         self.code = code;
+        // changes meant for the previous box must not reach this one
+        self.pcs_dirty = false;
+        self.sched_dirty = false;
     }
 
     pub fn save(&self) -> std::io::Result<()> {
@@ -60,7 +91,8 @@ impl Config {
         let v = json!({"topic": self.topic, "key": self.key, "code": self.code,
                        "pcs": self.pcs, "sched": self.sched, "seen": self.seen,
                        "uid": self.uid, "refresh": self.refresh, "email": self.email, "acct_pcs": self.acct_pcs,
-                       "remote": self.remote});
+                       "remote": self.remote,
+                       "pcs_dirty": self.pcs_dirty, "sched_dirty": self.sched_dirty, "backup": self.backup});
         // written beside the old file then swapped in, so a power cut leaves one of them whole
         let tmp = p.with_extension("tmp");
         let mut o = std::fs::OpenOptions::new();

@@ -2,6 +2,7 @@
 #![windows_subsystem = "windows"]
 
 mod account;
+mod boot;
 mod config;
 mod crypto;
 mod host;

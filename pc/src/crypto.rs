@@ -39,8 +39,16 @@ pub fn hmac_hex(key: &str, data: &str) -> String {
     hex(&m.finalize().into_bytes())
 }
 
+/// Server clock minus this computer's clock, in seconds.
+static CLOCK_OFFSET: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+
+pub fn set_clock_offset(secs: i64) {
+    CLOCK_OFFSET.store(secs, std::sync::atomic::Ordering::Relaxed);
+}
+
 pub fn sign(key: &str, body: &str) -> String {
-    let payload = format!("{}|{}", body, chrono::Utc::now().timestamp());
+    let now = chrono::Utc::now().timestamp() + CLOCK_OFFSET.load(std::sync::atomic::Ordering::Relaxed);
+    let payload = format!("{}|{}", body, now);
     let sig = hmac_hex(key, &payload);
     format!("{}|{}", payload, sig)
 }

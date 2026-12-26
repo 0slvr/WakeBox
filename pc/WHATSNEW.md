@@ -1,3 +1,14 @@
+✨ New
+
+- Use your own backup server on the computer
+- The computer program learns how long each computer takes to start
+- The computer program keeps computers and schedules in step with a home box in another home
+- Change a schedule, or turn it off without deleting it, on the computer
+- The computer program speaks Persian and Turkish, has eight colours and can follow the system theme
+- The computer program wakes directly when it is on the same network
+- The computer program shows each wake stage, lets you stop waiting, and says if the computer turned off again
+- The computer program shows if your home box is online and warns about a second box
+
 - First version: use a Windows or Linux computer as your home box
 - A window in Arabic and English with dark and light themes
 - Add, delete and wake computers and see if they are on
@@ -22,3 +33,9 @@
 - Sign in with the same account as your phone, by username, email or Google
 - Your computers stay in step with your account
 - A redesigned window with tabs, a large power button and a simpler way to add computers
+
+🛠️ Fixes
+
+- A computer signing in no longer acts as a second home box next to the one you already have
+- Wake commands from a computer are no longer refused when its clock is wrong
+- The Linux program no longer shows up as Windows

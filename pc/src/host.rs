@@ -1,5 +1,5 @@
 //! The home box: the same commands and answers as HostService.java.
-use crate::config::{Config, NTFY, RTDB};
+use crate::config::{Config, RTDB};
 use crate::crypto::{self, Check};
 use crate::{lan, server, watch};
 use chrono::{Datelike, Local, TimeZone, Timelike};
@@ -112,20 +112,24 @@ pub fn start(cfg: Shared) {
     log("home box: listening started (keep this computer on)");
     let c = cfg.clone();
     std::thread::spawn(move || scheduler(c));
-    for s in [RTDB, NTFY] {
+    for main in [true, false] {
         let c = cfg.clone();
-        std::thread::spawn(move || listen_loop(c, s));
+        std::thread::spawn(move || listen_loop(c, main));
     }
 }
 
-fn listen_loop(cfg: Shared, srv: &'static str) {
+fn listen_loop(cfg: Shared, main: bool) {
     let mut wait = 2;
     let mut last_reject: Option<Instant> = None;
     loop {
         let started = Instant::now();
         // read each time: signing in to an account can move the box to another link
         let topic = cfg.lock().unwrap().topic.clone();
-        let same = || cfg.lock().unwrap().topic == topic;
+        let srv = if main { RTDB } else { cfg.lock().unwrap().backup_server() };
+        let same = || {
+            let c = cfg.lock().unwrap();
+            c.topic == topic && (main || c.backup_server() == srv)
+        };
         let res = server::listen(srv, &topic, false, &same, &mut |msg, time| {
             handle(&cfg, srv, msg, time, &mut last_reject);
             true
@@ -195,6 +199,11 @@ fn handle(cfg: &Shared, srv: &'static str, msg: &str, time: i64, last_reject: &m
         if cmd == "WAKE" || cmd.starts_with("SET") {
             save(&c);
         }
+    }
+
+    // our own search for a second box
+    if cmd == "PING" && crate::remote::is_probe(id) {
+        return;
     }
 
     match cmd {
