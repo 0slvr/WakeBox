@@ -73,6 +73,8 @@ jobs:
         run: if [ -f pc-box.zip ]; then 7z x -y pc-box.zip pc; fi
 
       - name: Test and build
+        env:
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
         working-directory: pc
         shell: bash
         run: |
