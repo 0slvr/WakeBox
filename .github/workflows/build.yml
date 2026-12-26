@@ -1,4 +1,4 @@
-name: Build Play bundle and test APK
+name: Build and publish pre-release
 
 on:
   workflow_dispatch:
@@ -157,4 +157,5 @@ jobs:
           # One release, all files. The capital .APK is on purpose: the app's updater only takes ".apk",
           # so it never picks the Android 4 file.
           cp app/build/outputs/apk/legacyGithub/release/*.apk WakeBox-android4.APK
-          gh release create "build-$BUILD_NUMBER" WakeBox.apk WakeBox-android4.APK pc-files/WakeBox-PC.exe pc-files/wakebox-pc-linux --title "WakeBox $VERSION (build $BUILD_NUMBER)" --notes-file notes.md --prerelease
+          cp app/build/outputs/bundle/modernPlayRelease/*.aab WakeBox-play.aab
+          gh release create "build-$BUILD_NUMBER" WakeBox.apk WakeBox-android4.APK WakeBox-play.aab pc-files/WakeBox-PC.exe pc-files/wakebox-pc-linux --title "WakeBox $VERSION (build $BUILD_NUMBER)" --notes-file notes.md --prerelease

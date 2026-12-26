@@ -1,8 +1,11 @@
 name: Apply ZIP
 on:
+  # manual run: unpacks what is waiting and publishes a pre-release
+  workflow_dispatch:
   push:
     branches: [main]
-    paths: ['WakeBox*.zip']
+    # any capital/small letters: wakebox.zip, WakeBox-main.zip ... and pc-box.zip
+    paths: ['[Ww][Aa][Kk][Ee][Bb][Oo][Xx]*.zip', 'pc-box.zip']
 permissions:
   contents: write
   actions: write
@@ -19,26 +22,47 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          shopt -s nullglob
-          zips=(WakeBox*.zip)
-          [ ${#zips[@]} -eq 0 ] && exit 0
+          shopt -s nullglob nocaseglob dotglob
+
+          # the PC program lives in the pc/ folder, not inside a zip
+          unpack_pc() {
+            if [ -f pc-box.zip ]; then
+              7z x -y pc-box.zip pc > /dev/null
+              rm pc-box.zip
+            fi
+          }
+
+          unpack_pc
+          zips=(wakebox*.zip)
           for z in "${zips[@]}"; do
+            tmp=$(mktemp -d)
             rc=0
-            unzip -o "$z" -x '.github/*' || rc=$?
-            echo "unzip exit code: $rc"
-            if [ $rc -gt 1 ] && [ $rc -ne 11 ]; then exit $rc; fi
-            rm "$z"
+            unzip -q -o "$z" -d "$tmp" || rc=$?
+            if [ $rc -gt 1 ]; then echo "::error::Cannot unzip $z (code $rc)"; exit $rc; fi
+            # fix permissions (zip may carry mode 000)
+            chmod -R u+rwX "$tmp"
+            rm -rf "$tmp/__MACOSX"
+            # "Download ZIP" puts everything inside one folder such as WakeBox-main/: step into it
+            root="$tmp"
+            items=("$tmp"/*)
+            if [ ${#items[@]} -eq 1 ] && [ -d "${items[0]}" ]; then
+              name=$(basename "${items[0]}")
+              case "${name,,}" in wakebox*) root="${items[0]}" ;; esac
+            fi
+            # workflows cannot be changed from here; edit them on GitHub
+            rm -rf "$root/.github" "$root/.git"
+            cp -a "$root/." .
+            rm -rf "$tmp" "$z"
+            unpack_pc
           done
-          # fix permissions of extracted files (zip may carry mode 000)
-          find . -path ./.git -prune -o -type d -exec chmod u+rwx {} +
-          find . -path ./.git -prune -o -type f -exec chmod u+rw {} +
+
           git config user.name github-actions
           git config user.email github-actions@github.com
           git add -A
           if git diff --cached --quiet; then
             echo "nothing changed, nothing to commit"
           else
-            git commit -m "Apply ${zips[*]}"
+            git commit -m "Apply ${zips[*]:-pc-box.zip}"
             git push
           fi
           gh workflow run build.yml --ref main
