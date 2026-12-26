@@ -2,6 +2,10 @@ name: Build PC box
 
 on:
   workflow_dispatch:
+  # builds by itself when a new pc-box.zip is uploaded
+  push:
+    branches: [main]
+    paths: ['pc-box.zip']
 
 jobs:
   build:
