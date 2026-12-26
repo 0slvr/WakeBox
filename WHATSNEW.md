@@ -5,7 +5,7 @@
 - The computer program can wake computers in another home through your home box
 - Wake shows each step and tells you if the computer started
 - Edit a computer, or wake all of them at once
-- The computer program has a wider window with a side menu
+- The computer program has a new desktop look with a side menu
 
 ✨ New
 
