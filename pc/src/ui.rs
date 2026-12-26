@@ -1,0 +1,336 @@
+//! The window: a small web page served only to this computer.
+use crate::config::{self, Config};
+use crate::host::{self, Shared};
+use crate::{account, autostart, crypto, invite, lan, remote};
+use serde_json::{json, Value};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+const ADDR: &str = "127.0.0.1:47615";
+const PAGE: &str = include_str!("page.html");
+
+struct App {
+    cfg: Shared,
+    token: String,
+    /// QR picture of the current invite code.
+    qr: Arc<Mutex<(String, String)>>,
+    inviting: Arc<AtomicBool>,
+}
+
+pub fn open_browser(url: &str) {
+    let res = if cfg!(windows) {
+        lan::command("cmd").args(["/C", "start", "", url]).spawn()
+    } else {
+        lan::command("xdg-open").arg(url).spawn()
+    };
+    if res.is_err() {
+        println!("Open this in your browser: {url}");
+    }
+}
+
+/// Its own window on Windows, the browser elsewhere.
+fn open_window(token: &str) {
+    let url = format!("http://{ADDR}/?t={token}");
+    if cfg!(windows) {
+        let started = std::env::current_exe().and_then(|exe| std::process::Command::new(exe).args(["window", &url]).spawn());
+        if started.is_ok() {
+            return;
+        }
+    }
+    open_browser(&url);
+}
+
+pub fn serve(show: bool) {
+    let token_file = config::path().with_file_name("ui-token");
+    let listener = match TcpListener::bind(ADDR) {
+        Ok(l) => l,
+        Err(_) => {
+            // already running: just show its window
+            match std::fs::read_to_string(&token_file) {
+                Ok(t) if show => open_window(&t),
+                _ => println!("WakeBox is already running, or port 47615 is in use."),
+            }
+            return;
+        }
+    };
+    // kept between starts, so an open page still works after an update
+    let token = std::fs::read_to_string(&token_file)
+        .ok()
+        .filter(|t| t.len() == 24)
+        .unwrap_or_else(|| format!("{}{}", crypto::new_code(), crypto::new_code()));
+    let dir = token_file.parent().expect("has a folder");
+    let _ = std::fs::create_dir_all(dir);
+    // the token, log and sign-in are for this user only
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700));
+    }
+    let _ = std::fs::write(&token_file, &token);
+    host::load_log();
+    let saved = Config::load();
+    let app = Arc::new(App {
+        cfg: Arc::new(Mutex::new(saved.unwrap_or_default())),
+        token: token.clone(),
+        qr: Default::default(),
+        inviting: Default::default(),
+    });
+    account::start_box(&app.cfg);
+    account::watch(app.cfg.clone());
+    crate::update::watch();
+    if show {
+        open_window(&token);
+    }
+    for stream in listener.incoming().flatten() {
+        let app = app.clone();
+        std::thread::spawn(move || {
+            let _ = request(&app, stream);
+        });
+    }
+}
+
+fn request(app: &App, mut s: TcpStream) -> std::io::Result<()> {
+    s.set_read_timeout(Some(Duration::from_secs(10)))?;
+    let mut r = BufReader::new(s.try_clone()?.take(16384));
+    let mut first = String::new();
+    r.read_line(&mut first)?;
+    let (mut host_ok, mut authed, mut length) = (false, false, 0usize);
+    loop {
+        let mut line = String::new();
+        if r.read_line(&mut line)? == 0 || line.trim().is_empty() {
+            break;
+        }
+        if let Some((k, v)) = line.split_once(':') {
+            let v = v.trim();
+            match k.to_ascii_lowercase().as_str() {
+                "host" => host_ok = v == ADDR,
+                "x-token" => authed = v == app.token,
+                "content-length" => length = v.parse().unwrap_or(0),
+                _ => {}
+            }
+        }
+    }
+    let mut parts = first.split_whitespace();
+    let (method, path) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
+    let (code, kind, body) = if !host_ok {
+        ("403 Forbidden", "text/plain", "no".to_string())
+    } else if method == "GET" && (path == "/" || path.starts_with("/?")) {
+        ("200 OK", "text/html; charset=utf-8", PAGE.to_string())
+    } else if !authed {
+        ("403 Forbidden", "text/plain", "no".to_string())
+    } else if method == "POST" && path == "/api" && length <= 8192 {
+        let mut data = vec![0; length];
+        r.read_exact(&mut data)?;
+        let input: Value = serde_json::from_slice(&data).unwrap_or_default();
+        ("200 OK", "application/json", api(app, &input).to_string())
+    } else {
+        ("404 Not Found", "text/plain", "no".to_string())
+    };
+    write!(s, "HTTP/1.1 {code}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{body}", body.len())?;
+    if body.contains("\"quit\":true") {
+        s.flush()?;
+        std::process::exit(0);
+    }
+    Ok(())
+}
+
+fn err(code: &str) -> Value {
+    json!({ "error": code })
+}
+
+fn api(app: &App, v: &Value) -> Value {
+    let arg = |k: &str| v[k].as_str().unwrap_or("").trim().to_string();
+    let action = arg("action");
+    let ready = !app.cfg.lock().unwrap().topic.is_empty();
+    match action.as_str() {
+        "login" => {
+            return match account::sign_in(&app.cfg, &arg("user"), v["pass"].as_str().unwrap_or("")) {
+                Ok(()) => json!({}),
+                Err(e) => err(&e),
+            }
+        }
+        "google" => {
+            account::google(app.cfg.clone());
+            return json!({});
+        }
+        "setup" => {
+            let mut c = app.cfg.lock().unwrap();
+            if ready || !c.topic.is_empty() {
+                return err("already");
+            }
+            let mut new = Config::default();
+            new.link(crypto::new_code());
+            if new.save().is_err() {
+                return err("save");
+            }
+            *c = new;
+            drop(c);
+            account::start_box(&app.cfg);
+            return json!({});
+        }
+        _ => {}
+    }
+    if !ready {
+        return json!({ "setup": true, "google": google_state() });
+    }
+    match action.as_str() {
+        "state" => state(app),
+        "add" => {
+            let name: String = arg("name").chars().filter(|x| !"|;,".contains(*x) && !x.is_control()).take(24).collect();
+            let Some(mac) = lan::normalize(&arg("mac")) else { return err("mac") };
+            let ip = arg("ip");
+            if !ip.is_empty() && ip.parse::<std::net::Ipv4Addr>().is_err() {
+                return err("ip");
+            }
+            let mut c = app.cfg.lock().unwrap();
+            let mut list = host::pcs(&c.pcs);
+            list.retain(|p| p.1 != mac);
+            if list.len() >= 8 {
+                return err("full");
+            }
+            list.push((if name.is_empty() { "PC".into() } else { name }, mac, ip));
+            c.pcs = host::encode(&list);
+            saved(&c)
+        }
+        "scan" => {
+            let found: Vec<Value> = lan::scan().iter().map(|d| json!({"name": d.0, "mac": d.1, "ip": d.2})).collect();
+            json!({ "found": found })
+        }
+        "remove" => {
+            let mut c = app.cfg.lock().unwrap();
+            let mut list = host::pcs(&c.pcs);
+            list.retain(|p| p.1 != arg("mac"));
+            c.pcs = host::encode(&list);
+            saved(&c)
+        }
+        "wake" => {
+            let Some(mac) = lan::normalize(&arg("mac")) else { return err("mac") };
+            let ip = host::pcs(&app.cfg.lock().unwrap().pcs).into_iter().find(|p| p.1 == mac).map(|p| p.2).unwrap_or_default();
+            remote::wake(app.cfg.clone(), mac, ip);
+            json!({})
+        }
+        "wakeall" => {
+            let list = host::pcs(&app.cfg.lock().unwrap().pcs);
+            for p in list {
+                remote::wake(app.cfg.clone(), p.1, p.2);
+            }
+            json!({})
+        }
+        "status" => {
+            let (list, far) = {
+                let c = app.cfg.lock().unwrap();
+                (host::pcs(&c.pcs), c.remote)
+            };
+            let on: std::collections::HashMap<String, bool> = if far {
+                let macs: Vec<String> = list.into_iter().map(|p| p.1).collect();
+                if macs.is_empty() { Default::default() } else { remote::status(&app.cfg, &macs) }
+            } else {
+                list.into_iter()
+                    .filter_map(|p| host::find_ip(&app.cfg, &p.1, "").map(|ip| (p.1, lan::alive(&ip))))
+                    .collect()
+            };
+            json!({ "on": on })
+        }
+        "role" => {
+            let mut c = app.cfg.lock().unwrap();
+            let far = v["remote"].as_bool().unwrap_or(false);
+            // controlling another box only makes sense with a shared account
+            if far && c.refresh.is_empty() {
+                return err("account");
+            }
+            c.remote = far;
+            saved(&c)
+        }
+        "schedule" => {
+            let item = format!("{},{},{},1", arg("mac").replace(':', ""), v["days"].as_u64().unwrap_or(0) & 127, arg("time").replace(':', ""));
+            if host::schedules(&item).is_empty() {
+                return err("schedule");
+            }
+            let mut c = app.cfg.lock().unwrap();
+            let mut list: Vec<String> = c.sched.split(';').filter(|x| !x.is_empty()).map(String::from).collect();
+            if list.len() >= 12 {
+                return err("full");
+            }
+            list.push(item);
+            c.sched = list.join(";");
+            saved(&c)
+        }
+        "unschedule" => {
+            let item = arg("item");
+            let mut c = app.cfg.lock().unwrap();
+            c.sched = c.sched.split(';').filter(|x| *x != item).collect::<Vec<_>>().join(";");
+            saved(&c)
+        }
+        "invite" => {
+            let secret = app.cfg.lock().unwrap().code.clone();
+            if secret.is_empty() {
+                return err("account");
+            }
+            if !app.inviting.swap(true, Ordering::SeqCst) {
+                let (qr, busy) = (app.qr.clone(), app.inviting.clone());
+                std::thread::spawn(move || {
+                    invite(&secret, &mut |code| {
+                        let text = format!("WAKEBOX:{}", crypto::dashed(code));
+                        let svg = qrcode::QrCode::new(text.as_bytes())
+                            .map(|q| q.render::<qrcode::render::svg::Color>().min_dimensions(220, 220).build())
+                            .unwrap_or_default();
+                        *qr.lock().unwrap() = (crypto::dashed(code), svg);
+                    });
+                    *qr.lock().unwrap() = Default::default();
+                    busy.store(false, Ordering::SeqCst);
+                });
+            }
+            json!({})
+        }
+        "autostart" => match autostart(v["on"].as_bool().unwrap_or(false)) {
+            Ok(()) => json!({}),
+            Err(_) => err("autostart"),
+        },
+        "quit" => json!({ "quit": true }),
+        "logout" => {
+            let _ = autostart(false);
+            let _ = std::fs::remove_file(config::path());
+            // an old page or bookmark must not open the next account
+            let _ = std::fs::remove_file(config::path().with_file_name("ui-token"));
+            host::clear_log();
+            json!({ "quit": true })
+        }
+        _ => err("unknown"),
+    }
+}
+
+fn saved(c: &Config) -> Value {
+    match c.save() {
+        Ok(()) => json!({}),
+        Err(_) => err("save"),
+    }
+}
+
+/// null when this build has no Google secret.
+fn google_state() -> Value {
+    if account::GOOGLE_SECRET.map_or(true, str::is_empty) {
+        return Value::Null;
+    }
+    let g = account::GOOGLE.lock().unwrap();
+    json!({"code": g.0, "url": g.1, "error": g.2})
+}
+
+fn state(app: &App) -> Value {
+    let c = app.cfg.lock().unwrap().clone();
+    let pcs: Vec<Value> = host::pcs(&c.pcs).iter().map(|p| json!({"name": p.0, "mac": p.1, "ip": p.2})).collect();
+    let sched: Vec<Value> = c.sched.split(';').filter(|x| !x.is_empty()).filter_map(|item| {
+        let s = host::schedules(item).into_iter().next()?;
+        Some(json!({"item": item, "mac": s.0, "days": s.1, "time": format!("{:02}:{:02}", s.2, s.3)}))
+    }).collect();
+    let invite = if app.inviting.load(Ordering::SeqCst) {
+        let q = app.qr.lock().unwrap();
+        json!({"code": q.0, "svg": q.1})
+    } else {
+        Value::Null
+    };
+    json!({"version": crate::update::VERSION, "build": crate::update::BUILD, "pcs": pcs, "sched": sched, "log": host::recent(), "invite": invite, "account": c.code.is_empty(), "remote": c.remote, "wake": remote::steps(),
+           "google": google_state(), "signed": if c.refresh.is_empty() { "" } else { c.email.as_str() }})
+}

@@ -1,0 +1,24 @@
+- First version: use a Windows or Linux computer as your home box
+- A window in Arabic and English with dark and light themes
+- Add, delete and wake computers and see if they are on
+- Schedules, phone linking with QR, auto start and a log
+- Sign in with the password hidden
+- Updates itself from the GitHub releases
+- No black window on Windows, with a button to close the program
+- WakeBox opens in its own window on Windows
+- Find computers on your network and add them with one tap
+- Notices a power cut while a computer is starting, and sends the signal again
+- Tells the phone if a computer turned off again
+- The log stays after a restart
+- Wake signals from the phone go out faster
+- A computer added without an IP address is remembered, so it shows as off instead of unknown
+- Stopping auto start no longer closes WakeBox or shows a false error
+- Your sign in is kept safe if the power goes while saving
+- WakeBox has its own icon
+- A new look that matches the phone app, with a round power button and a colored dot for each computer
+- The phone linking QR now closes after 10 minutes
+- On Linux, other users of the same computer can no longer read your WakeBox files
+- Signing out also closes access from old browser pages
+- Sign in with the same account as your phone, by username, email or Google
+- Your computers stay in step with your account
+- A redesigned window with tabs, a large power button and a simpler way to add computers

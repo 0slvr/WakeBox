@@ -1,5 +1,12 @@
 ✨ New
 
+- The computer program can wake computers in another home through your home box
+- Wake shows each step and tells you if the computer started
+- Edit a computer, or wake all of them at once
+- The computer program has a wider window with a side menu
+
+✨ New
+
 - WakeBox for Windows and Linux, so a computer can be your home box
 - The computer program signs in with the same account as your phone
 - Simpler version numbers, like 2.3
