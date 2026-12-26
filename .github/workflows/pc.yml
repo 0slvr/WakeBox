@@ -15,7 +15,7 @@ jobs:
 
       - name: Unpack pc-box.zip if it was uploaded
         shell: bash
-        run: if [ -f pc-box.zip ]; then unzip -o pc-box.zip 'pc/*'; fi
+        run: if [ -f pc-box.zip ]; then 7z x -y pc-box.zip pc; fi
 
       - name: Test and build
         working-directory: pc
