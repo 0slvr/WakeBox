@@ -61,9 +61,17 @@ jobs:
           cp app/build/outputs/apk/modernGithub/release/*.apk WakeBox.apk
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -1)
           VERSION=$("$AAPT" dump badging WakeBox.apk | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
-          gh release create "build-$((100 + GITHUB_RUN_NUMBER))" WakeBox.apk --title "WakeBox $VERSION (build $((100 + GITHUB_RUN_NUMBER)))" --notes-file WHATSNEW.md --prerelease
+          # Notes: drop the lines already published in the last Latest release
+          LAST=$(gh release view --json tagName --jq .tagName 2>/dev/null || true)
+          : > old.md
+          if [ -n "$LAST" ]; then git show "$LAST:WHATSNEW.md" > old.md 2>/dev/null || true; fi
+          awk 'FILENAME=="old.md"{seen[$0]=1;next}
+               /^- /{if(!seen[$0]){if(h!=""){if(n++)print "";print h;print "";h=""}print}next}
+               NF{h=$0}' old.md WHATSNEW.md > notes.md
+          [ -s notes.md ] || echo "- Small improvements" > notes.md
+          printf '\n##### WakeBox-android4.APK is only for Android 4.1 to 4.4.\n' >> notes.md
 
-          # Android 4.1-4.4: its own release, always a pre-release, so the main app's updater never picks it up.
-          # Never mark it as "Latest".
-          cp app/build/outputs/apk/legacyGithub/release/*.apk WakeBox-android4.apk
-          gh release create "legacy-$((100 + GITHUB_RUN_NUMBER))" WakeBox-android4.apk --title "WakeBox $VERSION for Android 4.1-4.4" --notes "For old devices only (Android 4.1 to 4.4). Newer devices: use the normal release." --prerelease
+          # One release, two files. The capital .APK is on purpose: the app's updater only takes ".apk",
+          # so it never picks the Android 4 file.
+          cp app/build/outputs/apk/legacyGithub/release/*.apk WakeBox-android4.APK
+          gh release create "build-$((100 + GITHUB_RUN_NUMBER))" WakeBox.apk WakeBox-android4.APK --title "WakeBox $VERSION (build $((100 + GITHUB_RUN_NUMBER)))" --notes-file notes.md --prerelease
