@@ -19,7 +19,7 @@ jobs:
 
       - name: Test and build
         env:
-          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_DESKTOP_SECRET: ${{ secrets.GOOGLE_DESKTOP_SECRET }}
         working-directory: pc
         run: |
           cargo test --release
