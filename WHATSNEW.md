@@ -1,5 +1,7 @@
 ✨ New
 
+- Sign in with Google on the computer by picking your account, with no code to type
+
 - The computer program can wake computers in another home through your home box
 - Wake shows each step and tells you if the computer started
 - Edit a computer, or wake all of them at once

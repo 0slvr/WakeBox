@@ -22,7 +22,7 @@ struct App {
 
 pub fn open_browser(url: &str) {
     let res = if cfg!(windows) {
-        lan::command("cmd").args(["/C", "start", "", url]).spawn()
+        lan::command("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn()
     } else {
         lan::command("xdg-open").arg(url).spawn()
     };

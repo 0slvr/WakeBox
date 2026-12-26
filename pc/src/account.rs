@@ -2,19 +2,23 @@
 use crate::config::Config;
 use crate::host::{self, log, Shared};
 use crate::{crypto, ui};
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::io::{Read, Write};
+use std::net::TcpListener;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 const API_KEY: &str = "AIzaSyBZC8e-djhgCD9QUQmihz-pwG9v4DgE2E0";
 const DOCS: &str = "https://firestore.googleapis.com/v1/projects/wakebox-b55dd/databases/(default)/documents";
-const GOOGLE_ID: &str = "51150740942-q4r0219tmnrhqs75c8chk7vm5b79oknl.apps.googleusercontent.com";
-/// Set by the build from the same GitHub secret as the app.
-pub const GOOGLE_SECRET: Option<&str> = option_env!("GOOGLE_CLIENT_SECRET");
+const GOOGLE_ID: &str = "51150740942-sic64816vdsrj08tel0gd6ocf8bg08p2.apps.googleusercontent.com";
+/// Secret of the "Desktop app" client, set by the build.
+pub const GOOGLE_SECRET: Option<&str> = option_env!("GOOGLE_DESKTOP_SECRET");
 
 static SYNC: Mutex<()> = Mutex::new(());
-/// (code to type, page to open, error)
+/// (unused, sign-in page while waiting, error)
 pub static GOOGLE: Mutex<(String, String, String)> = Mutex::new((String::new(), String::new(), String::new()));
 static BUSY: AtomicBool = AtomicBool::new(false);
 static STARTED: AtomicBool = AtomicBool::new(false);
@@ -76,10 +80,15 @@ pub fn sign_in(cfg: &Shared, who: &str, pass: &str) -> Result<(), String> {
     adopt(cfg, ids, &email)
 }
 
-/// Google's "type this code" sign-in, as the app does on phones without the account picker.
+/// Pick the account in the browser; Google sends the answer back to this computer.
 pub fn google(cfg: Shared) {
     let Some(secret) = GOOGLE_SECRET.filter(|s| !s.is_empty()) else { return };
     if BUSY.swap(true, Ordering::SeqCst) {
+        // pressed again: the browser page was probably closed, so open it again
+        let url = GOOGLE.lock().unwrap().1.clone();
+        if !url.is_empty() {
+            ui::open_browser(&url);
+        }
         return;
     }
     *GOOGLE.lock().unwrap() = Default::default();
@@ -95,35 +104,81 @@ pub fn google(cfg: Shared) {
 }
 
 fn google_flow(cfg: &Shared, secret: &str) -> Result<(), String> {
-    let (code, v) = done(agent().post("https://oauth2.googleapis.com/device/code")
-        .send_form(&[("client_id", GOOGLE_ID), ("scope", "openid email profile")]));
-    let (Some(device), Some(user)) = (v["device_code"].as_str(), v["user_code"].as_str()) else { return Err(error_of(code, &v)) };
-    let url = v["verification_url"].as_str().unwrap_or("https://www.google.com/device").to_string();
-    *GOOGLE.lock().unwrap() = (user.to_string(), url.clone(), String::new());
+    let listener = TcpListener::bind("127.0.0.1:0").map_err(|_| "port")?;
+    listener.set_nonblocking(true).map_err(|_| "port")?;
+    let redirect = format!("http://127.0.0.1:{}", listener.local_addr().map_err(|_| "port")?.port());
+    let verifier: String = (0..5).map(|_| crypto::new_code()).collect();
+    let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
+    let state = crypto::new_code();
+    let url = format!(
+        "https://accounts.google.com/o/oauth2/v2/auth?client_id={GOOGLE_ID}&redirect_uri={redirect}&response_type=code\
+         &scope=openid%20email%20profile&prompt=select_account&code_challenge={challenge}&code_challenge_method=S256&state={state}"
+    );
+    *GOOGLE.lock().unwrap() = (String::new(), url.clone(), String::new());
     ui::open_browser(&url);
-    let mut wait = v["interval"].as_u64().unwrap_or(5).max(3);
-    let end = Instant::now() + Duration::from_secs(v["expires_in"].as_u64().unwrap_or(300));
+    let code = wait_for_code(&listener, &state)?;
+    let (status, t) = done(agent().post("https://oauth2.googleapis.com/token").send_form(&[
+        ("client_id", GOOGLE_ID),
+        ("client_secret", secret),
+        ("code", &code),
+        ("code_verifier", &verifier),
+        ("redirect_uri", &redirect),
+        ("grant_type", "authorization_code"),
+    ]));
+    let Some(id) = t["id_token"].as_str() else { return Err(error_of(status, &t)) };
+    let body = json!({"postBody": format!("id_token={id}&providerId=google.com"), "requestUri": "http://localhost",
+                      "returnSecureToken": true});
+    let ids = auth("accounts:signInWithIdp", body)?;
+    adopt(cfg, ids, "Google")
+}
+
+/// Waits up to 5 minutes for the browser to come back.
+fn wait_for_code(listener: &TcpListener, state: &str) -> Result<String, String> {
+    let end = Instant::now() + Duration::from_secs(300);
     while Instant::now() < end {
-        std::thread::sleep(Duration::from_secs(wait));
-        let (code, t) = done(agent().post("https://oauth2.googleapis.com/token").send_form(&[
-            ("client_id", GOOGLE_ID),
-            ("client_secret", secret),
-            ("device_code", device),
-            ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
-        ]));
-        if let Some(id) = t["id_token"].as_str() {
-            let body = json!({"postBody": format!("id_token={id}&providerId=google.com"), "requestUri": "http://localhost",
-                              "returnSecureToken": true});
-            let ids = auth("accounts:signInWithIdp", body)?;
-            return adopt(cfg, ids, "Google");
+        let Ok((mut stream, _)) = listener.accept() else {
+            std::thread::sleep(Duration::from_millis(200));
+            continue;
+        };
+        let _ = stream.set_nonblocking(false);
+        let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+        let mut buf = [0u8; 8192];
+        let n = stream.read(&mut buf).unwrap_or(0);
+        let request = String::from_utf8_lossy(&buf[..n]);
+        let path = request.split_whitespace().nth(1).unwrap_or("");
+        let query = path.split_once('?').map_or("", |x| x.1);
+        let get = |name: &str| query.split('&').find_map(|p| p.split_once('=').filter(|x| x.0 == name).map(|x| decode(x.1)));
+        // anything without our own random value is not the answer we asked for
+        if get("state").as_deref() != Some(state) {
+            let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            continue;
         }
-        match error_of(code, &t).as_str() {
-            "authorization_pending" | "NETWORK" => {}
-            "slow_down" => wait += 5,
-            e => return Err(e.to_string()),
+        let page = "<meta charset=utf-8><body style='font:20px sans-serif;text-align:center;padding:60px'>ارجع لبرنامج WakeBox<br>Go back to WakeBox";
+        let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{page}", page.len());
+        return get("code").ok_or_else(|| get("error").unwrap_or_else(|| "ERROR".into()));
+    }
+    Err("timeout".into())
+}
+
+/// Turns %2F and friends back into characters.
+fn decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < b.len() {
+        let hex = (b[i] == b'%').then(|| b.get(i + 1..i + 3)).flatten();
+        match hex.and_then(|h| std::str::from_utf8(h).ok()).and_then(|h| u8::from_str_radix(h, 16).ok()) {
+            Some(byte) => {
+                out.push(byte);
+                i += 3;
+            }
+            None => {
+                out.push(b[i]);
+                i += 1;
+            }
         }
     }
-    Err("expired_token".into())
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 /// Remembers the sign-in and takes over what the account holds. Nothing is kept if that fails.
