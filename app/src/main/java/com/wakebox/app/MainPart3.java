@@ -775,7 +775,8 @@ abstract class MainPart3 extends MainPart2 {
                 }).show();
     }
 
-    private LinearLayout withIcon(int type, LinearLayout row) {
+    private View withIcon(int type, View view) {
+        LinearLayout row = (LinearLayout) view;   // hubRow builds it with Ui.row
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24));
         lp.rightMargin = Ui.dp(this, 16);
         if (Build.VERSION.SDK_INT >= 17) lp.setMarginEnd(Ui.dp(this, 16));
