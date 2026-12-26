@@ -42,23 +42,28 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
-        run: gradle bundlePlayRelease assembleGithubRelease --no-daemon
+        run: gradle bundleModernPlayRelease assembleModernGithubRelease assembleLegacyGithubRelease --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
           name: wakebox-aab
-          path: app/build/outputs/bundle/playRelease/*.aab
+          path: app/build/outputs/bundle/modernPlayRelease/*.aab
 
       - uses: actions/upload-artifact@v4
         with:
           name: wakebox-test-apk
-          path: app/build/outputs/apk/github/release/*.apk
+          path: app/build/outputs/apk/*Github/release/*.apk
 
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/github/release/*.apk WakeBox.apk
+          cp app/build/outputs/apk/modernGithub/release/*.apk WakeBox.apk
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -1)
           VERSION=$("$AAPT" dump badging WakeBox.apk | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
           gh release create "build-$((100 + GITHUB_RUN_NUMBER))" WakeBox.apk --title "WakeBox $VERSION (build $((100 + GITHUB_RUN_NUMBER)))" --notes-file WHATSNEW.md --prerelease
+
+          # Android 4.1-4.4: its own release, always a pre-release, so the main app's updater never picks it up.
+          # Never mark it as "Latest".
+          cp app/build/outputs/apk/legacyGithub/release/*.apk WakeBox-android4.apk
+          gh release create "legacy-$((100 + GITHUB_RUN_NUMBER))" WakeBox-android4.apk --title "WakeBox $VERSION for Android 4.1-4.4" --notes "For old devices only (Android 4.1 to 4.4). Newer devices: use the normal release." --prerelease
