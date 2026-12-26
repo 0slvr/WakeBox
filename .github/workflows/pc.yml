@@ -1,0 +1,33 @@
+name: Build PC box
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack pc-box.zip if it was uploaded
+        shell: bash
+        run: if [ -f pc-box.zip ]; then unzip -o pc-box.zip 'pc/*'; fi
+
+      - name: Test and build
+        working-directory: pc
+        run: |
+          cargo test --release
+          cargo build --release
+
+      # Only artifacts: a GitHub release here would confuse the Android app's updater
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wakebox-pc-${{ runner.os }}
+          path: |
+            pc/target/release/wakebox-pc
+            pc/target/release/wakebox-pc.exe
+            pc/WHATSNEW.md
