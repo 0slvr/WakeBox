@@ -141,6 +141,8 @@ abstract class MainBase extends Activity {
     static final int REQ_SCAN = 4711;
     boolean acctCreate = false;      // account screen: false = log in, true = create
     boolean codeFromAccount = false; // the box code came from the signed-in account: link without waiting for the box
+    EditText formName, formMac, formIp;   // the add/edit computer form now on screen
+    String formKey = null;                // which form that is, so a redraw keeps what was filled in
     String pendingPcs = null;        // computer list from the account, applied once the phone is linked
     String scannedCode = null;   // code read from the home box's QR code, waiting to be put in the field
     int pairStep = 0;        // login screen: 0 = choose, 1 = home box, 2 = phone, 4 = account
@@ -292,7 +294,7 @@ abstract class MainBase extends Activity {
     abstract void updatePcDots();
     abstract void refreshPcStatus(boolean force);
     abstract void scanNetwork(EditText nameIn, EditText macIn, EditText ipIn, Button btn);
-    abstract void showFound(List<Discover.Found> found, EditText nameIn, EditText macIn, EditText ipIn);
+    abstract void showFound(List<Discover.Found> found);
     abstract boolean isControllerHome();
     abstract void applyBars();
     abstract void render();

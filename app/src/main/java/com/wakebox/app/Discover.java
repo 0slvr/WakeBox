@@ -237,6 +237,31 @@ public class Discover {
         }
     }
 
+    /** Replies are sometimes lost on Wi-Fi: ask a computer again if its MAC did not arrive. */
+    private static void nbRetry(String ip, Found f) {
+        DatagramSocket s = null;
+        try {
+            s = new DatagramSocket();
+            s.setSoTimeout(500);
+            byte[] q = nbQuery();
+            byte[] buf = new byte[1024];
+            for (int i = 0; i < 3 && f.mac.length() == 0; i++) {
+                s.send(new DatagramPacket(q, q.length, InetAddress.getByName(ip), 137));
+                DatagramPacket dp = new DatagramPacket(buf, buf.length);
+                try {
+                    s.receive(dp);
+                } catch (SocketTimeoutException e) {
+                    continue;
+                }
+                if (ip.equals(dp.getAddress().getHostAddress())) parseNb(buf, dp.getLength(), f);
+            }
+        } catch (Exception e) {
+            // it does not answer name queries
+        } finally {
+            if (s != null) s.close();
+        }
+    }
+
     /** 2 when the machine has a typical computer service open (file sharing, remote desktop, SSH). */
     private static int probe(String ip) {
         int[] ports = new int[]{445, 3389, 135, 22};
@@ -317,6 +342,7 @@ public class Discover {
         ex.shutdownNow();
 
         for (Found f : m.values()) {
+            if (f.mac.length() == 0) nbRetry(f.ip, f);
             if (f.mac.length() == 0) {
                 String a = macFromArp(f.ip);
                 if (a != null) f.mac = a;

@@ -152,15 +152,16 @@ abstract class MainPart1 extends MainBase {       // the screen the person was o
                     public void run() {
                         scanning = false;
                         btn.setEnabled(true);
-                        btn.setText(t(R.string.btn_scan));
-                        showFound(found, nameIn, macIn, ipIn);
+                        btn.setText(t(adv() ? R.string.btn_scan : R.string.s_find_pc));
+                        // the form may have been redrawn during the scan: fill the one on screen
+                        showFound(found);
                     }
                 });
             }
         }).start();
     }
 
-    void showFound(final List<Discover.Found> found, final EditText nameIn, final EditText macIn, final EditText ipIn) {
+    void showFound(final List<Discover.Found> found) {
         if (found.isEmpty()) {
             toast(t(R.string.scan_none));
             return;
@@ -176,11 +177,15 @@ abstract class MainPart1 extends MainBase {       // the screen the person was o
                 .setItems(labels, new android.content.DialogInterface.OnClickListener() {
                     public void onClick(android.content.DialogInterface d, int which) {
                         Discover.Found f = found.get(which);
+                        // the fields on screen now (a redraw may have replaced them while this list was open)
+                        EditText nameIn = formName, macIn = formMac, ipIn = formIp;
                         if (f.name.length() > 0) nameIn.setText(Pc.cleanName(f.name));
                         ipIn.setText(f.ip);
                         if (f.mac.length() > 0) {
                             macIn.setText(f.mac);
                         } else {
+                            macIn.setText("");   // never keep the address of the computer picked before
+                            macIn.setVisibility(View.VISIBLE);
                             toast(t(R.string.scan_no_mac));
                             macIn.requestFocus();
                         }
@@ -604,7 +609,8 @@ abstract class MainPart1 extends MainBase {       // the screen the person was o
             AppLog.add(this, "logged in as a controller without a MAC, fetching it from the account");
             fetchPcsFromHost();
         }
-        if (!host && prefs.fbSignedIn()) Fb.pushAsync(getApplicationContext(), prefs);
+        // an empty list must not erase the computers saved in the account
+        if (!host && prefs.fbSignedIn() && !prefs.pcs().isEmpty()) Fb.pushAsync(getApplicationContext(), prefs);
     }
 
     /** The home box gave no answer: wrong code, or the box is off. Let the user retry, or link anyway on purpose. */

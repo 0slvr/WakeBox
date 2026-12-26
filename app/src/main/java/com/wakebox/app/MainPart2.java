@@ -594,6 +594,7 @@ abstract class MainPart2 extends MainPart1 {
         // computers
         final List<Pc> pcList = prefs.pcs();
         if (!adv() && pcEdit == -1 && !pcList.isEmpty()) {
+            formKey = null;
             buildSimplePcs(pcList);
         } else {
         final LinearLayout pcHead = new LinearLayout(this);
@@ -652,6 +653,17 @@ abstract class MainPart2 extends MainPart1 {
                 mac.setTextDirection(View.TEXT_DIRECTION_LTR);
                 pcIp.setTextDirection(View.TEXT_DIRECTION_LTR);
             }
+            // the screen redraws when statuses arrive: carry the unsaved text over
+            String key = prefs.topic() + "|" + pcEdit;
+            if (key.equals(formKey)) {
+                nameIn.setText(formName.getText().toString());
+                mac.setText(formMac.getText().toString());
+                pcIp.setText(formIp.getText().toString());
+            }
+            formKey = key;
+            formName = nameIn;
+            formMac = mac;
+            formIp = pcIp;
             Button scan = Ui.button(this, t(adv() ? R.string.btn_scan : R.string.s_find_pc), 1);
             scan.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
@@ -705,6 +717,7 @@ abstract class MainPart2 extends MainPart1 {
                         prefs.setPcSel(l.size() - 1);
                     }
                     prefs.savePcs(l);
+                    formKey = null;
                     pcEdit = -1;
                     resetResult();
                     pushPcs();
@@ -723,6 +736,7 @@ abstract class MainPart2 extends MainPart1 {
                 Button cancel = Ui.button(this, t(R.string.btn_pc_cancel), 1);
                 cancel.setOnClickListener(new View.OnClickListener() {
                     public void onClick(View v) {
+                        formKey = null;
                         pcEdit = -1;
                         render();
                     }
