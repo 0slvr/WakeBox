@@ -11,8 +11,12 @@ concurrency:
   group: build
 
 jobs:
-  bundle:
+  # One number and version for the app and the PC program
+  version:
     runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.v.outputs.build }}
+      name: ${{ steps.v.outputs.name }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,6 +33,7 @@ jobs:
       # Build: one more than the last published build (a failed run does not use up a number).
       # Version: x.y, one step above the last full release (2.9 -> 3.0). Pre-releases keep the same version.
       - name: Work out build and version
+        id: v
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -42,8 +47,56 @@ jobs:
           fi
           LAST_VERSION=${LAST_VERSION:-1.0}
           N=$(( ${LAST_VERSION%.*} * 10 + ${LAST_VERSION#*.} + 1 ))
-          echo "BUILD_NUMBER=$BUILD" >> "$GITHUB_ENV"
-          echo "VERSION_NAME=$(( N / 10 )).$(( N % 10 ))" >> "$GITHUB_ENV"
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+          echo "name=$(( N / 10 )).$(( N % 10 ))" >> "$GITHUB_OUTPUT"
+
+  pc:
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            built: wakebox-pc.exe
+            asset: WakeBox-PC.exe
+          - os: ubuntu-22.04   # an older system, so the program also runs on older Linux
+            built: wakebox-pc
+            asset: wakebox-pc-linux
+    runs-on: ${{ matrix.os }}
+    env:
+      BUILD_NUMBER: ${{ needs.version.outputs.build }}
+      VERSION_NAME: ${{ needs.version.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack pc-box.zip if it was uploaded
+        shell: bash
+        run: if [ -f pc-box.zip ]; then 7z x -y pc-box.zip pc; fi
+
+      - name: Test and build
+        working-directory: pc
+        shell: bash
+        run: |
+          # Windows: put the C runtime inside the .exe, so nothing extra has to be installed
+          if [ "$RUNNER_OS" = Windows ]; then export RUSTFLAGS="-C target-feature=+crt-static"; fi
+          cargo test --release
+          cargo build --release
+          cp "target/release/${{ matrix.built }}" "${{ matrix.asset }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pc-${{ matrix.asset }}
+          path: pc/${{ matrix.asset }}
+
+  bundle:
+    needs: [version, pc]
+    runs-on: ubuntu-latest
+    env:
+      BUILD_NUMBER: ${{ needs.version.outputs.build }}
+      VERSION_NAME: ${{ needs.version.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-java@v4
         with:
@@ -76,6 +129,12 @@ jobs:
           name: wakebox-test-apk
           path: app/build/outputs/apk/*Github/release/*.apk
 
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pc-*
+          path: pc-files
+          merge-multiple: true
+
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -93,7 +152,7 @@ jobs:
           [ -s notes.md ] || echo "- Small improvements" > notes.md
           printf '\n##### WakeBox-android4.APK is only for Android 4.1 to 4.4.\n' >> notes.md
 
-          # One release, two files. The capital .APK is on purpose: the app's updater only takes ".apk",
+          # One release, all files. The capital .APK is on purpose: the app's updater only takes ".apk",
           # so it never picks the Android 4 file.
           cp app/build/outputs/apk/legacyGithub/release/*.apk WakeBox-android4.APK
-          gh release create "build-$BUILD_NUMBER" WakeBox.apk WakeBox-android4.APK --title "WakeBox $VERSION (build $BUILD_NUMBER)" --notes-file notes.md --prerelease
+          gh release create "build-$BUILD_NUMBER" WakeBox.apk WakeBox-android4.APK pc-files/WakeBox-PC.exe pc-files/wakebox-pc-linux --title "WakeBox $VERSION (build $BUILD_NUMBER)" --notes-file notes.md --prerelease
