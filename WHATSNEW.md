@@ -1,5 +1,6 @@
 ✨ New
 
+- WakeBox for Windows and Linux, so a computer can be your home box
 - Simpler version numbers, like 2.3
 - Better look on tablets and TVs
 - Wake all your computers with one button
