@@ -1,6 +1,7 @@
 ✨ New
 
 - WakeBox for Windows and Linux, so a computer can be your home box
+- The computer program signs in with the same account as your phone
 - Simpler version numbers, like 2.3
 - Better look on tablets and TVs
 - Wake all your computers with one button
