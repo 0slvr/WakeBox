@@ -1,5 +1,6 @@
 ✨ New
 
+- Simpler version numbers, like 2.3
 - Better look on tablets and TVs
 - Wake all your computers with one button
 - Back up your settings and restore them on another phone

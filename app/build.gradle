@@ -3,7 +3,10 @@ plugins {
 }
 
 // Filled in by GitHub Actions (see .github/workflows/build.yml). A local build just gets the defaults.
-def runNumber = System.getenv("GITHUB_RUN_NUMBER")
+def buildNumber = System.getenv("BUILD_NUMBER")
+def version = System.getenv("VERSION_NAME")
+// Stops a GitHub build made with an old build.yml, which would publish a wrong number
+if (System.getenv("GITHUB_ACTIONS") && !buildNumber) throw new GradleException("BUILD_NUMBER is missing: update .github/workflows/build.yml")
 def keystoreFile = System.getenv("KEYSTORE_FILE")
 
 android {
@@ -23,8 +26,8 @@ android {
         targetSdk 36
         // Every release gets a higher build number than the one before it. That is what lets an update be
         // installed OVER the old app (keeping the user's account) and lets the app know a newer one exists.
-        versionCode runNumber ? 100 + runNumber.toInteger() : 11
-        versionName "2.2." + (runNumber ?: "0")
+        versionCode buildNumber ? buildNumber.toInteger() : 11
+        versionName version ?: "0.0"
         // Google OAuth client secret: comes from the GOOGLE_CLIENT_SECRET environment variable (GitHub secret),
         // never written in the source code. Empty when building locally without it.
         buildConfigField "String", "GOOGLE_CLIENT_SECRET", "\"${System.getenv('GOOGLE_CLIENT_SECRET') ?: ''}\""
