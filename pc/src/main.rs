@@ -2,6 +2,8 @@
 #![windows_subsystem = "windows"]
 
 mod account;
+mod alerts;
+mod backup;
 mod boot;
 mod boxes;
 mod config;
@@ -11,6 +13,8 @@ mod host;
 mod lan;
 mod remote;
 mod server;
+#[cfg(windows)]
+mod tray;
 mod ui;
 mod update;
 mod watch;

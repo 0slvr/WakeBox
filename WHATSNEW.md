@@ -1,5 +1,8 @@
 ✨ New
 
+- On Windows, an icon beside the clock wakes a computer with one click
+- The computer program tells you when your home box goes offline and when it is back
+- Back up your boxes and computers on the computer, or restore a backup from your phone
 - Change your password, email or username, or delete the account, from the computer
 - Use the computer program as a guest to wake computers on the same network
 - A setup guide and a home test on the computer to find why a computer does not wake

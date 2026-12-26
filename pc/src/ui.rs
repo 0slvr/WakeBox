@@ -1,6 +1,7 @@
 //! The window: a small web page served only to this computer.
 use crate::config::{self, Config};
 use crate::host::{self, Shared};
+use crate::backup;
 use crate::boxes;
 use crate::history;
 use crate::{account, autostart, boot, crypto, invite, join, lan, remote};
@@ -82,6 +83,21 @@ pub fn serve(show: bool) {
     });
     account::start_box(&app.cfg);
     account::watch(app.cfg.clone());
+    crate::alerts::start(app.cfg.clone());
+    #[cfg(windows)]
+    {
+        let (list, on_pick, token) = (app.clone(), app.clone(), token.clone());
+        crate::tray::start(
+            move || host::pcs(&list.cfg.lock().unwrap().pcs).into_iter().map(|p| (p.0, p.1)).collect(),
+            move |id| match id {
+                "open" => open_window(&token),
+                "quit" => std::process::exit(0),
+                mac => {
+                    api(&on_pick, &json!({ "action": "wake", "mac": mac }));
+                }
+            },
+        );
+    }
     crate::update::watch();
     if show {
         open_window(&token);
@@ -96,7 +112,7 @@ pub fn serve(show: bool) {
 
 fn request(app: &App, mut s: TcpStream) -> std::io::Result<()> {
     s.set_read_timeout(Some(Duration::from_secs(10)))?;
-    let mut r = BufReader::new(s.try_clone()?.take(16384));
+    let mut r = BufReader::new(s.try_clone()?.take(131072));
     let mut first = String::new();
     r.read_line(&mut first)?;
     let (mut host_ok, mut authed, mut length) = (false, false, 0usize);
@@ -123,7 +139,7 @@ fn request(app: &App, mut s: TcpStream) -> std::io::Result<()> {
         ("200 OK", "text/html; charset=utf-8", PAGE.to_string())
     } else if !authed {
         ("403 Forbidden", "text/plain", "no".to_string())
-    } else if method == "POST" && path == "/api" && length <= 8192 {
+    } else if method == "POST" && path == "/api" && length <= 65536 {
         let mut data = vec![0; length];
         r.read_exact(&mut data)?;
         let input: Value = serde_json::from_slice(&data).unwrap_or_default();
@@ -344,6 +360,26 @@ fn api(app: &App, v: &Value) -> Value {
             };
             // as a box, an answer means a second box is there
             json!({ "on": on, "box": if guest { "" } else { remote::box_state(&app.cfg) }, "far": far })
+        }
+        "export" | "restore" => {
+            let pass = v["pass"].as_str().unwrap_or("");
+            let mut c = app.cfg.lock().unwrap();
+            if pass.chars().count() < 4 {
+                return err("short");
+            }
+            if action == "export" {
+                if c.topic.is_empty() {
+                    return err("empty");
+                }
+                json!({ "text": backup::export(&c, pass) })
+            } else if !c.refresh.is_empty() {
+                // the account would overwrite what was restored
+                err("signedin")
+            } else if backup::restore(&mut c, &arg("text"), pass) {
+                saved(&c)
+            } else {
+                err("wrong")
+            }
         }
         "backup" => {
             let url = arg("url");
