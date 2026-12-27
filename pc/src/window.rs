@@ -14,6 +14,15 @@ pub fn show(url: &str) -> Result<(), Box<dyn std::error::Error>> {
         .build(&event_loop)?;
     let mut context = WebContext::new(Some(crate::config::path().with_file_name("window")));
     let webview = WebViewBuilder::with_web_context(&mut context).with_url(url).build(&window)?;
+    std::thread::spawn(|| {
+        let mut misses = 0;
+        while misses < 3 {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            let up = std::net::TcpStream::connect("127.0.0.1:47615").is_ok();
+            misses = if up { 0 } else { misses + 1 };
+        }
+        std::process::exit(0);
+    });
     event_loop.run(move |event, _, flow| {
         let _keep = &webview;
         *flow = ControlFlow::Wait;

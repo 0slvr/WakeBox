@@ -141,6 +141,10 @@ fn listen_loop(cfg: Shared, main: bool) {
         let started = Instant::now();
         // read each time: signing in to an account can move the box to another link
         let topic = served(&cfg.lock().unwrap()).topic;
+        if topic.is_empty() || topic == "guest" {
+            std::thread::sleep(Duration::from_secs(2));
+            continue;
+        }
         let srv = if main { RTDB } else { cfg.lock().unwrap().backup_server() };
         let same = || {
             let c = cfg.lock().unwrap();

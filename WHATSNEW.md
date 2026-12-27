@@ -1,5 +1,7 @@
 ✨ New
 
+- A Windows setup file that adds shortcuts and can be uninstalled
+- Opening a newer version now replaces the one already running
 - On Windows, an icon beside the clock wakes a computer with one click
 - The computer program tells you when your home box goes offline and when it is back
 - Back up your boxes and computers on the computer, or restore a backup from your phone
@@ -44,6 +46,9 @@
 
 🛠️ Fixes
 
+- Signing out no longer closes the program
+- The window closes when the program closes
+- A restored home box starts working right away
 - A computer signing in no longer acts as a second home box next to the one you already have
 - Wake commands from a computer are no longer refused when its clock is wrong
 - The Linux program no longer shows up as Windows

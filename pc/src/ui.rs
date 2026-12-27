@@ -46,18 +46,36 @@ fn open_window(token: &str) {
     open_browser(&url);
 }
 
+/// Asks the copy already running to close (every version knows "quit").
+fn quit_running(token: &str) {
+    let Ok(mut s) = TcpStream::connect(ADDR) else { return };
+    let _ = s.set_read_timeout(Some(Duration::from_secs(5)));
+    let body = r#"{"action":"quit"}"#;
+    let sent = write!(s, "POST /api HTTP/1.1\r\nHost: {ADDR}\r\nX-Token: {token}\r\nContent-Length: {}\r\n\r\n{body}", body.len());
+    if sent.is_ok() {
+        let _ = s.read_to_end(&mut Vec::new());
+    }
+}
+
 pub fn serve(show: bool) {
     let token_file = config::path().with_file_name("ui-token");
-    let listener = match TcpListener::bind(ADDR) {
-        Ok(l) => l,
-        Err(_) => {
-            // already running: just show its window
-            match std::fs::read_to_string(&token_file) {
-                Ok(t) if show => open_window(&t),
-                _ => println!("WakeBox is already running, or port 47615 is in use."),
+    let mut bound = TcpListener::bind(ADDR);
+    // opened by hand while another copy runs (maybe an older version): close that one and take its place
+    if bound.is_err() && show {
+        if let Ok(t) = std::fs::read_to_string(&token_file) {
+            quit_running(&t);
+            for _ in 0..20 {
+                std::thread::sleep(Duration::from_millis(250));
+                bound = TcpListener::bind(ADDR);
+                if bound.is_ok() {
+                    break;
+                }
             }
-            return;
         }
+    }
+    let Ok(listener) = bound else {
+        println!("WakeBox is already running, or port 47615 is in use.");
+        return;
     };
     // kept between starts, so an open page still works after an update
     let token = std::fs::read_to_string(&token_file)
@@ -376,7 +394,10 @@ fn api(app: &App, v: &Value) -> Value {
                 // the account would overwrite what was restored
                 err("signedin")
             } else if backup::restore(&mut c, &arg("text"), pass) {
-                saved(&c)
+                let out = saved(&c);
+                drop(c);
+                account::start_box(&app.cfg);
+                out
             } else {
                 err("wrong")
             }
@@ -481,11 +502,10 @@ fn api(app: &App, v: &Value) -> Value {
         "logout" => {
             let _ = autostart(false);
             let _ = std::fs::remove_file(config::path());
-            // an old page or bookmark must not open the next account
-            let _ = std::fs::remove_file(config::path().with_file_name("ui-token"));
+            *app.cfg.lock().unwrap() = Config::default();
             host::clear_log();
             history::clear();
-            json!({ "quit": true })
+            json!({})
         }
         _ => err("unknown"),
     }
