@@ -22,6 +22,9 @@ qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 tao = "0.30"
 wry = "~0.47"
 tray-icon = "0.19"
+eframe = "=0.29.1"
+ar-reshaper = "1.1"
+unicode-bidi = "0.3"
 
 # puts the icon on the .exe (does nothing on other systems)
 [build-dependencies]

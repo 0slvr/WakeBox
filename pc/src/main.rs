@@ -15,6 +15,10 @@ mod remote;
 mod server;
 #[cfg(windows)]
 mod tray;
+#[cfg(windows)]
+mod native;
+#[cfg(windows)]
+mod native_account;
 mod ui;
 mod update;
 mod watch;
@@ -169,6 +173,8 @@ fn main() {
     match std::env::args().nth(1).as_deref() {
         None => ui::serve(true),
         Some("run") => ui::serve(false),
+        #[cfg(windows)]
+        Some("native") => native::show(),
         #[cfg(windows)]
         Some("window") => {
             let url = std::env::args().nth(2).unwrap_or_default();

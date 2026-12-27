@@ -1,5 +1,6 @@
 ✨ New
 
+- A first try of a new, lighter main window (second desktop shortcut)
 - A Windows setup file that adds shortcuts and can be uninstalled
 - Opening a newer version now replaces the one already running
 - On Windows, an icon beside the clock wakes a computer with one click
