@@ -175,7 +175,7 @@ class BoxManage {
 
     private View card(final Boxes.Box b, boolean active) {
         LinearLayout g = Ui.group(c);
-        if (active) Ui.setBg(g, Ui.rounded(c, Ui.card, 8, Ui.accent, 2));
+        if (active) Ui.setBg(g, Ui.rounded(c, 0, 8, Ui.accent, 2));
         String sub = active ? s(R.string.box_in_use) : s(R.string.box_pc_count, b.pcs.size());
         View.OnClickListener menu = new View.OnClickListener() {
             public void onClick(View v) { boxMenu(b.id); }

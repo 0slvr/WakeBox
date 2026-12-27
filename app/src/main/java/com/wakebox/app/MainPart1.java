@@ -299,7 +299,7 @@ abstract class MainPart1 extends MainBase {       // the screen the person was o
             int pad = Ui.dp(this, 13);
             b.setPadding(pad, pad, pad, pad);
             b.setContentDescription(t(R.string.btn_back));
-            Ui.setBg(b, Ui.rounded(this, Ui.card2, 6, 0, 0));
+            Ui.setBg(b, Ui.rounded(this, 0, 6, 0, 0));
             b.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     goBack();
@@ -334,7 +334,7 @@ abstract class MainPart1 extends MainBase {       // the screen the person was o
             TextView b = Ui.tv(this, "\u2630", 22, Ui.accent, true);
             b.setGravity(Gravity.CENTER);
             b.setContentDescription(t(R.string.settings));
-            Ui.setBg(b, Ui.rounded(this, Ui.card2, 6, 0, 0));
+            Ui.setBg(b, Ui.rounded(this, 0, 6, 0, 0));
             b.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     settingsPage = SP_HUB;

@@ -39,7 +39,7 @@ class Dlg extends AlertDialog.Builder {
         } catch (android.view.WindowManager.BadTokenException e) {
             return super.create();   // the screen is closed: nothing to show it on
         }
-        d.getWindow().setBackgroundDrawable(Ui.rounded(getContext(), Ui.card, 20, Ui.stroke, Ui.dark ? 0 : 1));
+        d.getWindow().setBackgroundDrawable(Ui.rounded(getContext(), Ui.card, 8, Ui.stroke, 1));
         int[] ids = {DialogInterface.BUTTON_POSITIVE, DialogInterface.BUTTON_NEGATIVE, DialogInterface.BUTTON_NEUTRAL};
         for (int id : ids) {
             Button b = d.getButton(id);

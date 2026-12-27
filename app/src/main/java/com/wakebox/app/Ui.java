@@ -2,7 +2,11 @@ package com.wakebox.app;
 
 import android.content.Context;
 import android.content.res.Configuration;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -62,10 +66,10 @@ public class Ui {
             dark = true;
         }
         if (dark) {
-            bg = 0xFF202020; card = 0xFF2B2B2B; card2 = 0xFF373737;
+            bg = 0xFF202020; card = 0xFF121212; card2 = 0xFF1E1E1E;
             text = 0xFFF0F0F0; text2 = 0xFFC5C5C5;
             accent = 0xFF60CDFF; accentText = 0xFF00131F;
-            danger = 0xFFFF6B6B; warn = 0xFFFFB454; ok = 0xFF4ADE80; stroke = 0xFF424242;
+            danger = 0xFFFF6B6B; warn = 0xFFFFB454; ok = 0xFF4ADE80; stroke = 0xFF2E2E2E;
         } else {
             bg = 0xFFF3F3F3; card = 0xFFFFFFFF; card2 = 0xFFEAEAEA;
             text = 0xFF1B1B1B; text2 = 0xFF5D5D5D;
@@ -108,6 +112,35 @@ public class Ui {
         return g;
     }
 
+    /** A hairline along the bottom and nothing else. */
+    public static Drawable underline(Context c) {
+        final Paint p = new Paint();
+        p.setColor(stroke);
+        final int h = dp(c, 1);
+        return new Drawable() {
+            @Override
+            public void draw(Canvas canvas) {
+                android.graphics.Rect b = getBounds();
+                canvas.drawRect(b.left, b.bottom - h, b.right, b.bottom, p);
+            }
+
+            @Override
+            public void setAlpha(int alpha) {
+                p.setAlpha(alpha);
+            }
+
+            @Override
+            public void setColorFilter(ColorFilter filter) {
+                p.setColorFilter(filter);
+            }
+
+            @Override
+            public int getOpacity() {
+                return PixelFormat.TRANSLUCENT;
+            }
+        };
+    }
+
     public static void setBg(View v, Drawable d) {
         v.setBackground(d);
     }
@@ -122,9 +155,8 @@ public class Ui {
     public static LinearLayout card(Context c) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
-        int p = dp(c, 20);
-        l.setPadding(p, p, p, p);
-        setBg(l, rounded(c, card, 8, stroke, 1));
+        l.setPadding(dp(c, 4), dp(c, 14), dp(c, 4), dp(c, 14));
+        setBg(l, underline(c));
         return l;
     }
 
@@ -148,8 +180,7 @@ public class Ui {
     public static LinearLayout group(Context c) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
-        setBg(l, rounded(c, card, 8, stroke, 1));
-        if (Build.VERSION.SDK_INT >= 21) l.setClipToOutline(true);
+        setBg(l, underline(c));
         return l;
     }
 
@@ -159,8 +190,8 @@ public class Ui {
             View line = new View(c);
             line.setBackgroundColor(stroke);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1);
-            lp.leftMargin = dp(c, 20);
-            lp.rightMargin = dp(c, 20);
+            lp.leftMargin = dp(c, 4);
+            lp.rightMargin = dp(c, 4);
             group.addView(line, lp);
         }
         group.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -171,7 +202,7 @@ public class Ui {
         LinearLayout row = new LinearLayout(c);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(c, 20), dp(c, 14), dp(c, 20), dp(c, 14));
+        row.setPadding(dp(c, 4), dp(c, 14), dp(c, 4), dp(c, 14));
         row.setMinimumHeight(dp(c, 64));
         LinearLayout col = new LinearLayout(c);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -209,7 +240,7 @@ public class Ui {
         t.setGravity(Gravity.CENTER);
         t.setSingleLine(true);
         t.setPadding(dp(c, 18), dp(c, 11), dp(c, 18), dp(c, 11));
-        setBg(t, rounded(c, selected ? accent : card2, 6, 0, 0));
+        setBg(t, rounded(c, selected ? accent : 0, 6, stroke, selected ? 0 : 1));
         t.setOnClickListener(l);
         return t;
     }
@@ -300,12 +331,12 @@ public class Ui {
         if (style == 0) {
             fill = accent; txt = accentText;
         } else if (style == 1) {
-            fill = card2; txt = text;
+            fill = 0; txt = text; strokeC = stroke; strokeW = 1;
         } else {
             fill = 0; txt = danger; strokeC = danger; strokeW = 1;
         }
         StateListDrawable sld = new StateListDrawable();
-        sld.addState(new int[]{android.R.attr.state_pressed}, rounded(c, style == 2 ? shade(danger, 0.3f) : shade(fill, 0.85f), 6, strokeC, strokeW));
+        sld.addState(new int[]{android.R.attr.state_pressed}, rounded(c, style == 2 ? shade(danger, 0.3f) : style == 1 ? card2 : shade(fill, 0.85f), 6, strokeC, strokeW));
         sld.addState(new int[]{}, rounded(c, fill, 6, strokeC, strokeW));
         setBg(b, sld);
         b.setTextColor(txt);
@@ -322,7 +353,7 @@ public class Ui {
         e.setHintTextColor(text2);
         int p = dp(c, 16);
         e.setPadding(p, p, p, p);
-        setBg(e, rounded(c, card2, 6, stroke, 1));
+        setBg(e, rounded(c, 0, 6, stroke, 1));
         if (password) {
             e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         }
@@ -335,7 +366,7 @@ public class Ui {
         row.setOrientation(stack ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         int pad = dp(c, 4);
         row.setPadding(pad, pad, pad, pad);
-        setBg(row, rounded(c, card2, 8, 0, 0));
+        setBg(row, rounded(c, 0, 8, stroke, 1));
         for (int i = 0; i < labels.length; i++) {
             final int idx = i;
             TextView t = new TextView(c);

@@ -51,3 +51,4 @@
 - Wake commands from a computer are no longer refused when its clock is wrong
 - The Linux program no longer shows up as Windows
 - A darker, tidier home screen on the computer
+- A flat, darker look without grey boxes
