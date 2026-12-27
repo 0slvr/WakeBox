@@ -11,6 +11,7 @@ mod crypto;
 mod history;
 mod host;
 mod lan;
+mod poweroff;
 mod remote;
 mod server;
 #[cfg(windows)]

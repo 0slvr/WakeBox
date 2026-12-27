@@ -32,7 +32,7 @@ pub fn apply(ctx: &egui::Context, light: bool, accent: Color32) {
     ctx.style_mut(|s| {
         s.spacing.button_padding = vec2(12.0, 5.0);
         s.spacing.item_spacing = vec2(8.0, 7.0);
-        s.spacing.interact_size.y = 32.0;
+        s.spacing.interact_size = vec2(96.0, 32.0);
         s.spacing.icon_width = 16.0;
     });
 }
@@ -82,7 +82,12 @@ pub fn section(ui: &mut egui::Ui, title: String, add: impl FnOnce(&mut egui::Ui)
         }
         add(ui);
     });
-    ui.add_space(4.0);
+}
+
+/// The buttons under a card, starting on the side the language reads from.
+pub fn actions(ui: &mut egui::Ui, arabic: bool, add: impl FnOnce(&mut egui::Ui)) {
+    let layout = if arabic { egui::Layout::right_to_left(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) };
+    ui.allocate_ui_with_layout(vec2(ui.available_width(), 32.0), layout, add);
 }
 
 /// A full-width button. `fill` marks the main one, or a chosen one.

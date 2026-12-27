@@ -609,4 +609,8 @@
     <string name="mg_home">خانه: %1$s</string>
     <string name="mg_box">جعبه: %1$s</string>
     <string name="mg_pcs">رایانه‌های آن</string>
+    <string name="btn_shutdown">خاموش کردن کامپیوتر</string>
+    <string name="shutdown_ask">%1$s خاموش شود؟</string>
+    <string name="shutdown_ok">کامپیوتر تا ۳۰ ثانیه دیگر خاموش می‌شود</string>
+    <string name="shutdown_fail">پاسخی نیامد. WakeBox را روی کامپیوتر باز کنید و خاموش کردن از گوشی را مجاز کنید.</string>
 </resources>

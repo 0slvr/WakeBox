@@ -25,7 +25,7 @@ class Glyph extends Drawable {
     static ImageView view(Context c, int type, int color, int bg, int dp) {
         ImageView v = new ImageView(c);
         v.setImageDrawable(new Glyph(type, color));
-        if (bg != 0) Ui.setBg(v, Ui.rounded(c, bg, 14, 0, 0));
+        if (bg != 0) Ui.setBg(v, Ui.rounded(c, bg, 6, 0, 0));
         int pad = Ui.dp(c, dp * 0.22f);
         v.setPadding(pad, pad, pad, pad);
         return v;

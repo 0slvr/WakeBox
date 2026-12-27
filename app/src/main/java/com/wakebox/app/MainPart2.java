@@ -535,6 +535,23 @@ abstract class MainPart2 extends MainPart1 {
             applyPcStatus(heroState, pcUp.get(prefs.mac()));
             Ui.add(hero, heroState, 2);
         }
+        final Pc offPc = offTarget();
+        if (offPc != null) {
+            Button off = Ui.button(this, t(R.string.btn_shutdown), 2);
+            off.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    new Dlg((android.app.Activity) v.getContext())
+                            .setMessage(getString(R.string.shutdown_ask, offPc.name))
+                            .setNegativeButton(t(android.R.string.cancel), null)
+                            .setPositiveButton(t(R.string.btn_shutdown), new android.content.DialogInterface.OnClickListener() {
+                                public void onClick(android.content.DialogInterface d, int w) {
+                                    PowerOff.send(getApplicationContext(), offPc.ip, prefs.key());
+                                }
+                            }).show();
+                }
+            });
+            Ui.add(hero, off, 12);
+        }
         hintView = Ui.tv(this, t(R.string.hero_hint), 15, Ui.text2, false);
         hintView.setGravity(Gravity.CENTER);
         Ui.add(hero, hintView, 4);
@@ -851,5 +868,14 @@ abstract class MainPart2 extends MainPart1 {
             ui.removeCallbacks(autoCheck);
             ui.postDelayed(autoCheck, AUTO_MS);
         }
+    }
+
+    /** The chosen computer, when it can be shut down from here: same network and linked to a box. */
+    private Pc offTarget() {
+        if (prefs.key().length() == 0) return null;
+        for (Pc p : prefs.pcs()) {
+            if (p.mac.equals(prefs.mac())) return NetTest.isIp(p.ip) && Discover.sameLan(p.ip) ? p : null;
+        }
+        return null;
     }
 }

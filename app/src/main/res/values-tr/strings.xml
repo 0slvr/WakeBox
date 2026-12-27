@@ -609,4 +609,8 @@
     <string name="mg_home">Ev: %1$s</string>
     <string name="mg_box">Kutu: %1$s</string>
     <string name="mg_pcs">Bilgisayarları</string>
+    <string name="btn_shutdown">Bilgisayarı kapat</string>
+    <string name="shutdown_ask">%1$s kapatılsın mı?</string>
+    <string name="shutdown_ok">Bilgisayar 30 saniye içinde kapanacak</string>
+    <string name="shutdown_fail">Yanıt yok. Bilgisayarda WakeBox’ı açın ve telefondan kapatmaya izin verin.</string>
 </resources>

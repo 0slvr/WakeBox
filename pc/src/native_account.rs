@@ -147,7 +147,7 @@ impl App {
                 }
                 let mut changed = ui.checkbox(&mut self.light, tr(ar, "المظهر الفاتح", "Light theme")).changed();
                 changed |= ui.checkbox(&mut self.advanced, tr(ar, "الوضع المتقدم", "Advanced mode")).changed();
-                ui.horizontal(|ui| {
+                theme::actions(ui, ar, |ui| {
                     for (i, (r, g, b)) in COLORS.iter().enumerate() {
                         let mark = egui::RichText::new(if self.color == i { "✔" } else { "" }).color(egui::Color32::WHITE);
                         if ui.add_sized([28.0, 28.0], egui::Button::new(mark).fill(egui::Color32::from_rgb(*r, *g, *b))).clicked() {
@@ -157,7 +157,7 @@ impl App {
                     }
                 });
                 ui.label(tr(ar, "حجم العرض", "Screen size"));
-                ui.horizontal(|ui| {
+                theme::actions(ui, ar, |ui| {
                     for (label, step) in [("−", -0.1f32), ("+", 0.1)] {
                         if ui.add_sized([32.0, 32.0], egui::Button::new(label)).clicked() {
                             ui.ctx().set_zoom_factor((ui.ctx().zoom_factor() + step).clamp(0.5, 2.5));
@@ -167,6 +167,12 @@ impl App {
                 });
                 if changed {
                     self.save_look(ui.ctx());
+                }
+            });
+            theme::section(ui, tr(ar, "إطفاء الكمبيوتر", "Shutting down"), |ui| {
+                let mut off = crate::poweroff::allowed();
+                if ui.checkbox(&mut off, tr(ar, "السماح بالإطفاء من الهاتف", "Let my phone shut this computer down")).changed() {
+                    crate::poweroff::allow(off);
                 }
             });
             theme::section(ui, tr(ar, "التشغيل", "Startup"), |ui| {

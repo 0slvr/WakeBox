@@ -571,4 +571,8 @@
     <string name="power_help">Repeated cuts can leave a PC stuck on a BIOS or Windows warning screen. The app cannot see that screen.\n\n1. Best protection: put the PC on a UPS.\n2. In BIOS, set Restore on AC Power Loss to Power Off.\n3. In BIOS, turn off Wait for F1 If Error (if you have it).\n4. After a cut, wait until the power is stable before waking the PC.\n5. If Windows keeps opening the repair screen, check the disk first and ask someone experienced.</string>
     <string name="died_off">The PC started, then turned off (shutdown, crash or restart)</string>
     <string name="died_cut">The PC started, then the power was probably cut</string>
+    <string name="btn_shutdown">Shut down computer</string>
+    <string name="shutdown_ask">Shut down %1$s?</string>
+    <string name="shutdown_ok">The computer will shut down in 30 seconds</string>
+    <string name="shutdown_fail">No answer. Open WakeBox on the computer and allow shutting down from the phone.</string>
 </resources>

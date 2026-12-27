@@ -24,7 +24,7 @@ class Sheet {
         body.setOrientation(LinearLayout.VERTICAL);
         int pad = Ui.dp(c, 16);
         body.setPadding(pad, Ui.dp(c, 10), pad, Ui.dp(c, 24));
-        Ui.setBg(body, Ui.rounded(c, Ui.bg, 28, Ui.stroke, 1));
+        Ui.setBg(body, Ui.rounded(c, Ui.bg, 8, Ui.stroke, 1));
         View handle = new View(c);
         Ui.setBg(handle, Ui.rounded(c, Ui.stroke, 3, 0, 0));
         LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(Ui.dp(c, 40), Ui.dp(c, 5));

@@ -162,7 +162,7 @@ impl eframe::App for App {
             self.save_look(ctx);
         }
         egui::CentralPanel::default().show(ctx, |ui| {
-            let width = ui.available_width().min(if self.tab == 0 { 560.0 } else { 560.0 });
+            let width = ui.available_width().min(560.0);
             ui.vertical_centered(|ui| {
                 ui.allocate_ui_with_layout(egui::vec2(width, ui.available_height()), egui::Layout::top_down(egui::Align::Center), |ui| {
                     ui.set_width(width);
@@ -390,14 +390,14 @@ impl App {
     }
 
     fn computers(&mut self, ui: &mut egui::Ui, list: &[Value], action: &str, answer: &Value, arabic: bool) {
-        egui::ScrollArea::vertical().show(ui, |ui| {
+        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             for p in list {
                 let get = |k: &str| p[k].as_str().unwrap_or("").to_string();
                 let mac = get("mac");
                 theme::card(ui, |ui| {
                     ui.label(ar(&get("name")));
                     ui.label(format!("{mac}  {}", get("ip")));
-                    ui.horizontal(|ui| {
+                    theme::actions(ui, arabic, |ui| {
                         if ui.button(tr(arabic, "تعديل", "Edit")).clicked() {
                             (self.name, self.mac, self.ip, self.editing) = (get("name"), mac.clone(), get("ip"), mac.clone());
                         }
@@ -458,7 +458,7 @@ impl App {
         }
         let names = [("الأحد", "Sun"), ("الاثنين", "Mon"), ("الثلاثاء", "Tue"), ("الأربعاء", "Wed"), ("الخميس", "Thu"), ("الجمعة", "Fri"), ("السبت", "Sat")];
         let name_of = |mac: &str| list.iter().find(|p| p["mac"] == mac).and_then(|p| p["name"].as_str()).map(ar).unwrap_or_else(|| mac.to_string());
-        egui::ScrollArea::vertical().show(ui, |ui| {
+        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             for x in s["sched"].as_array().into_iter().flatten() {
                 let item = x["item"].as_str().unwrap_or("").to_string();
                 let mac = x["mac"].as_str().unwrap_or("");
@@ -468,7 +468,7 @@ impl App {
                     ui.label(format!("{}  {}", x["time"].as_str().unwrap_or(""), name_of(mac)));
                     let days: Vec<String> = (0..7).filter(|i| mask & (1 << i) != 0).map(|i| tr(arabic, names[i].0, names[i].1)).collect();
                     ui.label(days.join("  "));
-                    ui.horizontal(|ui| {
+                    theme::actions(ui, arabic, |ui| {
                         let flip = if on { tr(arabic, "إيقاف", "Turn off") } else { tr(arabic, "تفعيل", "Turn on") };
                         if ui.button(flip).clicked() {
                             self.ask(ui.ctx(), json!({"action": "toggle", "item": item}));
@@ -518,7 +518,7 @@ impl App {
         if self.confirmed(ui, "history", arabic) {
             self.ask(ui.ctx(), json!({"action": "clearhist"}));
         }
-        egui::ScrollArea::vertical().show(ui, |ui| {
+        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             for e in s["hist"].as_array().into_iter().flatten() {
                 let code = e["code"].as_str().unwrap_or("");
                 let known = step(code, arabic);
@@ -543,7 +543,7 @@ impl App {
             ("تأكد من عنوان MAC", "Check the MAC address"),
             ("ثبّت عنوان IP من الراوتر", "Give it a fixed IP in the router"),
         ];
-        egui::ScrollArea::vertical().show(ui, |ui| {
+        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             let accent = self.accent();
             for (i, (a, e)) in steps.iter().enumerate() {
                 let mark = if self.done[i] { "✔  " } else { "" };

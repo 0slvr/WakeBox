@@ -21,7 +21,7 @@ import android.widget.TextView;
 /** Colours and small view factories for the modern look (dark by default). */
 public class Ui {
     public static boolean dark = true;
-    public static final int[] ACCENTS = {0xFF2DD4BF, 0xFF60A5FA, 0xFFA78BFA, 0xFFF472B6, 0xFFFB923C, 0xFFFACC15, 0xFF4ADE80, 0xFFF87171};
+    public static final int[] ACCENTS = {0xFF60CDFF, 0xFF60A5FA, 0xFFA78BFA, 0xFFF472B6, 0xFFFB923C, 0xFFFACC15, 0xFF4ADE80, 0xFFF87171};
     public static int bg, card, card2, text, text2, accent, accentText, danger, warn, ok, stroke;
 
     /** Edge-to-edge (forced from targetSdk 35): keeps this view's content clear of the system bars and cutouts. */
@@ -62,19 +62,19 @@ public class Ui {
             dark = true;
         }
         if (dark) {
-            bg = 0xFF0C1016; card = 0xFF161B24; card2 = 0xFF202633;
-            text = 0xFFE8EAF0; text2 = 0xFF9AA3B2;
-            accent = 0xFF2DD4BF; accentText = 0xFF06201C;
-            danger = 0xFFFF6B6B; warn = 0xFFFFB454; ok = 0xFF4ADE80; stroke = 0xFF262D3A;
+            bg = 0xFF202020; card = 0xFF2B2B2B; card2 = 0xFF373737;
+            text = 0xFFF0F0F0; text2 = 0xFFC5C5C5;
+            accent = 0xFF60CDFF; accentText = 0xFF00131F;
+            danger = 0xFFFF6B6B; warn = 0xFFFFB454; ok = 0xFF4ADE80; stroke = 0xFF424242;
         } else {
-            bg = 0xFFF4F6FA; card = 0xFFFFFFFF; card2 = 0xFFEEF1F6;
-            text = 0xFF151A22; text2 = 0xFF5B6575;
-            accent = 0xFF0F9F8A; accentText = 0xFFFFFFFF;
-            danger = 0xFFD93F3F; warn = 0xFFC77700; ok = 0xFF1E9E52; stroke = 0xFFDDE2EA;
+            bg = 0xFFF3F3F3; card = 0xFFFFFFFF; card2 = 0xFFEAEAEA;
+            text = 0xFF1B1B1B; text2 = 0xFF5D5D5D;
+            accent = 0xFF005FB8; accentText = 0xFFFFFFFF;
+            danger = 0xFFD93F3F; warn = 0xFFC77700; ok = 0xFF1E9E52; stroke = 0xFFDEDEDE;
         }
         int ai = new Prefs(c).accent();
         if (ai < 0 || ai >= ACCENTS.length) ai = 0;
-        accent = dark ? ACCENTS[ai] : shade(ACCENTS[ai], 0.72f);
+        accent = dark ? ACCENTS[ai] : ai == 0 ? 0xFF005FB8 : shade(ACCENTS[ai], 0.72f);
         double lum = (0.299 * Color.red(accent) + 0.587 * Color.green(accent) + 0.114 * Color.blue(accent)) / 255.0;
         accentText = lum > 0.55 ? 0xFF10141A : 0xFFFFFFFF;
     }
@@ -115,7 +115,7 @@ public class Ui {
         l.setOrientation(LinearLayout.VERTICAL);
         int p = dp(c, 20);
         l.setPadding(p, p, p, p);
-        setBg(l, rounded(c, card, 24, stroke, 1));
+        setBg(l, rounded(c, card, 8, stroke, 1));
         return l;
     }
 
@@ -139,7 +139,7 @@ public class Ui {
     public static LinearLayout group(Context c) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
-        setBg(l, rounded(c, card, 24, stroke, 1));
+        setBg(l, rounded(c, card, 8, stroke, 1));
         if (Build.VERSION.SDK_INT >= 21) l.setClipToOutline(true);
         return l;
     }
@@ -200,7 +200,7 @@ public class Ui {
         t.setGravity(Gravity.CENTER);
         t.setSingleLine(true);
         t.setPadding(dp(c, 18), dp(c, 11), dp(c, 18), dp(c, 11));
-        setBg(t, rounded(c, selected ? accent : card2, 24, 0, 0));
+        setBg(t, rounded(c, selected ? accent : card2, 6, 0, 0));
         t.setOnClickListener(l);
         return t;
     }
@@ -217,7 +217,7 @@ public class Ui {
                 final int idx = r * perRow + k;
                 FrameLayout cell = new FrameLayout(c);
                 if (idx < ACCENTS.length) {
-                    int col = dark ? ACCENTS[idx] : shade(ACCENTS[idx], 0.72f);
+                    int col = dark ? ACCENTS[idx] : idx == 0 ? 0xFF005FB8 : shade(ACCENTS[idx], 0.72f);
                     TextView d = new TextView(c);
                     d.setGravity(Gravity.CENTER);
                     d.setTextSize(18);
@@ -284,8 +284,8 @@ public class Ui {
         b.setAllCaps(false);
         b.setTextSize(16);
         b.setTypeface(Typeface.DEFAULT_BOLD);
-        b.setMinHeight(dp(c, 54));
-        b.setMinimumHeight(dp(c, 54));
+        b.setMinHeight(dp(c, 48));
+        b.setMinimumHeight(dp(c, 48));
         b.setPadding(dp(c, 14), 0, dp(c, 14), 0);
         int fill, txt, strokeC = 0, strokeW = 0;
         if (style == 0) {
@@ -296,8 +296,8 @@ public class Ui {
             fill = 0; txt = danger; strokeC = danger; strokeW = 1;
         }
         StateListDrawable sld = new StateListDrawable();
-        sld.addState(new int[]{android.R.attr.state_pressed}, rounded(c, style == 2 ? shade(danger, 0.3f) : shade(fill, 0.85f), 27, strokeC, strokeW));
-        sld.addState(new int[]{}, rounded(c, fill, 27, strokeC, strokeW));
+        sld.addState(new int[]{android.R.attr.state_pressed}, rounded(c, style == 2 ? shade(danger, 0.3f) : shade(fill, 0.85f), 6, strokeC, strokeW));
+        sld.addState(new int[]{}, rounded(c, fill, 6, strokeC, strokeW));
         setBg(b, sld);
         b.setTextColor(txt);
         if (Build.VERSION.SDK_INT >= 21) b.setStateListAnimator(null);
@@ -313,7 +313,7 @@ public class Ui {
         e.setHintTextColor(text2);
         int p = dp(c, 16);
         e.setPadding(p, p, p, p);
-        setBg(e, rounded(c, card2, 16, stroke, 1));
+        setBg(e, rounded(c, card2, 6, stroke, 1));
         if (password) {
             e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         }
@@ -326,7 +326,7 @@ public class Ui {
         row.setOrientation(stack ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         int pad = dp(c, 4);
         row.setPadding(pad, pad, pad, pad);
-        setBg(row, rounded(c, card2, 18, 0, 0));
+        setBg(row, rounded(c, card2, 8, 0, 0));
         for (int i = 0; i < labels.length; i++) {
             final int idx = i;
             TextView t = new TextView(c);
@@ -352,7 +352,7 @@ public class Ui {
         for (int i = 0; i < row.getChildCount(); i++) {
             TextView t = (TextView) row.getChildAt(i);
             if (i == sel) {
-                setBg(t, rounded(c, accent, 14, 0, 0));
+                setBg(t, rounded(c, accent, 6, 0, 0));
                 t.setTextColor(accentText);
                 t.setTypeface(Typeface.DEFAULT_BOLD);
             } else {

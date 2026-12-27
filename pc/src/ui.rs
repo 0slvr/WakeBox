@@ -92,6 +92,7 @@ pub fn serve(show: bool) {
     }
     let _ = std::fs::write(&token_file, &token);
     host::load_log();
+    crate::poweroff::start();
     let saved = Config::load();
     let app = Arc::new(App {
         cfg: Arc::new(Mutex::new(saved.unwrap_or_default())),
