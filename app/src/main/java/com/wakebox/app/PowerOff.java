@@ -13,7 +13,7 @@ import java.net.InetAddress;
 class PowerOff {
     private static final int PORT = 47616;
 
-    static void send(final Context c, final String ip, final String key) {
+    static void send(final Context c, final String ip, final String mac, final String key) {
         new Thread(new Runnable() {
             public void run() {
                 boolean ok = false;
@@ -42,6 +42,10 @@ class PowerOff {
                 final int text = ok ? R.string.shutdown_ok : R.string.shutdown_fail;
                 new Handler(Looper.getMainLooper()).post(new Runnable() {
                     public void run() {
+                        if (text == R.string.shutdown_ok && MainBase.current != null) {
+                            MainBase.current.pcUp.put(mac, Integer.valueOf(2));   // the button wakes again
+                            MainBase.current.refreshHero();
+                        }
                         // the reason for a failure is too long for a toast
                         if (text == R.string.shutdown_fail && MainBase.current != null && !MainBase.current.isFinishing()) {
                             new Dlg(MainBase.current).setMessage(c.getString(text))

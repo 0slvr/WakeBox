@@ -613,4 +613,5 @@
     <string name="shutdown_ask">%1$s kapatılsın mı?</string>
     <string name="shutdown_ok">Bilgisayar kapanıyor</string>
     <string name="shutdown_fail">Yanıt yok. Bilgisayarda WakeBox’ta Yardım’ı açın, telefondan kapatmayı etkinleştirin ve Windows’u ayarla’ya basın.</string>
+    <string name="hero_off_hint">Bilgisayar açık. Kapatmak için basın</string>
 </resources>

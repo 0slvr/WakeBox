@@ -50,3 +50,4 @@
 - A computer signing in no longer acts as a second home box next to the one you already have
 - Wake commands from a computer are no longer refused when its clock is wrong
 - The Linux program no longer shows up as Windows
+- A darker, tidier home screen on the computer

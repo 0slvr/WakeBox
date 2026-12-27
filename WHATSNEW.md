@@ -8,3 +8,4 @@
 
 - Darker fading background
 - Clearer help when shutting down fails
+- One button wakes the computer, or shuts it down when it is on

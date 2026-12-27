@@ -332,7 +332,9 @@ abstract class MainPart2 extends MainPart1 {
 
     void refreshHero() {
         if (power != null) {
-            power.setStyle(heroColor(), Ui.accentText);
+            boolean off = canShutDown() != null;
+            power.setStyle(off ? Ui.danger : heroColor(), off ? 0xFFFFFFFF : Ui.accentText);
+            power.setContentDescription(t(off ? R.string.btn_shutdown : R.string.hero_hint));
             power.setBusy(sending);
         }
         if (chain != null) {
@@ -344,7 +346,7 @@ abstract class MainPart2 extends MainPart1 {
             if (sending) h = stepState[3] == 1 ? t(R.string.hero_waiting_pc) : t(R.string.hero_sending);
             else if (boxState == Waker.PING_OFFLINE) h = t(R.string.hero_hint_offline);
             else if (boxState == Waker.PING_NO_NET) h = t(Waker.serverRefused ? R.string.title_server : R.string.hero_hint_nonet);
-            else if (pcUp.get(prefs.mac()) != null && pcUp.get(prefs.mac()) == 1) h = t(R.string.hero_pc_on);
+            else if (pcUp.get(prefs.mac()) != null && pcUp.get(prefs.mac()) == 1) h = t(canShutDown() != null ? R.string.hero_off_hint : R.string.hero_pc_on);
             else if (adv() && prefs.pcCount() > 1) h = t(R.string.hero_hint_pc, prefs.pcName());
             else h = t(R.string.hero_hint);
             hintView.setText(h);
@@ -521,7 +523,20 @@ abstract class MainPart2 extends MainPart1 {
         power.setContentDescription(t(R.string.hero_hint));
         power.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                sendWake();
+                // one button: shuts down a computer that is on, wakes it otherwise
+                final Pc offPc = canShutDown();
+                if (offPc == null) {
+                    sendWake();
+                    return;
+                }
+                new Dlg(MainPart2.this)
+                        .setMessage(getString(R.string.shutdown_ask, offPc.name))
+                        .setNegativeButton(t(android.R.string.cancel), null)
+                        .setPositiveButton(t(R.string.btn_shutdown), new android.content.DialogInterface.OnClickListener() {
+                            public void onClick(android.content.DialogInterface d, int w) {
+                                PowerOff.send(getApplicationContext(), offPc.ip, offPc.mac, prefs.key());
+                            }
+                        }).show();
             }
         });
 
@@ -538,24 +553,6 @@ abstract class MainPart2 extends MainPart1 {
         hintView = Ui.tv(this, t(R.string.hero_hint), 15, Ui.text2, false);
         hintView.setGravity(Gravity.CENTER);
         Ui.add(hero, hintView, 4);
-        final Pc offPc = offTarget();
-        if (offPc != null) {
-            Button off = Ui.button(this, t(R.string.btn_shutdown), 1);
-            off.setTextColor(Ui.danger);
-            off.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    new Dlg((android.app.Activity) v.getContext())
-                            .setMessage(getString(R.string.shutdown_ask, offPc.name))
-                            .setNegativeButton(t(android.R.string.cancel), null)
-                            .setPositiveButton(t(R.string.btn_shutdown), new android.content.DialogInterface.OnClickListener() {
-                                public void onClick(android.content.DialogInterface d, int w) {
-                                    PowerOff.send(getApplicationContext(), offPc.ip, prefs.key());
-                                }
-                            }).show();
-                }
-            });
-            Ui.add(hero, off, 16);
-        }
 
         chain = new ChainView(this);
         chain.setLabels(t(R.string.chain_phone), t(R.string.chain_box), t(R.string.chain_pc),
@@ -869,6 +866,11 @@ abstract class MainPart2 extends MainPart1 {
             ui.removeCallbacks(autoCheck);
             ui.postDelayed(autoCheck, AUTO_MS);
         }
+    }
+
+    private Pc canShutDown() {
+        Integer up = pcUp.get(prefs.mac());
+        return !sending && up != null && up == 1 ? offTarget() : null;
     }
 
     /** The chosen computer, when it can be shut down from here: same network and linked to a box. */

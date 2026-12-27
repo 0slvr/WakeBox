@@ -11,7 +11,7 @@ pub fn apply(ctx: &egui::Context, light: bool, accent: Color32) {
     let (bg, card, soft, line, text) = if light {
         (rgb(243, 243, 243), rgb(255, 255, 255), rgb(234, 234, 234), rgb(222, 222, 222), rgb(27, 27, 27))
     } else {
-        (rgb(32, 32, 32), rgb(43, 43, 43), rgb(55, 55, 55), rgb(66, 66, 66), rgb(240, 240, 240))
+        (rgb(14, 14, 14), rgb(18, 18, 18), rgb(27, 27, 27), rgb(34, 34, 34), rgb(240, 240, 240))
     };
     v.panel_fill = bg;
     v.window_fill = card;
@@ -22,10 +22,17 @@ pub fn apply(ctx: &egui::Context, light: bool, accent: Color32) {
     v.selection.stroke = Stroke::new(1.0, accent);
     v.hyperlink_color = accent;
     for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
-        w.rounding = Rounding::same(6.0);
+        w.rounding = Rounding::same(8.0);
         w.bg_fill = soft;
         w.weak_bg_fill = soft;
         w.bg_stroke = Stroke::new(1.0, line);
+    }
+    // flat: buttons are an outline on the background, tinted under the pointer
+    for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive] {
+        w.weak_bg_fill = Color32::TRANSPARENT;
+    }
+    for w in [&mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
+        w.weak_bg_fill = accent.gamma_multiply(0.16);
     }
     v.widgets.hovered.bg_stroke = Stroke::new(1.5, accent);
     ctx.set_visuals(v);
@@ -38,26 +45,27 @@ pub fn apply(ctx: &egui::Context, light: bool, accent: Color32) {
 }
 
 pub fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
-    let v = ui.visuals();
-    egui::Frame::none()
-        .fill(v.window_fill)
-        .stroke(v.widgets.noninteractive.bg_stroke)
-        .rounding(8.0)
-        .inner_margin(12.0)
+    let out = egui::Frame::none()
+        .inner_margin(egui::Margin::symmetric(4.0, 10.0))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             add(ui)
-        })
-        .inner
+        });
+    let line = ui.visuals().widgets.noninteractive.bg_stroke;
+    let r = out.response.rect;
+    ui.painter().hline(r.x_range(), r.bottom(), line);
+    out.inner
 }
 
 /// A card that is pressed as a whole, with a title, a line under it and an arrow.
 pub fn row(ui: &mut egui::Ui, title: &str, sub: &str, arabic: bool) -> bool {
     let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), 52.0), Sense::click());
     let v = ui.visuals().clone();
-    let stroke = if r.hovered() || r.has_focus() { v.widgets.hovered.bg_stroke } else { v.widgets.noninteractive.bg_stroke };
     let p = ui.painter();
-    p.rect(rect, Rounding::same(8.0), v.window_fill, stroke);
+    if r.hovered() || r.has_focus() {
+        p.rect_filled(rect, Rounding::same(8.0), v.widgets.hovered.weak_bg_fill);
+    }
+    p.hline(rect.x_range(), rect.bottom(), v.widgets.noninteractive.bg_stroke);
     let text = v.override_text_color.unwrap_or(Color32::GRAY);
     let (start, end, near, far, arrow) = if arabic {
         (rect.right() - 20.0, rect.left() + 20.0, Align2::RIGHT_CENTER, Align2::LEFT_CENTER, "‹")
@@ -77,7 +85,7 @@ pub fn row(ui: &mut egui::Ui, title: &str, sub: &str, arabic: bool) -> bool {
 /// The screen fades to near black at the bottom, like the phone app.
 pub fn backdrop(ui: &egui::Ui, light: bool) {
     let rect = ui.ctx().screen_rect();
-    let (top, bottom) = if light { (Color32::from_rgb(243, 243, 243), Color32::from_rgb(228, 228, 228)) } else { (Color32::from_rgb(32, 32, 32), Color32::from_rgb(5, 5, 5)) };
+    let (top, bottom) = if light { (Color32::from_rgb(243, 243, 243), Color32::from_rgb(228, 228, 228)) } else { (Color32::from_rgb(16, 16, 16), Color32::from_rgb(2, 2, 2)) };
     let mut mesh = egui::Mesh::default();
     for (pos, color) in [(rect.left_top(), top), (rect.right_top(), top), (rect.left_bottom(), bottom), (rect.right_bottom(), bottom)] {
         mesh.colored_vertex(pos, color);

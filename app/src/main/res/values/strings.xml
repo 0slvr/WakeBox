@@ -575,4 +575,5 @@
     <string name="shutdown_ask">Shut down %1$s?</string>
     <string name="shutdown_ok">The computer is shutting down</string>
     <string name="shutdown_fail">No answer. On the computer, open WakeBox, then Help, turn on shutting down from the phone and press Set up Windows.</string>
+    <string name="hero_off_hint">The PC is on. Press to shut it down</string>
 </resources>

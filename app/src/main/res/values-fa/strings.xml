@@ -613,4 +613,5 @@
     <string name="shutdown_ask">%1$s خاموش شود؟</string>
     <string name="shutdown_ok">کامپیوتر در حال خاموش شدن است</string>
     <string name="shutdown_fail">پاسخی نیامد. در کامپیوتر WakeBox و سپس راهنما را باز کنید، خاموش کردن از گوشی را فعال کنید و تنظیم ویندوز را بزنید.</string>
+    <string name="hero_off_hint">کامپیوتر روشن است. برای خاموش کردن بزنید</string>
 </resources>

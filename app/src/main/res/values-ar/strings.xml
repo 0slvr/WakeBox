@@ -567,4 +567,5 @@
     <string name="shutdown_ask">إطفاء %1$s؟</string>
     <string name="shutdown_ok">يتم الآن إطفاء الكمبيوتر</string>
     <string name="shutdown_fail">لا يوجد رد. على الكمبيوتر افتح WakeBox ثم المساعدة، وفعّل الإطفاء من الهاتف واضغط تجهيز ويندوز.</string>
+    <string name="hero_off_hint">الكمبيوتر يعمل. اضغط لإطفائه</string>
 </resources>
