@@ -1,3 +1,7 @@
+👍 Improved
+
+- The Windows window now looks like the phone app, with a round power button, cards and a menu
+
 ✨ New
 
 - A new main window
