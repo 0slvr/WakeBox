@@ -4,6 +4,7 @@
 
 👍 Improved
 
+- The computer program is now for Windows only; the Linux version gets no more updates
 - A new look like Windows 11
 
 - Darker fading background

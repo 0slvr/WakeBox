@@ -386,8 +386,8 @@ fn wait_for_code(listener: &TcpListener, state: &str) -> Result<String, String> 
             let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
             continue;
         }
-        let page = "<meta charset=utf-8><body style='font:20px sans-serif;text-align:center;padding:60px'>ارجع لبرنامج WakeBox<br>Go back to WakeBox";
-        let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{page}", page.len());
+        let text = "ارجع لبرنامج WakeBox\nGo back to WakeBox";
+        let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{text}", text.len());
         return get("code").ok_or_else(|| get("error").unwrap_or_else(|| "ERROR".into()));
     }
     Err("timeout".into())

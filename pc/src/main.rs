@@ -14,21 +14,14 @@ mod lan;
 mod poweroff;
 mod remote;
 mod server;
-#[cfg(windows)]
 mod tray;
-#[cfg(windows)]
 mod native;
-#[cfg(windows)]
 mod native_account;
-#[cfg(windows)]
 mod theme;
 mod ui;
 mod update;
 mod watch;
-#[cfg(windows)]
 mod winsetup;
-#[cfg(windows)]
-mod window;
 
 use config::{NTFY, RTDB};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -137,35 +130,16 @@ mod tests {
 
 pub fn autostart(on: bool) -> std::io::Result<()> {
     let exe = std::env::current_exe()?;
-    if cfg!(windows) {
-        let key = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
-        let mut c = lan::command("reg");
-        if on {
-            c.args(["add", key, "/v", "WakeBox", "/f", "/d"]).arg(format!("\"{}\" run", exe.display()));
-        } else {
-            c.args(["delete", key, "/v", "WakeBox", "/f"]);
-        }
-        // deleting fails when it was never added, which is fine
-        if !c.status()?.success() && on {
-            return Err(std::io::Error::new(std::io::ErrorKind::Other, "reg failed"));
-        }
+    let key = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+    let mut c = lan::command("reg");
+    if on {
+        c.args(["add", key, "/v", "WakeBox", "/f", "/d"]).arg(format!("\"{}\" run", exe.display()));
     } else {
-        let dir = std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config/systemd/user");
-        let unit = dir.join("wakebox.service");
-        let systemctl = |a: &[&str]| std::process::Command::new("systemctl").arg("--user").args(a).status();
-        if on {
-            std::fs::create_dir_all(&dir)?;
-            std::fs::write(&unit, format!("[Unit]\nDescription=WakeBox\n\n[Service]\nExecStart=\"{}\" run\nRestart=on-failure\n\n[Install]\nWantedBy=default.target\n", exe.display()))?;
-            systemctl(&["daemon-reload"])?;
-            systemctl(&["enable", "wakebox"])?;
-        } else {
-            // no --now: that would stop this very program in the middle of signing out
-            systemctl(&["disable", "wakebox"])?;
-            match std::fs::remove_file(unit) {
-                Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
-                _ => {}
-            }
-        }
+        c.args(["delete", key, "/v", "WakeBox", "/f"]);
+    }
+    // deleting fails when it was never added, which is fine
+    if !c.status()?.success() && on {
+        return Err(std::io::Error::new(std::io::ErrorKind::Other, "reg failed"));
     }
     Ok(())
 }
@@ -174,24 +148,26 @@ const HELP: &str = "wakebox-pc                open WakeBox
 wakebox-pc run            run in the background without opening the window
 wakebox-pc autostart      start with this computer (autostart-off to stop)";
 
+#[link(name = "user32")]
+extern "system" {
+    fn MessageBoxW(window: isize, text: *const u16, title: *const u16, flags: u32) -> i32;
+}
+
+/// A plain Windows message box, for when our own window cannot be shown.
+fn message(text: &str) {
+    let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
+    let (text, title) = (wide(text), wide("WakeBox"));
+    // SAFETY: both strings end with a zero and live until the call returns
+    unsafe { MessageBoxW(0, text.as_ptr(), title.as_ptr(), 0x10) };
+}
+
 fn main() {
     match std::env::args().nth(1).as_deref() {
         None => ui::serve(true),
         Some("run") => ui::serve(false),
-        #[cfg(windows)]
-        Some("native") => {
-            // the old page stays as a way out until the new window has proved itself
+                Some("native") => {
             if !native::show() {
-                if let Some(url) = std::env::args().nth(2) {
-                    ui::open_browser(&url);
-                }
-            }
-        }
-        #[cfg(windows)]
-        Some("window") => {
-            let url = std::env::args().nth(2).unwrap_or_default();
-            if window::show(&url).is_err() {
-                ui::open_browser(&url); // no WebView2 on this computer
+                message("WakeBox could not open its window.\nتعذر فتح نافذة WakeBox.");
             }
         }
         // started by the updater: give the old program time to close

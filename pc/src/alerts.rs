@@ -43,19 +43,12 @@ pub fn start(cfg: Shared) {
 
 /// A system notification using what the system already has, so no extra library.
 fn notify(text: &str) {
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        let script = format!(
-            "Add-Type -AssemblyName System.Windows.Forms,System.Drawing;\
-             $n=New-Object System.Windows.Forms.NotifyIcon;$n.Icon=[System.Drawing.SystemIcons]::Information;\
-             $n.Visible=$true;$n.ShowBalloonTip(10000,'WakeBox','{text}','Info');Start-Sleep 10;$n.Dispose()"
-        );
-        // 0x08000000: no console window
-        let _ = Command::new("powershell").args(["-NoProfile", "-Command", &script]).creation_flags(0x0800_0000).spawn();
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = Command::new("notify-send").args(["WakeBox", text]).spawn();
-    }
+    use std::os::windows::process::CommandExt;
+    let script = format!(
+        "Add-Type -AssemblyName System.Windows.Forms,System.Drawing;\
+         $n=New-Object System.Windows.Forms.NotifyIcon;$n.Icon=[System.Drawing.SystemIcons]::Information;\
+         $n.Visible=$true;$n.ShowBalloonTip(10000,'WakeBox','{text}','Info');Start-Sleep 10;$n.Dispose()"
+    );
+    // 0x08000000: no console window
+    let _ = Command::new("powershell").args(["-NoProfile", "-Command", &script]).creation_flags(0x0800_0000).spawn();
 }

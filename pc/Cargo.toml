@@ -16,11 +16,8 @@ base64 = "0.22"
 rand = "0.8"
 chrono = "0.4"
 if-addrs = "0.13"
-qrcode = { version = "0.14", default-features = false, features = ["svg"] }
-
-[target.'cfg(windows)'.dependencies]
+qrcode = { version = "0.14", default-features = false }
 tao = "0.30"
-wry = "~0.47"
 tray-icon = "0.19"
 eframe = "=0.29.1"
 ar-reshaper = "1.1"

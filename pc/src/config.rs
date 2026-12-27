@@ -35,10 +35,7 @@ pub struct Config {
 }
 
 pub fn path() -> PathBuf {
-    let base = std::env::var_os("APPDATA")
-        .or_else(|| std::env::var_os("XDG_CONFIG_HOME"))
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config"));
+    let base = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_default();
     base.join("WakeBox").join("box.json")
 }
 
@@ -110,11 +107,6 @@ impl Config {
         let tmp = p.with_extension("tmp");
         let mut o = std::fs::OpenOptions::new();
         o.write(true).create(true).truncate(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            o.mode(0o600);
-        }
         let mut f = o.open(&tmp)?;
         f.write_all(v.to_string().as_bytes())?;
         f.sync_all()?;

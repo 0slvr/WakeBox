@@ -175,7 +175,7 @@ fn from_here(cfg: &Shared, mac: &str, gen: u64) -> &'static str {
 fn through_box(cfg: &Shared, mac: &str, ip: &str, gen: u64) -> &'static str {
     let id = new_id();
     let stop = Arc::new(AtomicBool::new(false));
-    let device = if cfg!(windows) { "Windows" } else { "Linux" };
+    let device = "Windows";
     let body = format!("WAKE|{mac}|{id}|{ip}|{device}");
     let wanted = vec![format!("ACK|{id}|"), format!("PC|{id}|"), format!("PX|{id}|")];
     let Some(rx) = ask(cfg, &body, wanted, &stop) else { return "nonet" };

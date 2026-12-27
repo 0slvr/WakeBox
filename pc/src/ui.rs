@@ -1,4 +1,4 @@
-//! The window: a small web page served only to this computer.
+//! The running program: keeps the box going and answers its own window, on this computer only.
 use crate::config::{self, Config};
 use crate::host::{self, Shared};
 use crate::backup;
@@ -13,37 +13,28 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 const ADDR: &str = "127.0.0.1:47615";
-const PAGE: &str = include_str!("page.html");
 
 struct App {
     cfg: Shared,
     token: String,
-    /// QR picture of the current invite code.
-    qr: Arc<Mutex<(String, String)>>,
+    /// The current invite code (the window draws its QR picture).
+    qr: Arc<Mutex<String>>,
     inviting: Arc<AtomicBool>,
 }
 
+/// Opens a web address (the Google sign-in) in the default browser.
 pub fn open_browser(url: &str) {
-    let res = if cfg!(windows) {
-        lan::command("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn()
-    } else {
-        lan::command("xdg-open").arg(url).spawn()
-    };
-    if res.is_err() {
-        println!("Open this in your browser: {url}");
+    if let Err(e) = lan::command("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn() {
+        host::log(&format!("could not open the browser ({e})"));
     }
 }
 
-/// Its own window on Windows, the browser elsewhere.
-fn open_window(token: &str) {
-    let url = format!("http://{ADDR}/?t={token}");
-    if cfg!(windows) {
-        let started = std::env::current_exe().and_then(|exe| std::process::Command::new(exe).args(["native", &url]).spawn());
-        if started.is_ok() {
-            return;
-        }
+/// The window is a separate process, so closing it leaves the box running.
+fn open_window() {
+    let started = std::env::current_exe().and_then(|exe| std::process::Command::new(exe).arg("native").spawn());
+    if let Err(e) = started {
+        host::log(&format!("could not open the window ({e})"));
     }
-    open_browser(&url);
 }
 
 /// Asks the copy already running to close (every version knows "quit").
@@ -77,19 +68,13 @@ pub fn serve(show: bool) {
         println!("WakeBox is already running, or port 47615 is in use.");
         return;
     };
-    // kept between starts, so an open page still works after an update
+    // kept between starts, so an open window still works after an update
     let token = std::fs::read_to_string(&token_file)
         .ok()
         .filter(|t| t.len() == 24)
         .unwrap_or_else(|| format!("{}{}", crypto::new_code(), crypto::new_code()));
     let dir = token_file.parent().expect("has a folder");
     let _ = std::fs::create_dir_all(dir);
-    // the token, log and sign-in are for this user only
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700));
-    }
     let _ = std::fs::write(&token_file, &token);
     host::load_log();
     crate::poweroff::start();
@@ -103,13 +88,12 @@ pub fn serve(show: bool) {
     account::start_box(&app.cfg);
     account::watch(app.cfg.clone());
     crate::alerts::start(app.cfg.clone());
-    #[cfg(windows)]
     {
-        let (list, on_pick, token) = (app.clone(), app.clone(), token.clone());
+        let (list, on_pick) = (app.clone(), app.clone());
         crate::tray::start(
             move || host::pcs(&list.cfg.lock().unwrap().pcs).into_iter().map(|p| (p.0, p.1)).collect(),
             move |id| match id {
-                "open" => open_window(&token),
+                "open" => open_window(),
                 "quit" => std::process::exit(0),
                 mac => {
                     api(&on_pick, &json!({ "action": "wake", "mac": mac }));
@@ -119,7 +103,7 @@ pub fn serve(show: bool) {
     }
     crate::update::watch();
     if show {
-        open_window(&token);
+        open_window();
     }
     for stream in listener.incoming().flatten() {
         let app = app.clone();
@@ -154,8 +138,6 @@ fn request(app: &App, mut s: TcpStream) -> std::io::Result<()> {
     let (method, path) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
     let (code, kind, body) = if !host_ok {
         ("403 Forbidden", "text/plain", "no".to_string())
-    } else if method == "GET" && (path == "/" || path.starts_with("/?")) {
-        ("200 OK", "text/html; charset=utf-8", PAGE.to_string())
     } else if !authed {
         ("403 Forbidden", "text/plain", "no".to_string())
     } else if method == "POST" && path == "/api" && length <= 65536 {
@@ -483,11 +465,7 @@ fn api(app: &App, v: &Value) -> Value {
                 let (qr, busy) = (app.qr.clone(), app.inviting.clone());
                 std::thread::spawn(move || {
                     invite(&secret, &mut |code| {
-                        let text = format!("WAKEBOX:{}", crypto::dashed(code));
-                        let svg = qrcode::QrCode::new(text.as_bytes())
-                            .map(|q| q.render::<qrcode::render::svg::Color>().min_dimensions(220, 220).build())
-                            .unwrap_or_default();
-                        *qr.lock().unwrap() = (crypto::dashed(code), svg);
+                        *qr.lock().unwrap() = crypto::dashed(code);
                     });
                     *qr.lock().unwrap() = Default::default();
                     busy.store(false, Ordering::SeqCst);
@@ -554,7 +532,7 @@ fn state(app: &App) -> Value {
     }).collect();
     let invite = if app.inviting.load(Ordering::SeqCst) {
         let q = app.qr.lock().unwrap();
-        json!({"code": q.0, "svg": q.1})
+        json!({"code": q.as_str()})
     } else {
         Value::Null
     };

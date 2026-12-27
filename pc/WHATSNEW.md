@@ -11,7 +11,7 @@
 - The computer program shows each wake stage, lets you stop waiting, and says if the computer turned off again
 - The computer program shows if your home box is online and warns about a second box
 
-- First version: use a Windows or Linux computer as your home box
+- First version: use a Windows computer as your home box
 - A window in Arabic and English with dark and light themes
 - Add, delete and wake computers and see if they are on
 - Schedules, phone linking with QR, auto start and a log
@@ -30,7 +30,6 @@
 - WakeBox has its own icon
 - A new look that matches the phone app, with a round power button and a colored dot for each computer
 - The phone linking QR now closes after 10 minutes
-- On Linux, other users of the same computer can no longer read your WakeBox files
 - Signing out also closes access from old browser pages
 - Sign in with the same account as your phone, by username, email or Google
 - Your computers stay in step with your account
@@ -38,6 +37,7 @@
 
 👍 Improved
 
+- The computer program is now for Windows only; the Linux version gets no more updates
 - The Windows window now looks like the phone app, with a round power button, cards and a menu
 - Every page of the Windows window is tidier, with grouped cards, full-width buttons and right-aligned Arabic
 - A simple Windows style: all computers on one page, with the same look on every screen
@@ -49,6 +49,5 @@
 
 - A computer signing in no longer acts as a second home box next to the one you already have
 - Wake commands from a computer are no longer refused when its clock is wrong
-- The Linux program no longer shows up as Windows
 - A darker, tidier home screen on the computer
 - A flat, darker look without grey boxes

@@ -5,7 +5,7 @@ use std::io::Read;
 use std::time::Duration;
 
 const LATEST: &str = "https://api.github.com/repos/0slvr/WakeBox/releases/latest";
-const ASSET: &str = if cfg!(windows) { "WakeBox-PC.exe" } else { "wakebox-pc-linux" };
+const ASSET: &str = "WakeBox-PC.exe";
 
 /// Set by the release build; a test build has none and never updates.
 pub const BUILD: Option<&str> = option_env!("BUILD_NUMBER");
@@ -45,8 +45,7 @@ fn check(mine: u32) -> Result<(), String> {
     let mut data = Vec::new();
     agent.get(url).call().map_err(|e| e.to_string())?
         .into_reader().take(50_000_000).read_to_end(&mut data).map_err(|e| e.to_string())?;
-    let magic: &[u8] = if cfg!(windows) { b"MZ" } else { b"\x7fELF" };
-    if data.len() as u64 != size || !data.starts_with(magic) {
+    if data.len() as u64 != size || !data.starts_with(b"MZ") {
         return Err("incomplete download".into());
     }
     install(&data).map_err(|e| e.to_string())
@@ -58,20 +57,12 @@ fn install(data: &[u8]) -> std::io::Result<()> {
     let new = exe.with_extension("new");
     let old = exe.with_extension("old");
     std::fs::write(&new, data)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&new, std::fs::Permissions::from_mode(0o755))?;
-    }
     // a running program can be renamed, but not overwritten
     let _ = std::fs::remove_file(&old);
     std::fs::rename(&exe, &old)?;
     if let Err(e) = std::fs::rename(&new, &exe) {
         let _ = std::fs::rename(&old, &exe);
         return Err(e);
-    }
-    if cfg!(unix) && std::env::var_os("INVOCATION_ID").is_some() {
-        std::process::exit(1); // systemd starts the new one
     }
     std::process::Command::new(&exe).arg("updated").spawn()?;
     std::process::exit(0);

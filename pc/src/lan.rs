@@ -18,11 +18,8 @@ pub fn normalize(s: &str) -> Option<String> {
 
 pub fn command(name: &str) -> Command {
     let mut c = Command::new(name);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        c.creation_flags(0x0800_0000); // no console window
-    }
+    use std::os::windows::process::CommandExt;
+    c.creation_flags(0x0800_0000); // no console window
     c
 }
 
@@ -81,14 +78,13 @@ pub fn alive(ip: &str) -> bool {
     if checks.into_iter().any(|t| t.join().unwrap_or(false)) {
         return true;
     }
-    let args: &[&str] = if cfg!(windows) { &["-n", "1", "-w", "900"] } else { &["-c", "1", "-W", "1"] };
     command("ping")
-        .args(args)
+        .args(["-n", "1", "-w", "900"])
         .arg(addr.to_string())
         .stdout(Stdio::piped())
         .output()
         // Windows returns success for "unreachable" answers too, so look for a real reply
-        .map(|o| o.status.success() && (!cfg!(windows) || String::from_utf8_lossy(&o.stdout).to_uppercase().contains("TTL=")))
+        .map(|o| o.status.success() && String::from_utf8_lossy(&o.stdout).to_uppercase().contains("TTL="))
         .unwrap_or(false)
 }
 
@@ -103,11 +99,7 @@ pub fn same_lan(ip: &str) -> bool {
 
 /// Looks the address up in the system's ARP table.
 pub fn ip_for(mac: &str) -> Option<String> {
-    let text = if cfg!(windows) {
-        String::from_utf8_lossy(&command("arp").arg("-a").output().ok()?.stdout).into_owned()
-    } else {
-        std::fs::read_to_string("/proc/net/arp").ok()?
-    };
+    let text = String::from_utf8_lossy(&command("arp").arg("-a").output().ok()?.stdout).into_owned();
     for line in text.lines() {
         let mut words = line.split_whitespace();
         let Some(ip) = words.next() else { continue };
@@ -138,11 +130,7 @@ pub fn neighbors() -> Vec<(Ipv4Addr, String)> {
     }
     std::thread::sleep(Duration::from_secs(3));
 
-    let text = if cfg!(windows) {
-        command("arp").arg("-a").output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default()
-    } else {
-        std::fs::read_to_string("/proc/net/arp").unwrap_or_default()
-    };
+    let text = command("arp").arg("-a").output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
     let mut found: Vec<(Ipv4Addr, String)> = Vec::new();
     for line in text.lines() {
         let mut words = line.split_whitespace();
@@ -173,18 +161,10 @@ pub fn scan() -> Vec<(String, String, String)> {
 /// The computer's network name, or "" when it does not tell.
 fn name_of(ip: Ipv4Addr) -> String {
     let ip = ip.to_string();
-    let out = if cfg!(windows) {
-        command("ping").args(["-a", "-n", "1", "-w", "500", &ip]).output()
-    } else {
-        command("getent").args(["hosts", &ip]).output()
-    };
+    let out = command("ping").args(["-a", "-n", "1", "-w", "500", &ip]).output();
     let Ok(out) = out else { return String::new() };
     let text = String::from_utf8_lossy(&out.stdout);
-    let name = if cfg!(windows) {
-        // "Pinging NAME [address] ..." in every language: the word before [address]
-        text.split(&format!(" [{ip}]")).next().filter(|a| a.len() < text.len()).and_then(|a| a.split_whitespace().last())
-    } else {
-        text.split_whitespace().nth(1)
-    };
+    // "Pinging NAME [address] ..." in every language: the word before [address]
+    let name = text.split(&format!(" [{ip}]")).next().filter(|a| a.len() < text.len()).and_then(|a| a.split_whitespace().last());
     name.and_then(|n| n.split('.').next()).unwrap_or("").to_string()
 }
