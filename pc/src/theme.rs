@@ -93,11 +93,11 @@ pub fn wide(ui: &mut egui::Ui, text: String, fill: Option<Color32>) -> bool {
         text = text.color(Color32::WHITE).strong();
         button_fill = Some(c);
     }
-    let mut b = egui::Button::new(text).min_size(vec2(ui.available_width(), 32.0));
+    let mut b = egui::Button::new(text);
     if let Some(c) = button_fill {
         b = b.fill(c);
     }
-    ui.add(b).clicked()
+    ui.add_sized(vec2(ui.available_width(), 32.0), b).clicked()
 }
 
 pub fn field(ui: &mut egui::Ui, label: String, text: &mut String, secret: bool) {

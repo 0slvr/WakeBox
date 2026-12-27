@@ -162,7 +162,7 @@ impl eframe::App for App {
             self.save_look(ctx);
         }
         egui::CentralPanel::default().show(ctx, |ui| {
-            let width = ui.available_width().min(if self.tab == 0 { 700.0 } else { 700.0 });
+            let width = ui.available_width().min(if self.tab == 0 { 560.0 } else { 560.0 });
             ui.vertical_centered(|ui| {
                 ui.allocate_ui_with_layout(egui::vec2(width, ui.available_height()), egui::Layout::top_down(egui::Align::Center), |ui| {
                     ui.set_width(width);
@@ -221,7 +221,7 @@ impl App {
             self.setup_screen(ui, s, arabic);
             return;
         }
-        let pages = [("أجهزتي", "My computers"), ("الأجهزة", "Computers"), ("الجدولة", "Schedules"), ("السجل", "Activity"), ("المساعدة", "Help"), ("الحساب", "Account"), ("المظهر والخيارات", "Interface"), ("الإعدادات", "Settings")];
+        let pages = [("أجهزتي", "My computers"), ("الأجهزة", "Computers"), ("الجدولة", "Schedules"), ("السجل", "Activity"), ("المساعدة", "Help"), ("الحساب", "Account"), ("المظهر والخيارات", "Appearance and options"), ("الإعدادات", "Settings")];
         let (a, e) = pages[self.tab.min(7)];
         let title = t(a, e);
         self.header(ui, &title, arabic);
@@ -284,15 +284,6 @@ impl App {
                     ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 40.0), near, |ui| {
                         let dot = match on { Some(true) => theme::GREEN, Some(false) => egui::Color32::GRAY, None => theme::ORANGE };
                         ui.colored_label(dot, "●");
-                        ui.vertical(|ui| {
-                            ui.label(egui::RichText::new(ar(p["name"].as_str().unwrap_or(""))).strong());
-                            let line = if !code.is_empty() {
-                                t(step(code, true), step(code, false))
-                            } else {
-                                match on { Some(true) => t("يعمل", "On"), Some(false) => t("مطفأ", "Off"), None => t("غير معروف", "Unknown") }
-                            };
-                            ui.label(egui::RichText::new(line).small().weak());
-                        });
                         ui.with_layout(far, |ui| {
                             ui.menu_button("···", |ui| {
                                 for (tab, a, e) in [(1, "تعديل أو حذف", "Edit or delete"), (2, "الجدولة", "Schedule")] {
@@ -314,6 +305,16 @@ impl App {
                             if ui.add(b).clicked() {
                                 send(json!({"action": action, "mac": mac}));
                             }
+                        let align = if arabic { egui::Align::Max } else { egui::Align::Min };
+                        ui.with_layout(egui::Layout::top_down(align), |ui| {
+                            ui.label(egui::RichText::new(ar(p["name"].as_str().unwrap_or(""))).strong());
+                            let line = if !code.is_empty() {
+                                t(step(code, true), step(code, false))
+                            } else {
+                                match on { Some(true) => t("يعمل", "On"), Some(false) => t("مطفأ", "Off"), None => t("غير معروف", "Unknown") }
+                            };
+                            ui.label(egui::RichText::new(line).small().weak());
+                        });
                         });
                     });
                 });
@@ -491,10 +492,10 @@ impl App {
                     }
                 }
                 theme::field(ui, tr(arabic, "الوقت", "Time"), &mut self.time, false);
-                for row in [0usize, 4] {
-                    ui.columns(4, |c| {
-                        for i in row..(row + 4).min(7) {
-                            let col = &mut c[if arabic { 3 - (i - row) } else { i - row }];
+                {
+                    ui.columns(7, |c| {
+                        for i in 0..7usize {
+                            let col = &mut c[if arabic { 6 - i } else { i }];
                             let set = self.days & (1 << i) != 0;
                             if theme::wide(col, tr(arabic, names[i].0, names[i].1), set.then_some(accent)) {
                                 self.days ^= 1 << i;

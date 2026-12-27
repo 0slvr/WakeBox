@@ -84,7 +84,14 @@ impl App {
                                 self.ask(ui.ctx(), json!({"action": "manage", "what": what, "pass": self.form.pass, "value": self.form.new_value}));
                             }
                         }
-                        if self.confirmed(ui, "account", ar) {
+                        let armed = self.sure == "account";
+                        let text = if armed { tr(ar, "اضغط للتأكيد", "Press again to delete") } else { tr(ar, "حذف الحساب", "Delete account") };
+                        ui.add_space(8.0);
+                        let again = theme::wide(ui, text, Some(theme::RED));
+                        if again {
+                            self.sure = if armed { String::new() } else { "account".into() };
+                        }
+                        if again && armed {
                             self.ask(ui.ctx(), json!({"action": "manage", "what": "delete", "pass": self.form.pass, "value": ""}));
                         }
                     });
@@ -133,48 +140,40 @@ impl App {
     }
 
     pub fn settings(&mut self, ui: &mut egui::Ui, s: &Value, ar: bool) {
-        egui::ScrollArea::vertical().show(ui, |ui| {
-            if ui.button(if ar { "English".to_string() } else { tr(true, "العربية", "") }).clicked() {
-                self.arabic = !ar;
-            }
-            let mut changed = ui.checkbox(&mut self.light, tr(ar, "المظهر الفاتح", "Light theme")).changed();
-            changed |= ui.checkbox(&mut self.advanced, tr(ar, "الوضع المتقدم", "Advanced mode")).changed();
-            ui.horizontal(|ui| {
-                for (i, (r, g, b)) in COLORS.iter().enumerate() {
-                    let mark = if self.color == i { "✔" } else { "  " };
-                    if ui.add(egui::Button::new(mark).fill(egui::Color32::from_rgb(*r, *g, *b))).clicked() {
-                        self.color = i;
-                        changed = true;
+        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            theme::section(ui, tr(ar, "المظهر", "Appearance"), |ui| {
+                if theme::wide(ui, if ar { "English".to_string() } else { tr(true, "العربية", "") }, None) {
+                    self.arabic = !ar;
+                }
+                let mut changed = ui.checkbox(&mut self.light, tr(ar, "المظهر الفاتح", "Light theme")).changed();
+                changed |= ui.checkbox(&mut self.advanced, tr(ar, "الوضع المتقدم", "Advanced mode")).changed();
+                ui.horizontal(|ui| {
+                    for (i, (r, g, b)) in COLORS.iter().enumerate() {
+                        let mark = egui::RichText::new(if self.color == i { "✔" } else { "" }).color(egui::Color32::WHITE);
+                        if ui.add_sized([28.0, 28.0], egui::Button::new(mark).fill(egui::Color32::from_rgb(*r, *g, *b))).clicked() {
+                            self.color = i;
+                            changed = true;
+                        }
                     }
+                });
+                ui.label(tr(ar, "حجم العرض", "Screen size"));
+                ui.horizontal(|ui| {
+                    for (label, step) in [("−", -0.1f32), ("+", 0.1)] {
+                        if ui.add_sized([32.0, 32.0], egui::Button::new(label)).clicked() {
+                            ui.ctx().set_zoom_factor((ui.ctx().zoom_factor() + step).clamp(0.5, 2.5));
+                        }
+                    }
+                    ui.label(format!("{}%", self.zoom));
+                });
+                if changed {
+                    self.save_look(ui.ctx());
                 }
             });
-            ui.label(tr(ar, "حجم العرض (أو Ctrl مع + و -)", "Screen size (or Ctrl with + and -)"));
-            ui.horizontal(|ui| {
-                for (label, step) in [("−", -0.1f32), ("+", 0.1)] {
-                    if ui.button(label).clicked() {
-                        ui.ctx().set_zoom_factor((ui.ctx().zoom_factor() + step).clamp(0.5, 2.5));
-                    }
-                }
-                ui.label(format!("{}%", self.zoom));
-            });
-            // the sidebar no longer holds this
-            let armed = self.sure == "logout";
-            let label = if armed { tr(ar, "اضغط للتأكيد", "Press again") } else { tr(ar, "تسجيل الخروج", "Log out") };
-            if ui.add(egui::Button::new(egui::RichText::new(label).color(theme::RED))).clicked() {
-                if armed {
-                    self.ask(ui.ctx(), json!({"action": "logout"}));
-                }
-                self.sure = if armed { String::new() } else { "logout".into() };
-            }
-            if changed {
-                self.save_look(ui.ctx());
-            }
-            ui.separator();
-            ui.horizontal(|ui| {
-                if ui.button(tr(ar, "التشغيل مع ويندوز", "Start with Windows")).clicked() {
+            theme::section(ui, tr(ar, "التشغيل", "Startup"), |ui| {
+                if theme::wide(ui, tr(ar, "التشغيل مع ويندوز", "Start with Windows"), None) {
                     self.ask(ui.ctx(), json!({"action": "autostart", "on": true}));
                 }
-                if ui.button(tr(ar, "إيقافه", "Stop it")).clicked() {
+                if theme::wide(ui, tr(ar, "إيقاف التشغيل مع ويندوز", "Do not start with Windows"), None) {
                     self.ask(ui.ctx(), json!({"action": "autostart", "on": false}));
                 }
             });
@@ -183,34 +182,37 @@ impl App {
                     self.form.server = s["backup"].as_str().unwrap_or("").to_string();
                     self.form.server_loaded = true;
                 }
-                if s["guest"].as_bool() != Some(true) && s["main"].as_bool() == Some(true) {
-                    let far = s["remote"].as_bool() == Some(true);
-                    let text = if far { tr(ar, "اجعل هذا صندوق البيت", "Make this the home box") } else { tr(ar, "تحكم ببيت آخر", "Control another home") };
-                    if ui.button(text).clicked() {
-                        self.ask(ui.ctx(), json!({"action": "role", "remote": !far}));
+                theme::section(ui, tr(ar, "الاتصال", "Connection"), |ui| {
+                    if s["guest"].as_bool() != Some(true) && s["main"].as_bool() == Some(true) {
+                        let far = s["remote"].as_bool() == Some(true);
+                        let text = if far { tr(ar, "اجعل هذا صندوق البيت", "Make this the home box") } else { tr(ar, "تحكم ببيت آخر", "Control another home") };
+                        if theme::wide(ui, text, None) {
+                            self.ask(ui.ctx(), json!({"action": "role", "remote": !far}));
+                        }
                     }
-                }
-                theme::field(ui, tr(ar, "خادم احتياطي (فارغ = ntfy.sh)", "Backup server (empty = ntfy.sh)"), &mut self.form.server, false);
-                if ui.button(tr(ar, "حفظ الخادم", "Save server")).clicked() {
-                    self.ask(ui.ctx(), json!({"action": "backup", "url": self.form.server}));
-                }
-                ui.separator();
-                theme::field(ui, tr(ar, "كلمة سر النسخة", "Backup password"), &mut self.form.backup_pass, true);
-                ui.add(egui::TextEdit::multiline(&mut self.form.backup_text).desired_rows(3));
-                if ui.button(tr(ar, "إنشاء نسخة", "Create backup")).clicked() {
-                    self.ask(ui.ctx(), json!({"action": "export", "pass": self.form.backup_pass}));
-                }
-                if self.sure == "restore" {
-                    ui.label(tr(ar, "ستُستبدل الأجهزة الحالية", "Your computers will be replaced"));
-                }
-                if ui.button(tr(ar, "استرجاع", "Restore")).clicked() {
+                    theme::field(ui, tr(ar, "خادم احتياطي (فارغ = ntfy.sh)", "Backup server (empty = ntfy.sh)"), &mut self.form.server, false);
+                    if theme::wide(ui, tr(ar, "حفظ الخادم", "Save server"), None) {
+                        self.ask(ui.ctx(), json!({"action": "backup", "url": self.form.server}));
+                    }
+                });
+                theme::section(ui, tr(ar, "النسخ الاحتياطي", "Backup"), |ui| {
+                    theme::field(ui, tr(ar, "كلمة سر النسخة", "Backup password"), &mut self.form.backup_pass, true);
+                    ui.add(egui::TextEdit::multiline(&mut self.form.backup_text).desired_rows(3).desired_width(f32::INFINITY));
+                    if theme::wide(ui, tr(ar, "إنشاء نسخة", "Create backup"), None) {
+                        self.ask(ui.ctx(), json!({"action": "export", "pass": self.form.backup_pass}));
+                    }
                     if self.sure == "restore" {
-                        self.sure.clear();
-                        self.ask(ui.ctx(), json!({"action": "restore", "pass": self.form.backup_pass, "text": self.form.backup_text}));
-                    } else {
-                        self.sure = "restore".into();
+                        ui.label(tr(ar, "ستُستبدل الأجهزة الحالية", "Your computers will be replaced"));
                     }
-                }
+                    if theme::wide(ui, tr(ar, "استرجاع", "Restore"), None) {
+                        if self.sure == "restore" {
+                            self.sure.clear();
+                            self.ask(ui.ctx(), json!({"action": "restore", "pass": self.form.backup_pass, "text": self.form.backup_text}));
+                        } else {
+                            self.sure = "restore".into();
+                        }
+                    }
+                });
                 let (action, answer) = self.reply.lock().unwrap().clone();
                 if action == "export" {
                     if let Some(text) = answer["text"].as_str() {
@@ -218,6 +220,14 @@ impl App {
                         self.reply.lock().unwrap().0.clear();
                     }
                 }
+            }
+            let armed = self.sure == "logout";
+            let label = if armed { tr(ar, "اضغط للتأكيد", "Press again") } else { tr(ar, "تسجيل الخروج", "Log out") };
+            if theme::wide(ui, label, Some(theme::RED)) {
+                if armed {
+                    self.ask(ui.ctx(), json!({"action": "logout"}));
+                }
+                self.sure = if armed { String::new() } else { "logout".into() };
             }
         });
     }
