@@ -449,7 +449,7 @@ fn sync_main(c: &mut Config) -> Result<(), String> {
     let remote_pcs = v["fields"]["pcs"]["stringValue"].as_str().unwrap_or("");
     let linked = crypto::clean_code(remote_code);
     if remote_pcs != c.acct_pcs && (linked.is_some() || !remote_pcs.is_empty()) {
-        c.pcs = host::encode(&host::pcs(remote_pcs));
+        c.pcs = host::merge(&c.acct_pcs, &c.pcs, remote_pcs);
         c.acct_pcs = remote_pcs.to_string();
     }
     match linked {

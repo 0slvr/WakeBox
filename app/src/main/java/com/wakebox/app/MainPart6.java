@@ -404,14 +404,12 @@ abstract class MainPart6 extends MainPart5 {
     }
 
     void applyAccountPcs(String enc) {
-        List<Pc> l = Pc.decode(enc);
-        if (l.isEmpty()) return;
-        Fb.quiet = true;
-        try {
-            prefs.savePcs(l);
-        } finally {
-            Fb.quiet = false;
-        }
+        List<Pc> theirs = Pc.decode(enc);
+        List<Pc> both = Pc.merge(Pc.decode(prefs.fbBase()), prefs.pcs(), theirs);
+        prefs.fbSetBase(Pc.encode(theirs));
+        prefs.storePcs(both);
+        // something of ours the account does not have yet
+        if (!Pc.encode(both).equals(Pc.encode(theirs))) Fb.pushAsync(getApplicationContext(), prefs);
     }
 
     /** At start: if the account changed on another phone (new box, new computers), take it over. */

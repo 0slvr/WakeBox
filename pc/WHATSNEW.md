@@ -47,6 +47,10 @@
 
 🛠️ Fixes
 
+- A computer added on one device is no longer erased when you change the list on another
+- A computer home box now really saves the address your phone sends it
+- The computer program knows which computer it is running on and no longer offers to wake it
+- The computer program says correctly whether it is the home box or is controlling one
 - A computer signing in no longer acts as a second home box next to the one you already have
 - Wake commands from a computer are no longer refused when its clock is wrong
 - A darker, tidier home screen on the computer

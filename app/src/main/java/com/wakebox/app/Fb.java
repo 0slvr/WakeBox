@@ -1,5 +1,6 @@
 package com.wakebox.app;
 
+import java.util.List;
 import android.content.Context;
 
 import org.json.JSONObject;
@@ -322,16 +323,31 @@ public class Fb {
         }
         String tok = token(c, p);
         if (tok == null) return bad;
+        // read first: what the computer program or another phone added must not be written over
+        Acct theirs = pull(c, p);
+        if (!theirs.ok) {
+            bad.error = theirs.error;
+            return bad;
+        }
+        if (theirs.exists && theirs.code.equals(p.boxCode())) {
+            List<Pc> mine = p.pcs();
+            List<Pc> both = Pc.merge(Pc.decode(p.fbBase()), mine, Pc.decode(theirs.pcs));
+            if (!Pc.encode(both).equals(Pc.encode(mine))) p.storePcs(both);
+        }
         try {
             long now = System.currentTimeMillis();
+            String list = Pc.encode(p.pcs());
             JSONObject fields = new JSONObject();
             fields.put("boxCode", new JSONObject().put("stringValue", p.boxCode()));
-            fields.put("pcs", new JSONObject().put("stringValue", Pc.encode(p.pcs())));
+            fields.put("pcs", new JSONObject().put("stringValue", list));
             fields.put("updatedAt", new JSONObject().put("integerValue", String.valueOf(now)));
             JSONObject body = new JSONObject().put("fields", fields);
             String url = docUrl(p) + "?updateMask.fieldPaths=boxCode&updateMask.fieldPaths=pcs&updateMask.fieldPaths=updatedAt";
             Res r = callJson(c, "PATCH", url, tok, body);
-            if (r.ok) p.fbSetSynced(serverTime(r.json) > 0 ? serverTime(r.json) : now);
+            if (r.ok) {
+                p.fbSetSynced(serverTime(r.json) > 0 ? serverTime(r.json) : now);
+                p.fbSetBase(list);
+            }
             return r;
         } catch (Exception e) {
             return bad;

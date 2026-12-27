@@ -66,6 +66,36 @@ pub fn encode(list: &[(String, String, String)]) -> String {
     list.iter().map(|p| format!("{},{},{}", p.0, p.1, p.2)).collect::<Vec<_>>().join(";")
 }
 
+/// Joins this side's list with the account's, using the list both agreed on last time (`base`), so a change
+/// made on one side is never wiped by the other. Same rules as Pc.merge in the app.
+pub fn merge(base: &str, mine: &str, theirs: &str) -> String {
+    let (base, mine, theirs) = (pcs(base), pcs(mine), pcs(theirs));
+    let find = |l: &[(String, String, String)], mac: &str| l.iter().find(|p| p.1 == mac).cloned();
+    let mut out = Vec::new();
+    for t in &theirs {
+        match (find(&mine, &t.1), find(&base, &t.1)) {
+            // changed here: keep ours, field by field
+            (Some(m), Some(b)) => out.push((
+                if m.0 == b.0 { t.0.clone() } else { m.0 },
+                t.1.clone(),
+                if m.2 == b.2 { t.2.clone() } else { m.2 },
+            )),
+            (Some(m), None) => out.push(m),
+            // deleted here and untouched there: stays deleted
+            (None, Some(b)) if b == *t => {}
+            (None, _) => out.push(t.clone()),
+        }
+    }
+    for m in &mine {
+        // added here, or changed here after the other side deleted it
+        if find(&theirs, &m.1).is_none() && find(&base, &m.1).as_ref() != Some(m) {
+            out.push(m.clone());
+        }
+    }
+    out.truncate(8);
+    encode(&out)
+}
+
 /// Keeps valid schedules only: mac,days,HHMM,on;...
 pub fn schedules(text: &str) -> Vec<(String, u8, u32, u32, bool)> {
     text.split(';')
@@ -273,7 +303,20 @@ fn handle(cfg: &Shared, srv: &'static str, msg: &str, time: i64, last_reject: &m
             reply(cfg, srv, &format!("MAC|{id}|{m}"));
         }
         "SETMAC" => {
-            let ok = lan::normalize(arg(1)).is_some();
+            let mac = lan::normalize(arg(1));
+            let ok = mac.is_some();
+            if let Some(mac) = mac {
+                // keep it, as the Android box does: the phone is told it was saved
+                let mut c = cfg.lock().unwrap();
+                edit_served(&mut c, |d| {
+                    let mut list = pcs(&d.pcs);
+                    if list.len() < 8 && !list.iter().any(|p| p.1 == mac) {
+                        list.push(("PC".into(), mac, String::new()));
+                        d.pcs = encode(&list);
+                    }
+                });
+                save(&c);
+            }
             reply(cfg, srv, &format!("ACK|{id}|{}", if ok { "set" } else { "bad" }));
         }
         "PCST" => {
@@ -367,6 +410,21 @@ fn scheduler(cfg: Shared) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn merging_keeps_both_sides_changes() {
+        let a = "A,AA:AA:AA:AA:AA:AA,";
+        let b = "B,BB:BB:BB:BB:BB:BB,";
+        let c = "C,CC:CC:CC:CC:CC:CC,";
+        let both = format!("{a};{b}");
+        // each side added one
+        assert_eq!(merge(a, &both, &format!("{a};{c}")), format!("{a};{c};{b}"));
+        // a deletion is kept, from either side
+        assert_eq!(merge(&both, a, &both), a);
+        assert_eq!(merge(&both, &both, a), a);
+        // renamed on one side, address learned on the other
+        assert_eq!(merge(a, "A,AA:AA:AA:AA:AA:AA,1.2.3.4", "New,AA:AA:AA:AA:AA:AA,"), "New,AA:AA:AA:AA:AA:AA,1.2.3.4");
+    }
 
     #[test]
     fn learns_an_address() {

@@ -23,6 +23,30 @@ pub fn command(name: &str) -> Command {
     c
 }
 
+/// This computer's own network cards, asked from Windows once.
+pub fn is_own(mac: &str) -> bool {
+    static OWN: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    let own = OWN.get_or_init(|| {
+        let out = command("getmac").args(["/fo", "csv", "/nh"]).output();
+        out.map(|o| own_macs(&String::from_utf8_lossy(&o.stdout))).unwrap_or_default()
+    });
+    own.iter().any(|m| m == mac)
+}
+
+/// The addresses in `getmac /fo csv /nh`: the first quoted field of each line.
+fn own_macs(text: &str) -> Vec<String> {
+    text.lines().filter_map(|l| normalize(l.split('"').nth(1)?)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn reads_own_addresses() {
+        let text = "\"AA-BB-CC-00-11-22\",\"\\Device\\Tcpip_{1}\"\r\n\"N/A\",\"Hardware not present\"\r\n";
+        assert_eq!(super::own_macs(text), ["AA:BB:CC:00:11:22"]);
+    }
+}
+
 /// Magic packets on every network. Returns (packets sent, broadcast addresses).
 pub fn wake(mac: &str, bursts: u32) -> (u32, usize) {
     let bytes: Vec<u8> = mac.split(':').filter_map(|x| u8::from_str_radix(x, 16).ok()).collect();

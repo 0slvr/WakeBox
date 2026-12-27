@@ -154,6 +154,11 @@ public class Prefs {
     }
 
     public void savePcs(List<Pc> list) {
+        if (storePcs(list)) Fb.pushAsync(appCtx, this);   // keeps the online account up to date (does nothing when not signed in)
+    }
+
+    /** Saves on this phone only. */
+    boolean storePcs(List<Pc> list) {
         try {
             JSONArray a = new JSONArray();
             for (int i = 0; i < list.size(); i++) {
@@ -166,9 +171,9 @@ public class Prefs {
             }
             sp.edit().putString("pcs", a.toString()).commit();
             AccountSafe.snapshot(appCtx, sp);
-            Fb.pushAsync(appCtx, this);   // keeps the online account up to date (does nothing when not signed in)
+            return true;
         } catch (Exception e) {
-            // ignore
+            return false;
         }
     }
 
@@ -229,6 +234,9 @@ public class Prefs {
     public String fbRefresh() { return sp.getString("fb_refresh", ""); }
     public String fbIdToken() { return sp.getString("fb_id", ""); }
     public long fbExpiry() { return sp.getLong("fb_exp", 0); }
+    /** The computer list this phone and the account last agreed on. */
+    public String fbBase() { return sp.getString("fb_base", ""); }
+    public void fbSetBase(String s) { sp.edit().putString("fb_base", s).commit(); }
     public long fbSynced() { return sp.getLong("fb_synced", 0); }
     public void fbSetSynced(long t) { sp.edit().putLong("fb_synced", t).commit(); }
     public String fbUser() { return sp.getString("fb_user", ""); }
@@ -237,7 +245,7 @@ public class Prefs {
 
     public void fbSave(String email, String uid, String refresh, String idToken, long expiryMs) {
         sp.edit().putString("fb_email", email).putString("fb_uid", uid).putString("fb_refresh", refresh)
-                .putString("fb_id", idToken).putLong("fb_exp", expiryMs).putLong("fb_synced", 0).remove("fb_user")
+                .putString("fb_id", idToken).putLong("fb_exp", expiryMs).putLong("fb_synced", 0).remove("fb_base").remove("fb_user")
                 .remove("fb_nick").remove("fb_phone").remove("fb_haspw").remove("fb_google").commit();
     }
 
@@ -247,7 +255,7 @@ public class Prefs {
 
     public void fbSignOut() {
         sp.edit().remove("fb_email").remove("fb_uid").remove("fb_refresh").remove("fb_id").remove("fb_exp")
-                .remove("fb_synced").remove("fb_user").remove("fb_nick").remove("fb_phone").remove("fb_haspw").remove("fb_google").commit();
+                .remove("fb_synced").remove("fb_base").remove("fb_user").remove("fb_nick").remove("fb_phone").remove("fb_haspw").remove("fb_google").commit();
     }
 
     // ---- profile of the online account (nickname, mobile number, how the account signs in) ----

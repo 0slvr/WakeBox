@@ -269,8 +269,11 @@ impl App {
         let (near, _) = sides(arabic);
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 18.0), near, |ui| match status["box"].as_str() {
-                Some("online") => { ui.colored_label(theme::GREEN, t("● صندوق البيت متصل", "● Home box online")); }
-                Some("other") => { ui.colored_label(theme::ORANGE, t("● يوجد صندوق ثانٍ", "● A second box is running")); }
+                // as a home box (not "far"), an answer comes from a second box
+                Some("online") if status["far"] == true => { ui.colored_label(theme::GREEN, t("● صندوق البيت متصل", "● Home box online")); }
+                Some("online") => { ui.colored_label(theme::ORANGE, t("● يوجد صندوق ثانٍ", "● A second box is running")); }
+                Some(_) if status["far"] == true => { ui.colored_label(theme::ORANGE, t("● صندوق البيت لا يرد", "● The home box does not answer")); }
+                Some(_) if status["far"] == false => { ui.colored_label(theme::GREEN, t("● هذا الكمبيوتر هو صندوق البيت", "● This computer is the home box")); }
                 _ => {}
             });
             if list.is_empty() {
@@ -292,7 +295,11 @@ impl App {
             // the same order as the phone: the button, the computer's name, its state
             ui.vertical_centered(|ui| {
                 ui.add_space(8.0);
-                if theme::power(ui, self.accent()) {
+                let own = list.iter().any(|p| p["mac"] == mac.as_str() && p["self"] == true);
+                // there is nothing to wake: this computer is the one in front of you
+                if own {
+                    ui.label(egui::RichText::new(t("هذا الكمبيوتر", "This computer")).size(17.0).color(self.accent()));
+                } else if theme::power(ui, self.accent()) {
                     send(json!({"action": if busy { "stop" } else { "wake" }, "mac": mac}));
                 }
                 ui.add_space(6.0);

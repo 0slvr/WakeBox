@@ -91,7 +91,7 @@ pub fn serve(show: bool) {
     {
         let (list, on_pick) = (app.clone(), app.clone());
         crate::tray::start(
-            move || host::pcs(&list.cfg.lock().unwrap().pcs).into_iter().map(|p| (p.0, p.1)).collect(),
+            move || host::pcs(&list.cfg.lock().unwrap().pcs).into_iter().filter(|p| !lan::is_own(&p.1)).map(|p| (p.0, p.1)).collect(),
             move |id| match id {
                 "open" => open_window(),
                 "quit" => std::process::exit(0),
@@ -359,6 +359,13 @@ fn api(app: &App, v: &Value) -> Value {
                     .filter_map(|p| host::find_ip(&app.cfg, &p.1, "").map(|ip| (p.1, lan::alive(&ip))))
                     .collect()
             };
+            // this computer is on, whatever the network says
+            let mut on = on;
+            for p in host::pcs(&app.cfg.lock().unwrap().pcs) {
+                if lan::is_own(&p.1) {
+                    on.insert(p.1, true);
+                }
+            }
             // as a box, an answer means a second box is there
             json!({ "on": on, "box": if guest { "" } else { remote::box_state(&app.cfg) }, "far": far })
         }
@@ -525,7 +532,7 @@ fn google_state() -> Value {
 
 fn state(app: &App) -> Value {
     let c = app.cfg.lock().unwrap().clone();
-    let pcs: Vec<Value> = host::pcs(&c.pcs).iter().map(|p| json!({"name": p.0, "mac": p.1, "ip": p.2})).collect();
+    let pcs: Vec<Value> = host::pcs(&c.pcs).iter().map(|p| json!({"name": p.0, "mac": p.1, "ip": p.2, "self": lan::is_own(&p.1)})).collect();
     let sched: Vec<Value> = c.sched.split(';').filter(|x| !x.is_empty()).filter_map(|item| {
         let s = host::schedules(item).into_iter().next()?;
         Some(json!({"item": item, "on": s.4, "mac": s.0, "days": s.1, "time": format!("{:02}:{:02}", s.2, s.3)}))
