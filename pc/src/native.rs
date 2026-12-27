@@ -58,6 +58,8 @@ pub(crate) struct App {
     state: Arc<Mutex<Value>>,
     pub(crate) arabic: bool,
     tab: usize,
+    /// Screen scale in percent.
+    pub(crate) zoom: u32,
     /// The last "status" answer: which computers are on, and the box.
     status: Arc<Mutex<Value>>,
     /// MAC of the computer the big button wakes.
@@ -135,10 +137,11 @@ impl App {
         let look = std::fs::read_to_string(crate::config::path().with_file_name("look")).unwrap_or_default();
         let look: Vec<usize> = look.split(',').filter_map(|x| x.parse().ok()).collect();
         let get = |i: usize| look.get(i).copied().unwrap_or(0);
-        let app = App { form: Form::default(), advanced: get(0) == 1, light: get(1) == 1, color: get(2).min(7), state, status, picked: String::new(), arabic: true, tab: 0, reply: Default::default(), name: String::new(), mac: String::new(),
+        let app = App { form: Form::default(), advanced: get(0) == 1, light: get(1) != 2, color: get(2).min(7), state, status, zoom: if get(3) == 0 { 100 } else { get(3).clamp(50, 250) as u32 }, picked: String::new(), arabic: true, tab: 0, reply: Default::default(), name: String::new(), mac: String::new(),
               ip: String::new(), editing: String::new(), sched_mac: String::new(), time: "07:00".into(), days: 0,
               replacing: String::new(), sure: String::new(), done };
         app.apply_look(&cc.egui_ctx);
+        cc.egui_ctx.set_zoom_factor(app.zoom as f32 / 100.0);
         app
     }
 }
@@ -153,9 +156,13 @@ impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
         let s = self.state.lock().unwrap().clone();
         let arabic = self.arabic;
+        let zoom = (ctx.zoom_factor() * 100.0).round() as u32;
+        if zoom != self.zoom {
+            self.zoom = zoom;
+            self.save_look(ctx);
+        }
         egui::CentralPanel::default().show(ctx, |ui| {
-            // one phone-wide column in the middle of the window
-            let width = ui.available_width().min(440.0);
+            let width = ui.available_width().min(if self.tab == 0 { 700.0 } else { 700.0 });
             ui.vertical_centered(|ui| {
                 ui.allocate_ui_with_layout(egui::vec2(width, ui.available_height()), egui::Layout::top_down(egui::Align::Center), |ui| {
                     ui.set_width(width);
@@ -167,24 +174,34 @@ impl eframe::App for App {
 }
 
 impl App {
-    fn accent(&self) -> egui::Color32 {
+    pub(crate) fn accent(&self) -> egui::Color32 {
         let (r, g, b) = COLORS[self.color];
         egui::Color32::from_rgb(r, g, b)
     }
 
     fn header(&mut self, ui: &mut egui::Ui, title: &str, arabic: bool) {
-        let side = if arabic { egui::Layout::right_to_left(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) };
-        ui.add_space(8.0);
-        ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 44.0), side, |ui| {
-            let icon = egui::RichText::new(match (self.tab, arabic) { (0, _) => "☰", (_, true) => "›", _ => "‹" }).size(24.0).color(self.accent());
-            if ui.add(egui::Button::new(icon).min_size(egui::vec2(44.0, 44.0)).rounding(22.0)).clicked() {
-                // home opens the menu, the menu goes home, a page goes back to the menu
-                self.tab = match self.tab { 0 => 7, 7 => 0, _ => 7 };
-                self.sure.clear();
+        let (near, far) = sides(arabic);
+        ui.add_space(14.0);
+        ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 32.0), near, |ui| {
+            if self.tab != 0 {
+                let arrow = if arabic { "›" } else { "‹" };
+                if ui.add(egui::Button::new(arrow).min_size(egui::vec2(32.0, 32.0))).clicked() {
+                    self.tab = if matches!(self.tab, 1 | 7) { 0 } else { 7 };
+                    self.sure.clear();
+                }
             }
-            ui.label(egui::RichText::new(title).size(26.0).strong());
+            ui.label(egui::RichText::new(title).size(20.0).strong());
+            if self.tab == 0 {
+                ui.with_layout(far, |ui| {
+                    for (tab, a, e) in [(7, "الإعدادات", "Settings"), (1, "+ إضافة جهاز", "+ Add computer")] {
+                        if ui.add(egui::Button::new(tr(arabic, a, e)).min_size(egui::vec2(120.0, 32.0))).clicked() {
+                            self.tab = tab;
+                        }
+                    }
+                });
+            }
         });
-        ui.add_space(8.0);
+        ui.add_space(10.0);
     }
 
     fn screen(&mut self, ui: &mut egui::Ui, s: &Value, arabic: bool) {
@@ -204,9 +221,9 @@ impl App {
             self.setup_screen(ui, s, arabic);
             return;
         }
-        let pages = [("WakeBox", "WakeBox"), ("الأجهزة", "Computers"), ("الجدولة", "Schedules"), ("السجل", "Activity"), ("المساعدة", "Help"), ("الحساب", "Account"), ("المظهر والخيارات", "Interface"), ("الإعدادات", "Settings")];
+        let pages = [("أجهزتي", "My computers"), ("الأجهزة", "Computers"), ("الجدولة", "Schedules"), ("السجل", "Activity"), ("المساعدة", "Help"), ("الحساب", "Account"), ("المظهر والخيارات", "Interface"), ("الإعدادات", "Settings")];
         let (a, e) = pages[self.tab.min(7)];
-        let title = if self.tab == 0 { e.to_string() } else { t(a, e) };
+        let title = t(a, e);
         self.header(ui, &title, arabic);
         let list = s["pcs"].as_array().cloned().unwrap_or_default();
         let (action, answer) = self.reply.lock().unwrap().clone();
@@ -227,88 +244,79 @@ impl App {
             };
             ui.label(text);
         }
-        match self.tab {
-            0 => self.home(ui, s, &list, arabic),
+        if self.tab == 0 {
+            return self.home(ui, s, &list, arabic);
+        }
+        if self.tab == 7 {
+            return self.menu(ui, s, arabic);
+        }
+        // Arabic pages line up on the right
+        let side = if arabic { egui::Align::Max } else { egui::Align::Min };
+        ui.with_layout(egui::Layout::top_down(side), |ui| match self.tab {
             1 => self.computers(ui, &list, &action, &answer, arabic),
             2 => self.schedules(ui, s, &list, arabic),
             3 => self.activity(ui, s, arabic),
             4 => self.help(ui, &list, &action, &answer, arabic),
             5 => self.account(ui, s, arabic),
-            6 => self.settings(ui, s, arabic),
-            _ => self.menu(ui, s, arabic),
-        }
+            _ => self.settings(ui, s, arabic),
+        });
     }
 
     fn home(&mut self, ui: &mut egui::Ui, s: &Value, list: &[Value], arabic: bool) {
         let t = |a: &str, e: &str| tr(arabic, a, e);
         let status = self.status.lock().unwrap().clone();
+        let (near, far) = sides(arabic);
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-            let active = s["boxes"].as_array().into_iter().flatten().find(|b| b["active"] == true);
-            let name = active.and_then(|b| b["name"].as_str()).filter(|n| !n.is_empty()).map(ar);
-            if s["guest"] != true && theme::row(ui, &name.unwrap_or_else(|| t("صندوق البيت", "Home box")), &t("اضغط لإدارة الصناديق", "Tap to manage boxes"), arabic) {
-                self.tab = 5;
-            }
-            match status["box"].as_str() {
-                Some("online") => { ui.colored_label(theme::GREEN, t("● الصندوق متصل", "● Home box: online")); }
+            ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 18.0), near, |ui| match status["box"].as_str() {
+                Some("online") => { ui.colored_label(theme::GREEN, t("● صندوق البيت متصل", "● Home box online")); }
                 Some("other") => { ui.colored_label(theme::ORANGE, t("● يوجد صندوق ثانٍ", "● A second box is running")); }
                 _ => {}
-            }
-            if list.is_empty() {
-                ui.add_space(30.0);
-                ui.label(t("لا توجد أجهزة بعد", "No computers yet"));
-                if ui.button(t("إضافة جهاز", "Add a computer")).clicked() {
-                    self.tab = 1;
-                }
-                return;
-            }
-            if !list.iter().any(|p| p["mac"] == self.picked.as_str()) {
-                self.picked = list[0]["mac"].as_str().unwrap_or("").to_string();
-            }
-            let mac = self.picked.clone();
-            let code = s["wake"][mac.as_str()].as_str().unwrap_or("");
-            let on = status["on"][mac.as_str()].as_bool();
-            ui.add_space(6.0);
-            if theme::power(ui, self.accent()) {
-                send(json!({"action": "wake", "mac": mac}));
-            }
-            let pc = list.iter().find(|p| p["mac"] == mac.as_str()).and_then(|p| p["name"].as_str()).unwrap_or("");
-            ui.label(egui::RichText::new(ar(pc)).size(24.0).strong());
-            let line = if !code.is_empty() {
-                t(step(code, true), step(code, false))
-            } else {
-                match on {
-                    Some(true) => t("الكمبيوتر يعمل", "The PC is on"),
-                    Some(false) => t("الكمبيوتر مطفأ، اضغط للتشغيل", "The PC is off, press to wake"),
-                    None => t("اضغط للتشغيل", "Press to wake"),
-                }
-            };
-            ui.label(egui::RichText::new(line).weak());
-            if matches!(code, "sending" | "box" | "waiting") && ui.button(t("إيقاف الانتظار", "Stop waiting")).clicked() {
-                send(json!({"action": "stop", "mac": mac}));
-            }
-            ui.add_space(10.0);
-            theme::card(ui, |ui| {
-                for p in list {
-                    let m = p["mac"].as_str().unwrap_or("");
-                    let (dot, color) = match status["on"][m].as_bool() {
-                        Some(true) => (t("● يعمل", "● On"), theme::GREEN),
-                        Some(false) => (t("● مطفأ", "● Off"), theme::RED),
-                        None => ("●".to_string(), theme::ORANGE),
-                    };
-                    let side = if arabic { egui::Layout::right_to_left(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) };
-                    ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 34.0), side, |ui| {
-                        if ui.selectable_label(self.picked == m, ar(p["name"].as_str().unwrap_or(""))).clicked() {
-                            self.picked = m.to_string();
-                        }
-                        ui.colored_label(color, dot);
-                    });
-                }
             });
-            if ui.link(t("إضافة أو تعديل الأجهزة", "Add or edit computers")).clicked() {
-                self.tab = 1;
+            if list.is_empty() {
+                theme::card(ui, |ui| { ui.label(t("لا توجد أجهزة بعد", "No computers yet")); });
             }
-            if ui.link(t("دليل الإعداد", "Setup guide")).clicked() {
-                self.tab = 4;
+            for p in list {
+                let mac = p["mac"].as_str().unwrap_or("");
+                let code = s["wake"][mac].as_str().unwrap_or("");
+                let on = status["on"][mac].as_bool();
+                let busy = matches!(code, "sending" | "box" | "waiting");
+                theme::card(ui, |ui| {
+                    ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 40.0), near, |ui| {
+                        let dot = match on { Some(true) => theme::GREEN, Some(false) => egui::Color32::GRAY, None => theme::ORANGE };
+                        ui.colored_label(dot, "●");
+                        ui.vertical(|ui| {
+                            ui.label(egui::RichText::new(ar(p["name"].as_str().unwrap_or(""))).strong());
+                            let line = if !code.is_empty() {
+                                t(step(code, true), step(code, false))
+                            } else {
+                                match on { Some(true) => t("يعمل", "On"), Some(false) => t("مطفأ", "Off"), None => t("غير معروف", "Unknown") }
+                            };
+                            ui.label(egui::RichText::new(line).small().weak());
+                        });
+                        ui.with_layout(far, |ui| {
+                            ui.menu_button("···", |ui| {
+                                for (tab, a, e) in [(1, "تعديل أو حذف", "Edit or delete"), (2, "الجدولة", "Schedule")] {
+                                    if ui.button(t(a, e)).clicked() {
+                                        if tab == 2 {
+                                            self.sched_mac = mac.to_string();
+                                        }
+                                        self.tab = tab;
+                                        ui.close_menu();
+                                    }
+                                }
+                            });
+                            let (label, action) = if busy { (t("إيقاف", "Stop"), "stop") } else { (t("تشغيل", "Wake"), "wake") };
+                            let mut b = egui::Button::new(egui::RichText::new(label).color(egui::Color32::WHITE)).fill(self.accent()).min_size(egui::vec2(116.0, 32.0));
+                            if on == Some(true) && !busy {
+                                b = egui::Button::new(egui::RichText::new(t("شغّال ✔", "Running ✔")).color(theme::GREEN)).min_size(egui::vec2(116.0, 32.0));
+                            }
+                            // pressing it while the computer is on does no harm
+                            if ui.add(b).clicked() {
+                                send(json!({"action": action, "mac": mac}));
+                            }
+                        });
+                    });
+                });
             }
         });
     }
@@ -316,30 +324,12 @@ impl App {
     fn menu(&mut self, ui: &mut egui::Ui, s: &Value, arabic: bool) {
         let t = |a: &str, e: &str| tr(arabic, a, e);
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-            theme::card(ui, |ui| {
-                ui.columns(2, |c| {
-                    for (i, (a, e)) in [("بسيط", "Simple"), ("متقدم", "Advanced")].iter().enumerate() {
-                        // Arabic reads from the right: the first choice goes there
-                        let col = &mut c[if arabic { 1 - i } else { i }];
-                        let chosen = self.advanced == (i == 1);
-                        let mut b = egui::Button::new(t(a, e)).min_size(egui::vec2(col.available_width(), 40.0));
-                        if chosen {
-                            b = b.fill(self.accent().gamma_multiply(0.55));
-                        }
-                        if col.add(b).clicked() && !chosen {
-                            self.advanced = i == 1;
-                            self.save_look(col.ctx());
-                        }
-                    }
-                });
-            });
             let signed = s["signed"].as_str().unwrap_or("").to_string();
             let mut rows = vec![
-                (5, t("الحساب", "Account"), signed),
-                (6, t("المظهر والخيارات", "Interface"), t("المظهر واللون واللغة", "Theme, color, language")),
-                (1, t("الأجهزة", "Computers"), String::new()),
+                (5, t("الحساب والصناديق", "Account and boxes"), signed),
+                (6, t("المظهر والخيارات", "Appearance and options"), String::new()),
                 (2, t("الجدولة", "Schedules"), String::new()),
-                (4, t("المساعدة", "Help"), t("دليل الإعداد والفحص", "Setup guide and test")),
+                (4, t("المساعدة", "Help"), String::new()),
             ];
             if self.advanced {
                 rows.push((3, t("السجل", "Activity"), String::new()));
@@ -349,18 +339,15 @@ impl App {
                     self.tab = tab;
                 }
             }
-            ui.add_space(8.0);
-            let armed = self.sure == "logout";
-            let label = if armed { t("اضغط للتأكيد", "Press again") } else { t("تسجيل الخروج", "Log out") };
-            if ui.add(egui::Button::new(egui::RichText::new(label).color(theme::RED)).frame(false)).clicked() {
-                if armed {
-                    self.ask(ui.ctx(), json!({"action": "logout"}));
-                    self.tab = 0;
-                }
-                self.sure = if armed { String::new() } else { "logout".into() };
-            }
         });
     }
+}
+
+/// The direction a row starts in, and the one for what sits at its other end.
+fn sides(arabic: bool) -> (egui::Layout, egui::Layout) {
+    let rtl = egui::Layout::right_to_left(egui::Align::Center);
+    let ltr = egui::Layout::left_to_right(egui::Align::Center);
+    if arabic { (rtl, ltr) } else { (ltr, rtl) }
 }
 
 pub(crate) fn tr(arabic: bool, a: &str, e: &str) -> String {
@@ -373,7 +360,7 @@ impl App {
     }
 
     pub(crate) fn save_look(&self, ctx: &egui::Context) {
-        let text = format!("{},{},{}", self.advanced as u8, self.light as u8, self.color);
+        let text = format!("{},{},{},{}", self.advanced as u8, if self.light { 1 } else { 2 }, self.color, self.zoom);
         let _ = std::fs::write(crate::config::path().with_file_name("look"), text);
         self.apply_look(ctx);
     }
@@ -419,12 +406,13 @@ impl App {
                     });
                 });
             }
-            ui.separator();
+            ui.add_space(4.0);
+            let accent = self.accent();
+            theme::card(ui, |ui| {
             for (label, field) in [(tr(arabic, "اسم الجهاز", "Name"), &mut self.name), ("MAC".into(), &mut self.mac), ("IP".into(), &mut self.ip)] {
-                ui.label(label);
-                ui.text_edit_singleline(field);
+                theme::field(ui, label, field, false);
             }
-            if ui.button(tr(arabic, "حفظ الجهاز", "Save computer")).clicked() {
+            if theme::wide(ui, tr(arabic, "حفظ الجهاز", "Save computer"), Some(accent)) {
                 // "add" replaces the same MAC; a changed MAC leaves the old entry to delete
                 let clean = |x: &str| x.chars().filter(char::is_ascii_hexdigit).collect::<String>().to_uppercase();
                 let (slot, ctx) = (self.reply.clone(), ui.ctx().clone());
@@ -442,7 +430,7 @@ impl App {
                 });
                 self.editing.clear();
             }
-            if ui.button(tr(arabic, "البحث في الشبكة", "Search the network")).clicked() {
+            if theme::wide(ui, tr(arabic, "البحث في الشبكة", "Search the network"), None) {
                 self.ask(ui.ctx(), json!({"action": "scan"}));
             }
             if action == "scan" {
@@ -451,13 +439,14 @@ impl App {
                 }
                 for d in answer["found"].as_array().into_iter().flatten() {
                     let text = format!("{}  {}", ar(d["name"].as_str().unwrap_or("")), d["ip"].as_str().unwrap_or(""));
-                    if ui.button(text).clicked() {
+                    if theme::wide(ui, text, None) {
                         let get = |k: &str| d[k].as_str().unwrap_or("").to_string();
                         (self.name, self.mac, self.ip) = (get("name"), get("mac"), get("ip"));
                         self.editing.clear();
                     }
                 }
             }
+            });
         });
     }
 
@@ -493,30 +482,34 @@ impl App {
                     });
                 });
             }
-            ui.separator();
-            for p in list {
-                let mac = p["mac"].as_str().unwrap_or("");
-                if ui.radio(self.sched_mac == mac, name_of(mac)).clicked() {
-                    self.sched_mac = mac.to_string();
-                }
-            }
-            ui.horizontal(|ui| {
-                ui.label(tr(arabic, "الوقت", "Time"));
-                ui.add(egui::TextEdit::singleline(&mut self.time).desired_width(60.0));
-            });
-            ui.horizontal_wrapped(|ui| {
-                for (i, (a, e)) in names.iter().enumerate() {
-                    let mut set = self.days & (1 << i) != 0;
-                    if ui.checkbox(&mut set, tr(arabic, a, e)).changed() {
-                        self.days ^= 1 << i;
+            let accent = self.accent();
+            theme::section(ui, tr(arabic, "جدول جديد", "New schedule"), |ui| {
+                for p in list {
+                    let mac = p["mac"].as_str().unwrap_or("");
+                    if theme::wide(ui, name_of(mac), (self.sched_mac == mac).then_some(accent)) {
+                        self.sched_mac = mac.to_string();
                     }
                 }
+                theme::field(ui, tr(arabic, "الوقت", "Time"), &mut self.time, false);
+                for row in [0usize, 4] {
+                    ui.columns(4, |c| {
+                        for i in row..(row + 4).min(7) {
+                            let col = &mut c[if arabic { 3 - (i - row) } else { i - row }];
+                            let set = self.days & (1 << i) != 0;
+                            if theme::wide(col, tr(arabic, names[i].0, names[i].1), set.then_some(accent)) {
+                                self.days ^= 1 << i;
+                            }
+                        }
+                    });
+                }
+                let ready = !self.sched_mac.is_empty() && self.days != 0;
+                ui.add_enabled_ui(ready, |ui| {
+                    if theme::wide(ui, tr(arabic, "حفظ الجدول", "Save schedule"), Some(accent)) {
+                        self.ask(ui.ctx(), json!({"action": "schedule", "replace": self.replacing, "mac": self.sched_mac, "time": self.time, "days": self.days}));
+                        self.replacing.clear();
+                    }
+                });
             });
-            let ready = !self.sched_mac.is_empty() && self.days != 0;
-            if ui.add_enabled(ready, egui::Button::new(tr(arabic, "حفظ الجدول", "Save schedule"))).clicked() {
-                self.ask(ui.ctx(), json!({"action": "schedule", "replace": self.replacing, "mac": self.sched_mac, "time": self.time, "days": self.days}));
-                self.replacing.clear();
-            }
         });
     }
 
@@ -550,17 +543,21 @@ impl App {
             ("ثبّت عنوان IP من الراوتر", "Give it a fixed IP in the router"),
         ];
         egui::ScrollArea::vertical().show(ui, |ui| {
+            let accent = self.accent();
             for (i, (a, e)) in steps.iter().enumerate() {
-                if ui.checkbox(&mut self.done[i], tr(arabic, a, e)).changed() {
+                let mark = if self.done[i] { "✔  " } else { "" };
+                let label = if arabic { format!("{}  {}", tr(true, a, e), mark) } else { format!("{mark}{e}") };
+                if theme::wide(ui, label, self.done[i].then_some(accent)) {
+                    self.done[i] = !self.done[i];
                     let text: String = self.done.iter().map(|d| if *d { '1' } else { '0' }).collect();
                     let _ = std::fs::write(crate::config::path().with_file_name("guide"), text);
                 }
             }
-            ui.separator();
+            ui.add_space(8.0);
             ui.label(tr(arabic, "أطفئ الكمبيوتر الآخر ثم اضغط اختبار", "Shut the other computer down, then test"));
             for p in list {
                 let text = format!("{}  {}", tr(arabic, "اختبار", "Test"), ar(p["name"].as_str().unwrap_or("")));
-                if ui.button(text).clicked() {
+                if theme::wide(ui, text, None) {
                     self.ask(ui.ctx(), json!({"action": "test", "mac": p["mac"]}));
                 }
             }
@@ -590,7 +587,7 @@ pub fn show() -> bool {
         }
     }
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([430.0, 780.0]).with_min_inner_size([360.0, 560.0]),
+        viewport: egui::ViewportBuilder::default().with_icon(egui::IconData { rgba: include_bytes!("icon.rgba").to_vec(), width: 64, height: 64 }).with_inner_size([880.0, 580.0]).with_min_inner_size([380.0, 440.0]),
         ..Default::default()
     };
     match eframe::run_native("WakeBox", options, Box::new(|cc| Ok(Box::new(App::new(cc))))) {

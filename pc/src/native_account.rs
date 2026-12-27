@@ -1,10 +1,11 @@
 //! Phase 3 of the new window: first-run screen, account, boxes, phone link and settings.
 
 use crate::native::{send, tr, App};
+use crate::theme;
 use eframe::egui;
 use serde_json::{json, Value};
 
-pub const COLORS: [(u8, u8, u8); 8] = [(45, 212, 191), (59, 130, 246), (139, 92, 246), (236, 72, 153),
+pub const COLORS: [(u8, u8, u8); 8] = [(0, 95, 184), (13, 148, 136), (139, 92, 246), (236, 72, 153),
     (239, 68, 68), (249, 115, 22), (234, 179, 8), (34, 197, 94)];
 
 /// What is typed on these screens.
@@ -23,29 +24,24 @@ pub struct Form {
     names: std::collections::HashMap<String, (String, String)>,
 }
 
-fn field(ui: &mut egui::Ui, label: String, text: &mut String, secret: bool) {
-    ui.label(label);
-    ui.add(egui::TextEdit::singleline(text).password(secret));
-}
-
 impl App {
     fn sign_in(&mut self, ui: &mut egui::Ui, s: &Value, ar: bool) {
-        field(ui, tr(ar, "اسم المستخدم أو البريد", "Username or email"), &mut self.form.user, false);
-        field(ui, tr(ar, "كلمة المرور", "Password"), &mut self.form.pass, true);
-        if ui.button(tr(ar, "تسجيل الدخول", "Sign in")).clicked() {
+        theme::field(ui, tr(ar, "اسم المستخدم أو البريد", "Username or email"), &mut self.form.user, false);
+        theme::field(ui, tr(ar, "كلمة المرور", "Password"), &mut self.form.pass, true);
+        if theme::wide(ui, tr(ar, "تسجيل الدخول", "Sign in"), Some(self.accent())) {
             self.ask(ui.ctx(), json!({"action": "login", "user": self.form.user, "pass": self.form.pass}));
         }
-        if ui.button(tr(ar, "نسيت كلمة المرور", "Forgot password")).clicked() {
-            self.ask(ui.ctx(), json!({"action": "reset", "user": self.form.user}));
-        }
-        if !s["google"].is_null() && ui.button(tr(ar, "الدخول بحساب Google", "Sign in with Google")).clicked() {
+        if !s["google"].is_null() && theme::wide(ui, tr(ar, "الدخول بحساب Google", "Sign in with Google"), None) {
             send(json!({"action": "google"}));
         }
+        if ui.link(tr(ar, "نسيت كلمة المرور", "Forgot password")).clicked() {
+            self.ask(ui.ctx(), json!({"action": "reset", "user": self.form.user}));
+        }
         ui.collapsing(tr(ar, "إنشاء حساب", "Create account"), |ui| {
-            field(ui, tr(ar, "اسم المستخدم", "Username"), &mut self.form.user, false);
-            field(ui, tr(ar, "البريد (اختياري)", "Email (optional)"), &mut self.form.email, false);
-            field(ui, tr(ar, "كلمة المرور", "Password"), &mut self.form.pass, true);
-            field(ui, tr(ar, "أعد كلمة المرور", "Repeat password"), &mut self.form.pass2, true);
+            theme::field(ui, tr(ar, "اسم المستخدم", "Username"), &mut self.form.user, false);
+            theme::field(ui, tr(ar, "البريد (اختياري)", "Email (optional)"), &mut self.form.email, false);
+            theme::field(ui, tr(ar, "كلمة المرور", "Password"), &mut self.form.pass, true);
+            theme::field(ui, tr(ar, "أعد كلمة المرور", "Repeat password"), &mut self.form.pass2, true);
             let same = !self.form.pass.is_empty() && self.form.pass == self.form.pass2;
             if ui.add_enabled(same, egui::Button::new(tr(ar, "إنشاء", "Create"))).clicked() {
                 self.ask(ui.ctx(), json!({"action": "create", "user": self.form.user, "email": self.form.email, "pass": self.form.pass}));
@@ -58,7 +54,7 @@ impl App {
             if ui.button(tr(ar, "اجعل هذا الكمبيوتر صندوق البيت", "Make this computer the home box")).clicked() {
                 self.ask(ui.ctx(), json!({"action": "setup"}));
             }
-            field(ui, tr(ar, "رمز صندوق موجود", "Code of a box you have"), &mut self.form.code, false);
+            theme::field(ui, tr(ar, "رمز صندوق موجود", "Code of a box you have"), &mut self.form.code, false);
             if ui.button(tr(ar, "انضمام", "Join")).clicked() {
                 self.ask(ui.ctx(), json!({"action": "join", "code": self.form.code}));
             }
@@ -75,33 +71,34 @@ impl App {
         egui::ScrollArea::vertical().show(ui, |ui| {
             let signed = s["signed"].as_str().unwrap_or("");
             if signed.is_empty() {
-                self.sign_in(ui, s, ar);
+                theme::section(ui, tr(ar, "الحساب", "Account"), |ui| self.sign_in(ui, s, ar));
             } else {
-                ui.label(format!("{} {signed}", tr(ar, "الحساب:", "Signed in:")));
-                ui.collapsing(tr(ar, "إدارة الحساب", "Manage account"), |ui| {
-                    field(ui, tr(ar, "كلمة المرور الحالية", "Current password"), &mut self.form.pass, true);
-                    field(ui, tr(ar, "القيمة الجديدة", "New value"), &mut self.form.new_value, false);
-                    for (what, a, e) in [("password", "تغيير كلمة المرور", "Change password"), ("email", "تغيير البريد", "Change email"),
-                                         ("username", "تغيير اسم المستخدم", "Change username")] {
-                        if ui.button(tr(ar, a, e)).clicked() {
-                            self.ask(ui.ctx(), json!({"action": "manage", "what": what, "pass": self.form.pass, "value": self.form.new_value}));
+                theme::section(ui, tr(ar, "مسجّل الدخول", "Signed in"), |ui| {
+                    ui.label(signed);
+                    ui.collapsing(tr(ar, "إدارة الحساب", "Manage account"), |ui| {
+                        theme::field(ui, tr(ar, "كلمة المرور الحالية", "Current password"), &mut self.form.pass, true);
+                        theme::field(ui, tr(ar, "القيمة الجديدة", "New value"), &mut self.form.new_value, false);
+                        for (what, a, e) in [("password", "تغيير كلمة المرور", "Change password"), ("email", "تغيير البريد", "Change email"),
+                                             ("username", "تغيير اسم المستخدم", "Change username")] {
+                            if theme::wide(ui, tr(ar, a, e), None) {
+                                self.ask(ui.ctx(), json!({"action": "manage", "what": what, "pass": self.form.pass, "value": self.form.new_value}));
+                            }
                         }
-                    }
-                    if self.confirmed(ui, "account", ar) {
-                        self.ask(ui.ctx(), json!({"action": "manage", "what": "delete", "pass": self.form.pass, "value": ""}));
-                    }
+                        if self.confirmed(ui, "account", ar) {
+                            self.ask(ui.ctx(), json!({"action": "manage", "what": "delete", "pass": self.form.pass, "value": ""}));
+                        }
+                    });
                 });
             }
             if s["guest"].as_bool() != Some(true) {
-                ui.separator();
-                ui.heading(tr(ar, "الصناديق والبيوت", "Boxes and homes"));
+                ui.label(egui::RichText::new(tr(ar, "الصناديق والبيوت", "Boxes and homes")).size(17.0).strong());
                 for b in s["boxes"].as_array().into_iter().flatten() {
                     let id = b["id"].as_str().unwrap_or("").to_string();
                     let get = |k: &str| b[k].as_str().unwrap_or("").to_string();
                     let (mut name, mut home) = self.form.names.get(&id).cloned().unwrap_or_else(|| (get("name"), get("home")));
-                    ui.group(|ui| {
-                        field(ui, tr(ar, "اسم الصندوق", "Box name"), &mut name, false);
-                        field(ui, tr(ar, "اسم البيت", "Home name"), &mut home, false);
+                    theme::card(ui, |ui| {
+                        theme::field(ui, tr(ar, "اسم الصندوق", "Box name"), &mut name, false);
+                        theme::field(ui, tr(ar, "اسم البيت", "Home name"), &mut home, false);
                         ui.horizontal(|ui| {
                             if ui.selectable_label(b["active"].as_bool() == Some(true), tr(ar, "استخدم", "Use")).clicked() {
                                 send(json!({"action": "switch", "id": id}));
@@ -116,18 +113,21 @@ impl App {
                     });
                     self.form.names.insert(id, (name, home));
                 }
-                field(ui, tr(ar, "رمز صندوق جديد", "Code of another box"), &mut self.form.code, false);
-                if ui.button(tr(ar, "إضافة الصندوق", "Add box")).clicked() {
-                    self.ask(ui.ctx(), json!({"action": "addbox", "code": self.form.code}));
-                }
-                ui.separator();
-                if ui.button(tr(ar, "ربط جوال (QR)", "Link a phone (QR)")).clicked() {
-                    self.ask(ui.ctx(), json!({"action": "invite"}));
-                }
-                if let Some(code) = s["invite"]["code"].as_str().filter(|c| !c.is_empty()) {
-                    qr(ui, &format!("WAKEBOX:{code}"));
-                    ui.monospace(code);
-                }
+                theme::section(ui, tr(ar, "إضافة صندوق", "Add a box"), |ui| {
+                    theme::field(ui, tr(ar, "رمز الصندوق", "Box code"), &mut self.form.code, false);
+                    if theme::wide(ui, tr(ar, "إضافة", "Add"), Some(self.accent())) {
+                        self.ask(ui.ctx(), json!({"action": "addbox", "code": self.form.code}));
+                    }
+                });
+                theme::section(ui, tr(ar, "ربط جوال", "Link a phone"), |ui| {
+                    if theme::wide(ui, tr(ar, "إظهار رمز QR", "Show QR code"), None) {
+                        self.ask(ui.ctx(), json!({"action": "invite"}));
+                    }
+                    if let Some(code) = s["invite"]["code"].as_str().filter(|c| !c.is_empty()) {
+                        qr(ui, &format!("WAKEBOX:{code}"));
+                        ui.monospace(code);
+                    }
+                });
             }
         });
     }
@@ -138,6 +138,7 @@ impl App {
                 self.arabic = !ar;
             }
             let mut changed = ui.checkbox(&mut self.light, tr(ar, "المظهر الفاتح", "Light theme")).changed();
+            changed |= ui.checkbox(&mut self.advanced, tr(ar, "الوضع المتقدم", "Advanced mode")).changed();
             ui.horizontal(|ui| {
                 for (i, (r, g, b)) in COLORS.iter().enumerate() {
                     let mark = if self.color == i { "✔" } else { "  " };
@@ -147,6 +148,24 @@ impl App {
                     }
                 }
             });
+            ui.label(tr(ar, "حجم العرض (أو Ctrl مع + و -)", "Screen size (or Ctrl with + and -)"));
+            ui.horizontal(|ui| {
+                for (label, step) in [("−", -0.1f32), ("+", 0.1)] {
+                    if ui.button(label).clicked() {
+                        ui.ctx().set_zoom_factor((ui.ctx().zoom_factor() + step).clamp(0.5, 2.5));
+                    }
+                }
+                ui.label(format!("{}%", self.zoom));
+            });
+            // the sidebar no longer holds this
+            let armed = self.sure == "logout";
+            let label = if armed { tr(ar, "اضغط للتأكيد", "Press again") } else { tr(ar, "تسجيل الخروج", "Log out") };
+            if ui.add(egui::Button::new(egui::RichText::new(label).color(theme::RED))).clicked() {
+                if armed {
+                    self.ask(ui.ctx(), json!({"action": "logout"}));
+                }
+                self.sure = if armed { String::new() } else { "logout".into() };
+            }
             if changed {
                 self.save_look(ui.ctx());
             }
@@ -171,12 +190,12 @@ impl App {
                         self.ask(ui.ctx(), json!({"action": "role", "remote": !far}));
                     }
                 }
-                field(ui, tr(ar, "خادم احتياطي (فارغ = ntfy.sh)", "Backup server (empty = ntfy.sh)"), &mut self.form.server, false);
+                theme::field(ui, tr(ar, "خادم احتياطي (فارغ = ntfy.sh)", "Backup server (empty = ntfy.sh)"), &mut self.form.server, false);
                 if ui.button(tr(ar, "حفظ الخادم", "Save server")).clicked() {
                     self.ask(ui.ctx(), json!({"action": "backup", "url": self.form.server}));
                 }
                 ui.separator();
-                field(ui, tr(ar, "كلمة سر النسخة", "Backup password"), &mut self.form.backup_pass, true);
+                theme::field(ui, tr(ar, "كلمة سر النسخة", "Backup password"), &mut self.form.backup_pass, true);
                 ui.add(egui::TextEdit::multiline(&mut self.form.backup_text).desired_rows(3));
                 if ui.button(tr(ar, "إنشاء نسخة", "Create backup")).clicked() {
                     self.ask(ui.ctx(), json!({"action": "export", "pass": self.form.backup_pass}));

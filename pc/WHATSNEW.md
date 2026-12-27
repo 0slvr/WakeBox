@@ -37,6 +37,9 @@
 👍 Improved
 
 - The Windows window now looks like the phone app, with a round power button, cards and a menu
+- Every page of the Windows window is tidier, with grouped cards, full-width buttons and right-aligned Arabic
+- A simple Windows style: all computers on one page, with the same look on every screen
+- Make everything bigger or smaller on the computer, and it is remembered
 
 🛠️ Fixes
 
