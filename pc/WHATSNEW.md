@@ -34,6 +34,10 @@
 - Your computers stay in step with your account
 - A redesigned window with tabs, a large power button and a simpler way to add computers
 
+👍 Improved
+
+- The Windows window now looks like the phone app, with a round power button, cards and a menu
+
 🛠️ Fixes
 
 - A computer signing in no longer acts as a second home box next to the one you already have

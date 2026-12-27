@@ -1,6 +1,7 @@
 //! The new window, in Rust only (egui). Phases 1 and 2: main screen, computers, schedules, activity, help. It talks to the running program like the old page does.
 
 use crate::native_account::{Form, COLORS};
+use crate::theme;
 use eframe::egui;
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
@@ -57,6 +58,10 @@ pub(crate) struct App {
     state: Arc<Mutex<Value>>,
     pub(crate) arabic: bool,
     tab: usize,
+    /// The last "status" answer: which computers are on, and the box.
+    status: Arc<Mutex<Value>>,
+    /// MAC of the computer the big button wakes.
+    picked: String,
     /// The last answer of a command: (action, reply).
     pub(crate) reply: Arc<Mutex<(String, Value)>>,
     name: String,
@@ -110,6 +115,18 @@ impl App {
                 std::thread::sleep(Duration::from_secs(1));
             }
         });
+        let status = Arc::new(Mutex::new(Value::Null));
+        let (shared, ctx) = (status.clone(), cc.egui_ctx.clone());
+        std::thread::spawn(move || loop {
+            // every 30 seconds, like the web page
+            let answer = call(&token(), json!({"action": "status"})).filter(|v| v["on"].is_object());
+            let wait = if answer.is_some() { 30 } else { 3 };
+            if let Some(v) = answer {
+                *shared.lock().unwrap() = v;
+                ctx.request_repaint();
+            }
+            std::thread::sleep(Duration::from_secs(wait));
+        });
         let mut done = [false; 8];
         let saved = std::fs::read_to_string(crate::config::path().with_file_name("guide")).unwrap_or_default();
         for (d, c) in done.iter_mut().zip(saved.chars()) {
@@ -118,7 +135,7 @@ impl App {
         let look = std::fs::read_to_string(crate::config::path().with_file_name("look")).unwrap_or_default();
         let look: Vec<usize> = look.split(',').filter_map(|x| x.parse().ok()).collect();
         let get = |i: usize| look.get(i).copied().unwrap_or(0);
-        let app = App { form: Form::default(), advanced: get(0) == 1, light: get(1) == 1, color: get(2).min(7), state, arabic: true, tab: 0, reply: Default::default(), name: String::new(), mac: String::new(),
+        let app = App { form: Form::default(), advanced: get(0) == 1, light: get(1) == 1, color: get(2).min(7), state, status, picked: String::new(), arabic: true, tab: 0, reply: Default::default(), name: String::new(), mac: String::new(),
               ip: String::new(), editing: String::new(), sched_mac: String::new(), time: "07:00".into(), days: 0,
               replacing: String::new(), sure: String::new(), done };
         app.apply_look(&cc.egui_ctx);
@@ -136,104 +153,212 @@ impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
         let s = self.state.lock().unwrap().clone();
         let arabic = self.arabic;
-        let t = |a: &str, e: &str| if arabic { ar(a) } else { e.to_string() };
         egui::CentralPanel::default().show(ctx, |ui| {
+            // one phone-wide column in the middle of the window
+            let width = ui.available_width().min(440.0);
             ui.vertical_centered(|ui| {
-                if ui.button(if arabic { "English".to_string() } else { ar("العربية") }).clicked() {
-                    self.arabic = !arabic;
+                ui.allocate_ui_with_layout(egui::vec2(width, ui.available_height()), egui::Layout::top_down(egui::Align::Center), |ui| {
+                    ui.set_width(width);
+                    self.screen(ui, &s, arabic);
+                });
+            });
+        });
+    }
+}
+
+impl App {
+    fn accent(&self) -> egui::Color32 {
+        let (r, g, b) = COLORS[self.color];
+        egui::Color32::from_rgb(r, g, b)
+    }
+
+    fn header(&mut self, ui: &mut egui::Ui, title: &str, arabic: bool) {
+        let side = if arabic { egui::Layout::right_to_left(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) };
+        ui.add_space(8.0);
+        ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 44.0), side, |ui| {
+            let icon = egui::RichText::new(match (self.tab, arabic) { (0, _) => "☰", (_, true) => "›", _ => "‹" }).size(24.0).color(self.accent());
+            if ui.add(egui::Button::new(icon).min_size(egui::vec2(44.0, 44.0)).rounding(22.0)).clicked() {
+                // home opens the menu, the menu goes home, a page goes back to the menu
+                self.tab = match self.tab { 0 => 7, 7 => 0, _ => 7 };
+                self.sure.clear();
+            }
+            ui.label(egui::RichText::new(title).size(26.0).strong());
+        });
+        ui.add_space(8.0);
+    }
+
+    fn screen(&mut self, ui: &mut egui::Ui, s: &Value, arabic: bool) {
+        let t = |a: &str, e: &str| tr(arabic, a, e);
+        if s.is_null() {
+            ui.spinner();
+            return;
+        }
+        if s["setup"].as_bool() == Some(true) {
+            ui.heading("WakeBox");
+            if ui.button(if arabic { "English".to_string() } else { ar("العربية") }).clicked() {
+                self.arabic = !arabic;
+            }
+            if let Some(code) = self.reply.lock().unwrap().1["error"].as_str() {
+                ui.colored_label(theme::RED, format!("{} ({code})", t("حدث خطأ", "Something went wrong")));
+            }
+            self.setup_screen(ui, s, arabic);
+            return;
+        }
+        let pages = [("WakeBox", "WakeBox"), ("الأجهزة", "Computers"), ("الجدولة", "Schedules"), ("السجل", "Activity"), ("المساعدة", "Help"), ("الحساب", "Account"), ("المظهر والخيارات", "Interface"), ("الإعدادات", "Settings")];
+        let (a, e) = pages[self.tab.min(7)];
+        let title = if self.tab == 0 { e.to_string() } else { t(a, e) };
+        self.header(ui, &title, arabic);
+        let list = s["pcs"].as_array().cloned().unwrap_or_default();
+        let (action, answer) = self.reply.lock().unwrap().clone();
+        if let Some(code) = answer["error"].as_str() {
+            let text = match code {
+                "mac" => t("عنوان MAC غير صحيح", "Wrong MAC address"),
+                "ip" => t("عنوان IP غير صحيح", "Wrong IP address"),
+                "full" => t("الحد الأقصى ثمانية أجهزة", "Eight computers at most"),
+                _ => format!("{} ({code})", t("حدث خطأ", "Something went wrong")),
+            };
+            ui.colored_label(theme::RED, text);
+        }
+        if answer["error"].is_null() && !answer.is_null() && matches!(action.as_str(), "reset" | "manage" | "autostart" | "backup" | "restore") {
+            let text = if action == "reset" || answer["note"] == "pending" {
+                t("أرسلنا رسالة إلى بريدك", "We sent an email")
+            } else {
+                t("تم", "Done")
+            };
+            ui.label(text);
+        }
+        match self.tab {
+            0 => self.home(ui, s, &list, arabic),
+            1 => self.computers(ui, &list, &action, &answer, arabic),
+            2 => self.schedules(ui, s, &list, arabic),
+            3 => self.activity(ui, s, arabic),
+            4 => self.help(ui, &list, &action, &answer, arabic),
+            5 => self.account(ui, s, arabic),
+            6 => self.settings(ui, s, arabic),
+            _ => self.menu(ui, s, arabic),
+        }
+    }
+
+    fn home(&mut self, ui: &mut egui::Ui, s: &Value, list: &[Value], arabic: bool) {
+        let t = |a: &str, e: &str| tr(arabic, a, e);
+        let status = self.status.lock().unwrap().clone();
+        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            let active = s["boxes"].as_array().into_iter().flatten().find(|b| b["active"] == true);
+            let name = active.and_then(|b| b["name"].as_str()).filter(|n| !n.is_empty()).map(ar);
+            if s["guest"] != true && theme::row(ui, &name.unwrap_or_else(|| t("صندوق البيت", "Home box")), &t("اضغط لإدارة الصناديق", "Tap to manage boxes"), arabic) {
+                self.tab = 5;
+            }
+            match status["box"].as_str() {
+                Some("online") => { ui.colored_label(theme::GREEN, t("● الصندوق متصل", "● Home box: online")); }
+                Some("other") => { ui.colored_label(theme::ORANGE, t("● يوجد صندوق ثانٍ", "● A second box is running")); }
+                _ => {}
+            }
+            if list.is_empty() {
+                ui.add_space(30.0);
+                ui.label(t("لا توجد أجهزة بعد", "No computers yet"));
+                if ui.button(t("إضافة جهاز", "Add a computer")).clicked() {
+                    self.tab = 1;
                 }
-                ui.heading("WakeBox");
-                ui.add_space(12.0);
-                if s.is_null() {
-                    ui.spinner();
-                    return;
+                return;
+            }
+            if !list.iter().any(|p| p["mac"] == self.picked.as_str()) {
+                self.picked = list[0]["mac"].as_str().unwrap_or("").to_string();
+            }
+            let mac = self.picked.clone();
+            let code = s["wake"][mac.as_str()].as_str().unwrap_or("");
+            let on = status["on"][mac.as_str()].as_bool();
+            ui.add_space(6.0);
+            if theme::power(ui, self.accent()) {
+                send(json!({"action": "wake", "mac": mac}));
+            }
+            let pc = list.iter().find(|p| p["mac"] == mac.as_str()).and_then(|p| p["name"].as_str()).unwrap_or("");
+            ui.label(egui::RichText::new(ar(pc)).size(24.0).strong());
+            let line = if !code.is_empty() {
+                t(step(code, true), step(code, false))
+            } else {
+                match on {
+                    Some(true) => t("الكمبيوتر يعمل", "The PC is on"),
+                    Some(false) => t("الكمبيوتر مطفأ، اضغط للتشغيل", "The PC is off, press to wake"),
+                    None => t("اضغط للتشغيل", "Press to wake"),
                 }
-                if s["setup"].as_bool() == Some(true) {
-                    let (_, answer) = self.reply.lock().unwrap().clone();
-                    if let Some(code) = answer["error"].as_str() {
-                        ui.colored_label(egui::Color32::LIGHT_RED, format!("{} ({code})", t("حدث خطأ", "Something went wrong")));
-                    }
-                    self.setup_screen(ui, &s, arabic);
-                    return;
+            };
+            ui.label(egui::RichText::new(line).weak());
+            if matches!(code, "sending" | "box" | "waiting") && ui.button(t("إيقاف الانتظار", "Stop waiting")).clicked() {
+                send(json!({"action": "stop", "mac": mac}));
+            }
+            ui.add_space(10.0);
+            theme::card(ui, |ui| {
+                for p in list {
+                    let m = p["mac"].as_str().unwrap_or("");
+                    let (dot, color) = match status["on"][m].as_bool() {
+                        Some(true) => (t("● يعمل", "● On"), theme::GREEN),
+                        Some(false) => (t("● مطفأ", "● Off"), theme::RED),
+                        None => ("●".to_string(), theme::ORANGE),
+                    };
+                    let side = if arabic { egui::Layout::right_to_left(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) };
+                    ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 34.0), side, |ui| {
+                        if ui.selectable_label(self.picked == m, ar(p["name"].as_str().unwrap_or(""))).clicked() {
+                            self.picked = m.to_string();
+                        }
+                        ui.colored_label(color, dot);
+                    });
                 }
-                let list = s["pcs"].as_array().cloned().unwrap_or_default();
-                ui.horizontal_wrapped(|ui| {
-                    let tabs = [("الرئيسية", "Home"), ("الأجهزة", "Computers"), ("الجدولة", "Schedules"), ("السجل", "Activity"), ("المساعدة", "Help"), ("الحساب", "Account"), ("الإعدادات", "Settings")];
-                    for (i, (a, e)) in tabs.iter().enumerate() {
-                        if ui.selectable_label(self.tab == i, t(a, e)).clicked() {
-                            self.tab = i;
-                            self.sure.clear();
+            });
+            if ui.link(t("إضافة أو تعديل الأجهزة", "Add or edit computers")).clicked() {
+                self.tab = 1;
+            }
+            if ui.link(t("دليل الإعداد", "Setup guide")).clicked() {
+                self.tab = 4;
+            }
+        });
+    }
+
+    fn menu(&mut self, ui: &mut egui::Ui, s: &Value, arabic: bool) {
+        let t = |a: &str, e: &str| tr(arabic, a, e);
+        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            theme::card(ui, |ui| {
+                ui.columns(2, |c| {
+                    for (i, (a, e)) in [("بسيط", "Simple"), ("متقدم", "Advanced")].iter().enumerate() {
+                        // Arabic reads from the right: the first choice goes there
+                        let col = &mut c[if arabic { 1 - i } else { i }];
+                        let chosen = self.advanced == (i == 1);
+                        let mut b = egui::Button::new(t(a, e)).min_size(egui::vec2(col.available_width(), 40.0));
+                        if chosen {
+                            b = b.fill(self.accent().gamma_multiply(0.55));
+                        }
+                        if col.add(b).clicked() && !chosen {
+                            self.advanced = i == 1;
+                            self.save_look(col.ctx());
                         }
                     }
                 });
-                ui.separator();
-                let (action, answer) = self.reply.lock().unwrap().clone();
-                if let Some(code) = answer["error"].as_str() {
-                    let text = match code {
-                        "mac" => t("عنوان MAC غير صحيح", "Wrong MAC address"),
-                        "ip" => t("عنوان IP غير صحيح", "Wrong IP address"),
-                        "full" => t("الحد الأقصى ثمانية أجهزة", "Eight computers at most"),
-                        _ => format!("{} ({code})", t("حدث خطأ", "Something went wrong")),
-                    };
-                    ui.colored_label(egui::Color32::LIGHT_RED, text);
-                }
-                if answer["error"].is_null() && !answer.is_null() && matches!(action.as_str(), "reset" | "manage" | "autostart" | "backup" | "restore") {
-                    let text = if action == "reset" || answer["note"] == "pending" {
-                        t("أرسلنا رسالة إلى بريدك", "We sent an email")
-                    } else {
-                        t("تم", "Done")
-                    };
-                    ui.label(text);
-                }
-                if self.tab == 1 {
-                    self.computers(ui, &list, &action, &answer, arabic);
-                    return;
-                }
-                if self.tab == 2 {
-                    self.schedules(ui, &s, &list, arabic);
-                    return;
-                }
-                if self.tab == 3 {
-                    self.activity(ui, &s, arabic);
-                    return;
-                }
-                if self.tab == 4 {
-                    self.help(ui, &list, &action, &answer, arabic);
-                    return;
-                }
-                if self.tab == 5 {
-                    self.account(ui, &s, arabic);
-                    return;
-                }
-                if self.tab == 6 {
-                    self.settings(ui, &s, arabic);
-                    return;
-                }
-                if list.is_empty() {
-                    ui.label(t("لا توجد أجهزة بعد", "No computers yet"));
-                }
-                egui::ScrollArea::vertical().show(ui, |ui| {
-                    for p in &list {
-                        let mac = p["mac"].as_str().unwrap_or("");
-                        let code = s["wake"][mac].as_str().unwrap_or("");
-                        ui.group(|ui| {
-                            ui.set_width(ui.available_width());
-                            ui.heading(ar(p["name"].as_str().unwrap_or("")));
-                            let label = egui::RichText::new(t("تشغيل", "Wake")).size(22.0);
-                            if ui.add_sized([180.0, 56.0], egui::Button::new(label)).clicked() {
-                                send(json!({"action": "wake", "mac": mac}));
-                            }
-                            if !code.is_empty() {
-                                ui.label(if arabic { ar(step(code, true)) } else { step(code, false).to_string() });
-                            }
-                            if matches!(code, "sending" | "box" | "waiting") && ui.button(t("إيقاف الانتظار", "Stop waiting")).clicked() {
-                                send(json!({"action": "stop", "mac": mac}));
-                            }
-                        });
-                        ui.add_space(8.0);
-                    }
-                });
             });
+            let signed = s["signed"].as_str().unwrap_or("").to_string();
+            let mut rows = vec![
+                (5, t("الحساب", "Account"), signed),
+                (6, t("المظهر والخيارات", "Interface"), t("المظهر واللون واللغة", "Theme, color, language")),
+                (1, t("الأجهزة", "Computers"), String::new()),
+                (2, t("الجدولة", "Schedules"), String::new()),
+                (4, t("المساعدة", "Help"), t("دليل الإعداد والفحص", "Setup guide and test")),
+            ];
+            if self.advanced {
+                rows.push((3, t("السجل", "Activity"), String::new()));
+            }
+            for (tab, title, sub) in rows {
+                if theme::row(ui, &title, &sub, arabic) {
+                    self.tab = tab;
+                }
+            }
+            ui.add_space(8.0);
+            let armed = self.sure == "logout";
+            let label = if armed { t("اضغط للتأكيد", "Press again") } else { t("تسجيل الخروج", "Log out") };
+            if ui.add(egui::Button::new(egui::RichText::new(label).color(theme::RED)).frame(false)).clicked() {
+                if armed {
+                    self.ask(ui.ctx(), json!({"action": "logout"}));
+                    self.tab = 0;
+                }
+                self.sure = if armed { String::new() } else { "logout".into() };
+            }
         });
     }
 }
@@ -244,12 +369,7 @@ pub(crate) fn tr(arabic: bool, a: &str, e: &str) -> String {
 
 impl App {
     fn apply_look(&self, ctx: &egui::Context) {
-        let mut v = if self.light { egui::Visuals::light() } else { egui::Visuals::dark() };
-        let (r, g, b) = COLORS[self.color];
-        v.selection.bg_fill = egui::Color32::from_rgb(r, g, b).gamma_multiply(0.5);
-        v.hyperlink_color = egui::Color32::from_rgb(r, g, b);
-        v.widgets.hovered.bg_stroke = egui::Stroke::new(2.0, egui::Color32::from_rgb(r, g, b));
-        ctx.set_visuals(v);
+        theme::apply(ctx, self.light, self.accent());
     }
 
     pub(crate) fn save_look(&self, ctx: &egui::Context) {
@@ -286,8 +406,7 @@ impl App {
             for p in list {
                 let get = |k: &str| p[k].as_str().unwrap_or("").to_string();
                 let mac = get("mac");
-                ui.group(|ui| {
-                    ui.set_width(ui.available_width());
+                theme::card(ui, |ui| {
                     ui.label(ar(&get("name")));
                     ui.label(format!("{mac}  {}", get("ip")));
                     ui.horizontal(|ui| {
@@ -355,8 +474,7 @@ impl App {
                 let mac = x["mac"].as_str().unwrap_or("");
                 let mask = x["days"].as_u64().unwrap_or(0) as u8;
                 let on = x["on"].as_bool() == Some(true);
-                ui.group(|ui| {
-                    ui.set_width(ui.available_width());
+                theme::card(ui, |ui| {
                     ui.label(format!("{}  {}", x["time"].as_str().unwrap_or(""), name_of(mac)));
                     let days: Vec<String> = (0..7).filter(|i| mask & (1 << i) != 0).map(|i| tr(arabic, names[i].0, names[i].1)).collect();
                     ui.label(days.join("  "));
@@ -472,7 +590,7 @@ pub fn show() -> bool {
         }
     }
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([420.0, 640.0]),
+        viewport: egui::ViewportBuilder::default().with_inner_size([430.0, 780.0]).with_min_inner_size([360.0, 560.0]),
         ..Default::default()
     };
     match eframe::run_native("WakeBox", options, Box::new(|cc| Ok(Box::new(App::new(cc))))) {

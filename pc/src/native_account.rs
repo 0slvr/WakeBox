@@ -134,8 +134,10 @@ impl App {
 
     pub fn settings(&mut self, ui: &mut egui::Ui, s: &Value, ar: bool) {
         egui::ScrollArea::vertical().show(ui, |ui| {
-            let mut changed = ui.checkbox(&mut self.advanced, tr(ar, "الوضع المتقدم", "Advanced mode")).changed();
-            changed |= ui.checkbox(&mut self.light, tr(ar, "المظهر الفاتح", "Light theme")).changed();
+            if ui.button(if ar { "English".to_string() } else { tr(true, "العربية", "") }).clicked() {
+                self.arabic = !ar;
+            }
+            let mut changed = ui.checkbox(&mut self.light, tr(ar, "المظهر الفاتح", "Light theme")).changed();
             ui.horizontal(|ui| {
                 for (i, (r, g, b)) in COLORS.iter().enumerate() {
                     let mark = if self.color == i { "✔" } else { "  " };
@@ -198,11 +200,6 @@ impl App {
                     }
                 }
             }
-            ui.separator();
-            if self.confirmed(ui, "logout", ar) {
-                self.ask(ui.ctx(), json!({"action": "logout"}));
-            }
-            ui.small(tr(ar, "زر الحذف أعلاه: تسجيل الخروج", "The button above signs out"));
         });
     }
 }

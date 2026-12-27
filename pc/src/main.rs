@@ -19,6 +19,8 @@ mod tray;
 mod native;
 #[cfg(windows)]
 mod native_account;
+#[cfg(windows)]
+mod theme;
 mod ui;
 mod update;
 mod watch;
