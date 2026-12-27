@@ -89,6 +89,21 @@ jobs:
           name: pc-${{ matrix.asset }}
           path: pc/${{ matrix.asset }}
 
+      - name: Make the Windows setup
+        if: runner.os == 'Windows'
+        working-directory: pc
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: pc-setup
+          path: pc/WakeBox-Setup.exe
+
   bundle:
     needs: [version, pc]
     runs-on: ubuntu-latest
@@ -158,4 +173,4 @@ jobs:
           # so it never picks the Android 4 file.
           cp app/build/outputs/apk/legacyGithub/release/*.apk WakeBox-android4.APK
           cp app/build/outputs/bundle/modernPlayRelease/*.aab WakeBox-play.aab
-          gh release create "build-$BUILD_NUMBER" WakeBox.apk WakeBox-android4.APK WakeBox-play.aab pc-files/WakeBox-PC.exe pc-files/wakebox-pc-linux --title "WakeBox $VERSION (build $BUILD_NUMBER)" --notes-file notes.md --prerelease
+          gh release create "build-$BUILD_NUMBER" WakeBox.apk WakeBox-android4.APK WakeBox-play.aab pc-files/WakeBox-PC.exe pc-files/WakeBox-Setup.exe pc-files/wakebox-pc-linux --title "WakeBox $VERSION (build $BUILD_NUMBER)" --notes-file notes.md --prerelease
