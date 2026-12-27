@@ -464,7 +464,7 @@ impl App {
     }
 }
 
-pub fn show() {
+pub fn show() -> bool {
     // start the program itself when it is not running
     if std::net::TcpStream::connect("127.0.0.1:47615").is_err() {
         if let Ok(exe) = std::env::current_exe() {
@@ -475,7 +475,11 @@ pub fn show() {
         viewport: egui::ViewportBuilder::default().with_inner_size([420.0, 640.0]),
         ..Default::default()
     };
-    if let Err(e) = eframe::run_native("WakeBox", options, Box::new(|cc| Ok(Box::new(App::new(cc))))) {
-        crate::host::log(&format!("new window failed: {e}"));
+    match eframe::run_native("WakeBox", options, Box::new(|cc| Ok(Box::new(App::new(cc))))) {
+        Ok(()) => true,
+        Err(e) => {
+            crate::host::log(&format!("new window failed: {e}"));
+            false
+        }
     }
 }

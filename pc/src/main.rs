@@ -174,7 +174,14 @@ fn main() {
         None => ui::serve(true),
         Some("run") => ui::serve(false),
         #[cfg(windows)]
-        Some("native") => native::show(),
+        Some("native") => {
+            // the old page stays as a way out until the new window has proved itself
+            if !native::show() {
+                if let Some(url) = std::env::args().nth(2) {
+                    ui::open_browser(&url);
+                }
+            }
+        }
         #[cfg(windows)]
         Some("window") => {
             let url = std::env::args().nth(2).unwrap_or_default();

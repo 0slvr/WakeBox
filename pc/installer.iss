@@ -19,8 +19,6 @@ Source: "WakeBox-PC.exe"; DestDir: "{app}"; Flags: ignoreversion
 Name: "{userprograms}\WakeBox"; Filename: "{app}\WakeBox-PC.exe"
 Name: "{userdesktop}\WakeBox"; Filename: "{app}\WakeBox-PC.exe"
 
-Name: "{userdesktop}\WakeBox (new window)"; Filename: "{app}\WakeBox-PC.exe"; Parameters: "native"
-
 [Run]
 Filename: "{app}\WakeBox-PC.exe"; Description: "WakeBox"; Flags: nowait postinstall skipifsilent
 

@@ -38,7 +38,7 @@ pub fn open_browser(url: &str) {
 fn open_window(token: &str) {
     let url = format!("http://{ADDR}/?t={token}");
     if cfg!(windows) {
-        let started = std::env::current_exe().and_then(|exe| std::process::Command::new(exe).args(["window", &url]).spawn());
+        let started = std::env::current_exe().and_then(|exe| std::process::Command::new(exe).args(["native", &url]).spawn());
         if started.is_ok() {
             return;
         }
