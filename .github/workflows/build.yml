@@ -52,16 +52,7 @@ jobs:
 
   pc:
     needs: version
-    strategy:
-      matrix:
-        include:
-          - os: windows-latest
-            built: wakebox-pc.exe
-            asset: WakeBox-PC.exe
-          - os: ubuntu-22.04   # an older system, so the program also runs on older Linux
-            built: wakebox-pc
-            asset: wakebox-pc-linux
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     env:
       BUILD_NUMBER: ${{ needs.version.outputs.build }}
       VERSION_NAME: ${{ needs.version.outputs.name }}
@@ -78,19 +69,18 @@ jobs:
         working-directory: pc
         shell: bash
         run: |
-          # Windows: put the C runtime inside the .exe, so nothing extra has to be installed
-          if [ "$RUNNER_OS" = Windows ]; then export RUSTFLAGS="-C target-feature=+crt-static"; fi
+          # put the C runtime inside the .exe, so nothing extra has to be installed
+          export RUSTFLAGS="-C target-feature=+crt-static"
           cargo test --release
           cargo build --release
-          cp "target/release/${{ matrix.built }}" "${{ matrix.asset }}"
+          cp target/release/wakebox-pc.exe WakeBox-PC.exe
 
       - uses: actions/upload-artifact@v4
         with:
-          name: pc-${{ matrix.asset }}
-          path: pc/${{ matrix.asset }}
+          name: pc-exe
+          path: pc/WakeBox-PC.exe
 
       - name: Make the Windows setup
-        if: runner.os == 'Windows'
         working-directory: pc
         shell: pwsh
         run: |
@@ -99,7 +89,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - uses: actions/upload-artifact@v4
-        if: runner.os == 'Windows'
         with:
           name: pc-setup
           path: pc/WakeBox-Setup.exe
@@ -173,4 +162,4 @@ jobs:
           # so it never picks the Android 4 file.
           cp app/build/outputs/apk/legacyGithub/release/*.apk WakeBox-android4.APK
           cp app/build/outputs/bundle/modernPlayRelease/*.aab WakeBox-play.aab
-          gh release create "build-$BUILD_NUMBER" WakeBox.apk WakeBox-android4.APK WakeBox-play.aab pc-files/WakeBox-PC.exe pc-files/WakeBox-Setup.exe pc-files/wakebox-pc-linux --title "WakeBox $VERSION (build $BUILD_NUMBER)" --notes-file notes.md --prerelease
+          gh release create "build-$BUILD_NUMBER" WakeBox.apk WakeBox-android4.APK WakeBox-play.aab pc-files/WakeBox-PC.exe pc-files/WakeBox-Setup.exe --title "WakeBox $VERSION (build $BUILD_NUMBER)" --notes-file notes.md --prerelease
