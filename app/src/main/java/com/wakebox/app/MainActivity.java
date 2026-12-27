@@ -54,7 +54,7 @@ public class MainActivity extends MainPart6 {
 
         ScrollView sv = new ScrollView(this);
         sv.setFillViewport(true);
-        sv.setBackgroundColor(Ui.bg);
+        Ui.setBg(sv, Ui.backdrop());
         root = new LinearLayout(this);
         MainActivity old = current;
         current = (MainActivity) this;

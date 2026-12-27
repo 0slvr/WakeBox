@@ -206,7 +206,7 @@ abstract class MainPart1 extends MainBase {       // the screen the person was o
     void applyBars() {
         if (Build.VERSION.SDK_INT >= 21) {
             getWindow().setStatusBarColor(Ui.bg);
-            getWindow().setNavigationBarColor(Ui.bg);
+            getWindow().setNavigationBarColor(Ui.bgEnd());
         }
         if (Build.VERSION.SDK_INT >= 23 && !Ui.dark) {
             View d = getWindow().getDecorView();

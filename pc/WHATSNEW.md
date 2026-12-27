@@ -1,6 +1,7 @@
 ✨ New
 
 - Let your phone shut this computer down when both are on the same network
+- A large power button, and one press prepares Windows for waking and shutting down
 - Use your own backup server on the computer
 - The computer program learns how long each computer takes to start
 - The computer program keeps computers and schedules in step with a home box in another home

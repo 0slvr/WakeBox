@@ -52,7 +52,7 @@ pub fn start() {
                 continue;
             }
             last = Some((msg, std::time::Instant::now()));
-            let args: &[&str] = if cfg!(windows) { &["/s", "/t", "30"] } else { &["-h", "+1"] };
+            let args: &[&str] = if cfg!(windows) { &["/s", "/t", "0"] } else { &["-h", "now"] };
             let _ = crate::lan::command("shutdown").args(args).status();
         }
     });

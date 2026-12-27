@@ -5,3 +5,6 @@
 👍 Improved
 
 - A new look like Windows 11
+
+- Darker fading background
+- Clearer help when shutting down fails

@@ -573,6 +573,6 @@
     <string name="died_cut">The PC started, then the power was probably cut</string>
     <string name="btn_shutdown">Shut down computer</string>
     <string name="shutdown_ask">Shut down %1$s?</string>
-    <string name="shutdown_ok">The computer will shut down in 30 seconds</string>
-    <string name="shutdown_fail">No answer. Open WakeBox on the computer and allow shutting down from the phone.</string>
+    <string name="shutdown_ok">The computer is shutting down</string>
+    <string name="shutdown_fail">No answer. On the computer, open WakeBox, then Help, turn on shutting down from the phone and press Set up Windows.</string>
 </resources>

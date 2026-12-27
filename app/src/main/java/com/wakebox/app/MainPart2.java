@@ -535,9 +535,13 @@ abstract class MainPart2 extends MainPart1 {
             applyPcStatus(heroState, pcUp.get(prefs.mac()));
             Ui.add(hero, heroState, 2);
         }
+        hintView = Ui.tv(this, t(R.string.hero_hint), 15, Ui.text2, false);
+        hintView.setGravity(Gravity.CENTER);
+        Ui.add(hero, hintView, 4);
         final Pc offPc = offTarget();
         if (offPc != null) {
-            Button off = Ui.button(this, t(R.string.btn_shutdown), 2);
+            Button off = Ui.button(this, t(R.string.btn_shutdown), 1);
+            off.setTextColor(Ui.danger);
             off.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
                     new Dlg((android.app.Activity) v.getContext())
@@ -550,11 +554,8 @@ abstract class MainPart2 extends MainPart1 {
                             }).show();
                 }
             });
-            Ui.add(hero, off, 12);
+            Ui.add(hero, off, 16);
         }
-        hintView = Ui.tv(this, t(R.string.hero_hint), 15, Ui.text2, false);
-        hintView.setGravity(Gravity.CENTER);
-        Ui.add(hero, hintView, 4);
 
         chain = new ChainView(this);
         chain.setLabels(t(R.string.chain_phone), t(R.string.chain_box), t(R.string.chain_pc),

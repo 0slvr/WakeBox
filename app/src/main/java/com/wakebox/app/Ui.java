@@ -79,6 +79,15 @@ public class Ui {
         accentText = lum > 0.55 ? 0xFF10141A : 0xFFFFFFFF;
     }
 
+    /** The colour the screen fades to at the bottom. */
+    public static int bgEnd() {
+        return dark ? 0xFF050505 : 0xFFE4E4E4;
+    }
+
+    public static GradientDrawable backdrop() {
+        return new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{bg, bgEnd()});
+    }
+
     public static int dp(Context c, float v) {
         return (int) (v * c.getResources().getDisplayMetrics().density + 0.5f);
     }

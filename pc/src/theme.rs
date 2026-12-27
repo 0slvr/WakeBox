@@ -74,6 +74,38 @@ pub fn row(ui: &mut egui::Ui, title: &str, sub: &str, arabic: bool) -> bool {
     r.clicked()
 }
 
+/// The screen fades to near black at the bottom, like the phone app.
+pub fn backdrop(ui: &egui::Ui, light: bool) {
+    let rect = ui.ctx().screen_rect();
+    let (top, bottom) = if light { (Color32::from_rgb(243, 243, 243), Color32::from_rgb(228, 228, 228)) } else { (Color32::from_rgb(32, 32, 32), Color32::from_rgb(5, 5, 5)) };
+    let mut mesh = egui::Mesh::default();
+    for (pos, color) in [(rect.left_top(), top), (rect.right_top(), top), (rect.left_bottom(), bottom), (rect.right_bottom(), bottom)] {
+        mesh.colored_vertex(pos, color);
+    }
+    mesh.add_triangle(0, 1, 2);
+    mesh.add_triangle(2, 1, 3);
+    ui.painter().add(egui::Shape::mesh(mesh));
+}
+
+/// The round power button of the phone's home screen.
+pub fn power(ui: &mut egui::Ui, accent: Color32) -> bool {
+    let (rect, r) = ui.allocate_exact_size(vec2(180.0, 180.0), Sense::click());
+    let p = ui.painter();
+    let c = rect.center();
+    p.circle_filled(c, 86.0, accent.gamma_multiply(0.15));
+    p.circle_filled(c, 72.0, accent.gamma_multiply(0.32));
+    p.circle_filled(c, if r.is_pointer_button_down_on() { 52.0 } else { 56.0 }, accent);
+    let pen = Stroke::new(6.0, Color32::WHITE);
+    // an open ring with a line through the gap
+    let ring: Vec<egui::Pos2> = (0..=30).map(|i| {
+        let a = (-60.0 + 10.0 * i as f32).to_radians();
+        c + vec2(a.cos(), a.sin()) * 22.0
+    }).collect();
+    p.add(egui::Shape::line(ring, pen));
+    p.line_segment([c - vec2(0.0, 28.0), c - vec2(0.0, 2.0)], pen);
+    r.clicked()
+}
+
 /// A card with a title: one group of things that belong together.
 pub fn section(ui: &mut egui::Ui, title: String, add: impl FnOnce(&mut egui::Ui)) {
     card(ui, |ui| {

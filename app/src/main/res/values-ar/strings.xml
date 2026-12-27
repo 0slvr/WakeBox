@@ -565,6 +565,6 @@
     <string name="died_cut">اشتغلت الحاسبة ثم انقطعت الكهرباء غالباً</string>
     <string name="btn_shutdown">إطفاء الكمبيوتر</string>
     <string name="shutdown_ask">إطفاء %1$s؟</string>
-    <string name="shutdown_ok">سينطفئ الكمبيوتر خلال 30 ثانية</string>
-    <string name="shutdown_fail">لا يوجد رد. افتح WakeBox على الكمبيوتر واسمح بالإطفاء من الهاتف.</string>
+    <string name="shutdown_ok">يتم الآن إطفاء الكمبيوتر</string>
+    <string name="shutdown_fail">لا يوجد رد. على الكمبيوتر افتح WakeBox ثم المساعدة، وفعّل الإطفاء من الهاتف واضغط تجهيز ويندوز.</string>
 </resources>

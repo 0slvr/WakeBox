@@ -162,6 +162,7 @@ impl eframe::App for App {
             self.save_look(ctx);
         }
         egui::CentralPanel::default().show(ctx, |ui| {
+            theme::backdrop(ui, self.light);
             let width = ui.available_width().min(560.0);
             ui.vertical_centered(|ui| {
                 ui.allocate_ui_with_layout(egui::vec2(width, ui.available_height()), egui::Layout::top_down(egui::Align::Center), |ui| {
@@ -275,6 +276,17 @@ impl App {
             if list.is_empty() {
                 theme::card(ui, |ui| { ui.label(t("لا توجد أجهزة بعد", "No computers yet")); });
             }
+            if !list.iter().any(|p| p["mac"] == self.picked.as_str()) {
+                self.picked = list.first().and_then(|p| p["mac"].as_str()).unwrap_or("").to_string();
+            }
+            if !self.picked.is_empty() {
+                let busy = matches!(s["wake"][&self.picked].as_str(), Some("sending" | "box" | "waiting"));
+                ui.vertical_centered(|ui| {
+                    if theme::power(ui, self.accent()) {
+                        send(json!({"action": if busy { "stop" } else { "wake" }, "mac": self.picked}));
+                    }
+                });
+            }
             for p in list {
                 let mac = p["mac"].as_str().unwrap_or("");
                 let code = s["wake"][mac].as_str().unwrap_or("");
@@ -307,7 +319,11 @@ impl App {
                             }
                         let align = if arabic { egui::Align::Max } else { egui::Align::Min };
                         ui.with_layout(egui::Layout::top_down(align), |ui| {
-                            ui.label(egui::RichText::new(ar(p["name"].as_str().unwrap_or(""))).strong());
+                            let name = egui::RichText::new(ar(p["name"].as_str().unwrap_or(""))).strong();
+                            // the large button wakes the computer whose name was pressed last
+                            if ui.selectable_label(self.picked == mac, name).clicked() {
+                                self.picked = mac.to_string();
+                            }
                             let line = if !code.is_empty() {
                                 t(step(code, true), step(code, false))
                             } else {
@@ -533,26 +549,41 @@ impl App {
     }
 
     fn help(&mut self, ui: &mut egui::Ui, list: &[Value], action: &str, answer: &Value, arabic: bool) {
+        // what only a person can do: (title, how)
         let steps = [
-            ("فعّل Wake on LAN من إعدادات BIOS", "Turn on Wake on LAN in the BIOS"),
-            ("أطفئ خيار ErP / EuP", "Turn off ErP / EuP"),
-            ("أطفئ التشغيل السريع في ويندوز", "Turn off Fast Startup"),
-            ("اسمح لكرت الشبكة بإيقاظ الكمبيوتر", "Let the network card wake the computer"),
-            ("فعّل Wake on Magic Packet", "Enable Wake on Magic Packet"),
-            ("استخدم سلك الشبكة", "Use a network cable"),
-            ("تأكد من عنوان MAC", "Check the MAC address"),
-            ("ثبّت عنوان IP من الراوتر", "Give it a fixed IP in the router"),
+            (("BIOS: فعّل الإيقاظ", "BIOS: turn on waking"), ("أعد التشغيل واضغط Del أو F2. ابحث عن Wake on LAN أو Power On By PCI-E واجعله Enabled", "Restart and press Del or F2. Find Wake on LAN or Power On By PCI-E and set it to Enabled")),
+            (("BIOS: أطفئ ErP", "BIOS: turn off ErP"), ("في نفس القائمة اجعل ErP أو EuP على Disabled ثم احفظ بزر F10", "In the same menu set ErP or EuP to Disabled, then save with F10")),
+            (("سلك الشبكة", "Network cable"), ("صل الكمبيوتر بالراوتر بسلك", "Connect the computer to the router with a cable")),
+            (("عنوان ثابت", "Fixed address"), ("من صفحة الراوتر احجز عنوان IP لهذا الكمبيوتر", "In the router page, reserve an IP address for this computer")),
         ];
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             let accent = self.accent();
-            for (i, (a, e)) in steps.iter().enumerate() {
-                let mark = if self.done[i] { "✔  " } else { "" };
-                let label = if arabic { format!("{}  {}", tr(true, a, e), mark) } else { format!("{mark}{e}") };
-                if theme::wide(ui, label, self.done[i].then_some(accent)) {
-                    self.done[i] = !self.done[i];
-                    let text: String = self.done.iter().map(|d| if *d { '1' } else { '0' }).collect();
-                    let _ = std::fs::write(crate::config::path().with_file_name("guide"), text);
+            theme::section(ui, tr(arabic, "تجهيز تلقائي", "Automatic setup"), |ui| {
+                ui.label(tr(arabic, "يطفئ التشغيل السريع", "Turns Fast Startup off"));
+                ui.label(tr(arabic, "يسمح لكرت الشبكة بالإيقاظ", "Lets the network card wake the computer"));
+                ui.label(tr(arabic, "يسمح للهاتف بالوصول عبر جدار الحماية", "Lets the phone through the firewall"));
+                if theme::wide(ui, tr(arabic, "تجهيز ويندوز", "Set up Windows"), Some(accent)) {
+                    crate::winsetup::run();
                 }
+                match crate::winsetup::STATE.load(std::sync::atomic::Ordering::SeqCst) {
+                    1 => { ui.spinner(); }
+                    2 => { ui.colored_label(theme::GREEN, tr(arabic, "تم", "Done")); }
+                    3 => { ui.colored_label(theme::RED, tr(arabic, "لم يكتمل", "Did not finish")); }
+                    _ => {}
+                }
+                let mut off = crate::poweroff::allowed();
+                if ui.checkbox(&mut off, tr(arabic, "السماح بالإطفاء من الهاتف", "Let my phone shut this computer down")).changed() {
+                    crate::poweroff::allow(off);
+                }
+            });
+            for (i, (title, how)) in steps.iter().enumerate() {
+                theme::card(ui, |ui| {
+                    if ui.checkbox(&mut self.done[i], tr(arabic, title.0, title.1)).changed() {
+                        let text: String = self.done.iter().map(|d| if *d { '1' } else { '0' }).collect();
+                        let _ = std::fs::write(crate::config::path().with_file_name("guide"), text);
+                    }
+                    ui.label(egui::RichText::new(tr(arabic, how.0, how.1)).weak());
+                });
             }
             ui.add_space(8.0);
             ui.label(tr(arabic, "أطفئ الكمبيوتر الآخر ثم اضغط اختبار", "Shut the other computer down, then test"));

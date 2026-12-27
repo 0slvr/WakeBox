@@ -26,6 +26,8 @@ mod ui;
 mod update;
 mod watch;
 #[cfg(windows)]
+mod winsetup;
+#[cfg(windows)]
 mod window;
 
 use config::{NTFY, RTDB};
